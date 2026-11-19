@@ -421,15 +421,20 @@ def _ferry():
     crown.cyl((tx,ty,18.55),.66,.79,"#538B80",segments=8,top_radius=.16)
     crown.ellipsoid((tx,ty,19.05),(.15,.15,.16),"gold",segments=10,rings=5)
     crown.cyl((tx,ty,19.44),.040,.75,"gold",segments=8,top_radius=.024)
-    # A swallow-tail weather flag is visible in silhouette from the harbour.
+    crown.finish()
+    # The metal swallowtail turns on its pin above the fixed lantern.
+    flag=part("Ferry | Turning swallowtail vane")
     for axis in (SOUTH,NORTH):
         points = [(0,19.73),(.53,19.68),(.40,19.57),(.53,19.47),(0,19.50)]
         if axis == NORTH:
             points = [(-x,z) for x,z in points]
         else:
             points.reverse()
-        crown.face([_point((tx,ty),axis,x,z,.015) for x,z in points],"mustard")
-    crown.finish()
+        flag.face([_point((tx,ty),axis,x,z,.015) for x,z in points],"mustard")
+    vane=flag.finish(pivot=(tx,ty,19.60))
+    from motion import animate, breeze, timeline
+    times=timeline(6)
+    animate(vane,times,rotations=[(0,0,.24+.42*breeze(t,origin[0]+tx,origin[1]+ty)) for t in times])
 
 
 def _barrel(m, x, width, y0, y1, base, rise):

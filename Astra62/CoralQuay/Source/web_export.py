@@ -1,4 +1,4 @@
-"""Batch this static Blender scene for glTF, keeping architectural selection groups.
+"""Batch static architecture for glTF and preserve articulated animated actors.
 
 The native scene retains named objects and editable materials. In the GLB, solid
 paints share one nearest-filtered palette texture. The actual illustrated maps
@@ -15,6 +15,7 @@ import bpy
 import numpy as np
 
 from citykit import _collections
+from web_motion import rig_objects, rigid_skins, add_rigs, add_skin, add_clip
 
 
 def _colors_png(colors):
@@ -57,6 +58,9 @@ def _distribution(samples):
 
 def export(path,objects):
     bpy.context.view_layer.update()
+    actors=rig_objects(objects)
+    rigged=set(actors)
+    skin_groups,bindings=rigid_skins(objects,rigged)
     layers={c:p for p,c in _collections.items()}
     materials={m.name:m for obj in objects for m in obj.data.materials}
     painted=[]
@@ -76,7 +80,13 @@ def export(path,objects):
     total_triangles=0
     for obj in objects:
         col=layers[obj.users_collection[0]].split("/")
-        group=col[2] if col[:2]==["Architecture","Shophouses"] else col[min(1,len(col)-1)]
+        district=col[2] if col[:2]==["Architecture","Shophouses"] else col[min(1,len(col)-1)]
+        if obj in bindings:
+            group=("skin",bindings[obj][0])
+        elif obj in rigged:
+            group=("moving",obj.name)
+        else:
+            group=("static",district)
         mesh=obj.data
         mesh.calc_loop_triangles()
         tri=_array(mesh.loop_triangles,"loops",3,np.int32)
@@ -85,8 +95,10 @@ def export(path,objects):
         coords=_array(mesh.vertices,"co",3,np.float32)
         normals=_array(mesh.corner_normals,"vector",3,np.float32)
         transform=np.array(obj.matrix_world,dtype=np.float32)
-        coords=coords @ transform[:3,:3].T+transform[:3,3]
-        normals=normals @ np.linalg.inv(transform[:3,:3])
+        if group[0]!="moving":
+            coords=coords @ transform[:3,:3].T+transform[:3,3]
+            normals=normals @ np.linalg.inv(transform[:3,:3])
+            normals/=np.maximum(1.e-12,np.linalg.norm(normals,axis=1,keepdims=True))
         coords=coords[:,[0,2,1]].copy()
         normals=normals[:,[0,2,1]].copy()
         coords[:,2]*=-1
@@ -104,6 +116,8 @@ def export(path,objects):
             if name in imgs:
                 tex=uv[idx]
                 points=pos.reshape(-1,3,3)
+                if group[0]=="moving" and not np.allclose(obj.matrix_world.to_scale(),(1,1,1),atol=1.e-6):
+                    points=points*np.array(obj.matrix_world.to_scale())[[0,2,1]]
                 us=tex.reshape(-1,3,2)
                 areas=.5*np.linalg.norm(np.cross(points[:,1]-points[:,0],points[:,2]-points[:,0]),axis=1)
                 u=us[:,1]-us[:,0]
@@ -126,10 +140,13 @@ def export(path,objects):
             else:
                 tex=np.broadcast_to(np.array(swatches[name],dtype=np.float32),(len(idx),2))
                 name=palette_name
-            chunks[group][name].append(np.concatenate((pos,ns,tex),axis=1))
+            attributes=[pos,ns,tex]
+            if obj in bindings:
+                attributes.append(np.full((len(idx),1),bindings[obj][1],dtype=np.float32))
+            chunks[group][name].append(np.concatenate(attributes,axis=1))
             total_triangles+=len(selected)
 
-    doc={"asset":{"version":"2.0","generator":"Coral Quay · Blender static export"},
+    doc={"asset":{"version":"2.0","generator":"Coral Quay · Blender city and motion"},
          "scene":0,"scenes":[{"name":"Coral Quay","nodes":[]}],"nodes":[],"meshes":[],
          "materials":[],"images":[],"textures":[],"accessors":[],"bufferViews":[],
          "extensionsUsed":["KHR_mesh_quantization"],"extensionsRequired":["KHR_mesh_quantization"],
@@ -144,7 +161,7 @@ def export(path,objects):
         return index
     def accessor(values,component,type_name,target,normalized=False,bounds=False,stride=0):
         index=len(doc["accessors"])
-        bv=view(values.tobytes(),target=target,**({"byteStride":stride} if stride else {}))
+        bv=view(values.tobytes(),**({"target":target} if target else {}),**({"byteStride":stride} if stride else {}))
         row={"bufferView":bv,"componentType":component,"count":len(values),"type":type_name}
         if normalized:
             row["normalized"]=True
@@ -172,7 +189,8 @@ def export(path,objects):
             "baseColorTexture":{"index":image_id},"metallicFactor":0,
             "roughnessFactor":.38 if name in ("water","ribbon_glass") else .74}})
     vertices,primitive_count=0,0
-    for group,parts in sorted(chunks.items()):
+    actor_nodes=add_rigs(doc,actors)
+    for (kind,group),parts in sorted(chunks.items()):
         primitives=[]
         lows=[a[:,:3].min(axis=0) for batch in parts.values() for a in batch]
         highs=[a[:,:3].max(axis=0) for batch in parts.values() for a in batch]
@@ -185,11 +203,14 @@ def export(path,objects):
             unique,indices=np.unique(data,axis=0,return_inverse=True)
             vertices+=len(unique)
             primitive_count+=1
-            xyz=np.zeros((len(unique),4),dtype="<u2")
-            xyz[:,:3]=np.rint((unique[:,:3]-origin)/scale).clip(0,65535)
-            pos=accessor(xyz,5123,"VEC3",34962,stride=8)
-            doc["accessors"][pos]["min"]=xyz[:,:3].min(axis=0).tolist()
-            doc["accessors"][pos]["max"]=xyz[:,:3].max(axis=0).tolist()
+            if kind=="skin":
+                pos=accessor(unique[:,:3].astype("<f4"),5126,"VEC3",34962,bounds=True)
+            else:
+                xyz=np.zeros((len(unique),4),dtype="<u2")
+                xyz[:,:3]=np.rint((unique[:,:3]-origin)/scale).clip(0,65535)
+                pos=accessor(xyz,5123,"VEC3",34962,stride=8)
+                doc["accessors"][pos]["min"]=xyz[:,:3].min(axis=0).tolist()
+                doc["accessors"][pos]["max"]=xyz[:,:3].max(axis=0).tolist()
             normal=np.zeros((len(unique),4),dtype="i1")
             normal[:,:3]=np.rint(np.clip(unique[:,3:6],-1,1)*127)
             normal_id=accessor(normal,5120,"VEC3",34962,normalized=True,stride=4)
@@ -201,13 +222,30 @@ def export(path,objects):
                 tex=accessor(uv.astype("<f4"),5126,"VEC2",34962)
             small=len(unique)<=65535
             ix=accessor(indices.reshape(-1).astype("<u2" if small else "<u4"),5123 if small else 5125,"SCALAR",34963)
-            primitives.append({"attributes":{"POSITION":pos,"NORMAL":normal_id,"TEXCOORD_0":tex},
-                               "indices":ix,"material":material_ids[mat]})
+            attrs={"POSITION":pos,"NORMAL":normal_id,"TEXCOORD_0":tex}
+            if kind=="skin":
+                joints=np.zeros((len(unique),4),dtype="u1")
+                joints[:,0]=unique[:,8].astype("u1")
+                weights=np.zeros_like(joints)
+                weights[:,0]=255
+                attrs["JOINTS_0"]=accessor(joints,5121,"VEC4",34962)
+                attrs["WEIGHTS_0"]=accessor(weights,5121,"VEC4",34962,normalized=True)
+            primitives.append({"attributes":attrs,"indices":ix,"material":material_ids[mat]})
         node=len(doc["nodes"])
-        doc["scenes"][0]["nodes"].append(node)
-        doc["nodes"].append({"name":group,"mesh":len(doc["meshes"]),
-                             "translation":origin.tolist(),"scale":[scale]*3})
+        entry={"name":group,"mesh":len(doc["meshes"])}
+        if kind=="moving":
+            doc["nodes"][actor_nodes[bpy.data.objects[group]]].setdefault("children",[]).append(node)
+            entry["name"]=group+" · geometry"
+        else:
+            doc["scenes"][0]["nodes"].append(node)
+        if kind=="skin":
+            entry["name"]=group+" · skin"
+            entry["skin"]=add_skin(doc,skin_groups[group],actor_nodes,accessor)
+        else:
+            entry.update(translation=origin.tolist(),scale=[scale]*3)
+        doc["nodes"].append(entry)
         doc["meshes"].append({"name":group,"primitives":primitives})
+    channels=add_clip(doc,actor_nodes,accessor)
     buf.extend(b"\0"*((-len(buf))%4))
     doc["buffers"]=[{"byteLength":len(buf)}]
     header=json.dumps(doc,separators=(",",":"),ensure_ascii=True).encode()
@@ -217,6 +255,7 @@ def export(path,objects):
         out.write(struct.pack("<I4s",len(header),b"JSON")+header)
         out.write(struct.pack("<I4s",len(buf),b"BIN\0")+buf)
     return {"editable_scene_meshes":len(objects),"web_mesh_groups":len(chunks),"web_primitives":primitive_count,
+            "animation_channels":channels,"rig_nodes":len(actor_nodes),"rigid_skins":len(skin_groups),
             "triangles":total_triangles,"web_vertices":vertices,"embedded_images":len(doc["images"]),
             "web_bytes":path.stat().st_size,"method":"Surface-area-weighted triangle distribution, sqrt(UV area × source pixels / world area in square metres).",
             "density_px_per_m":_distribution(density_groups),"by_material":_distribution(stats),

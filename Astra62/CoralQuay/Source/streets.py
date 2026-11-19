@@ -4,6 +4,7 @@ import math
 import random
 
 from citykit import Block
+from motion import breeze
 
 
 ROAD = -0.16
@@ -150,14 +151,18 @@ def make_markings():
 
 
 def palm(number,x,y,h,r):
+    from motion import DURATION, animate, timeline
     m=Block(f"{number:02d} • salt-tolerant date palm","Props/Street trees",(x,y,0.15))
     lean=0.27
     for j in range(9):
         t0,t1=j/9,(j+1)/9
         m.beam((lean*t0*t0,0.04*t0,h*0.72*t0),(lean*t1*t1,0.04*t1,h*0.72*t1),
                h*(0.039-0.009*t0),"#967D58" if j%2 else "#AE956C",segments=9)
+    m.finish()
+    times=timeline(7)
     for i in range(11):
         a=TAU*i/11+0.15*(number%3)
+        m=Block(f"Palm {number:02d} · frond {i+1:02d}","Props/Street trees",(x,y,0.15))
         reach=r*(0.85+0.15*math.sin(i*4.4))
         rise=0.44 if i%2 else 0.68
         root=(lean,0.04,h*0.72)
@@ -178,7 +183,14 @@ def palm(number,x,y,h,r):
                 m.face(face if side>0 else list(reversed(face)),col)
         m.beam(root,(root[0]+0.30*math.cos(a),root[1]+0.30*math.sin(a),root[2]+0.34),0.039,
                "#8DA46B",segments=6)
-    m.finish()
+        frond=m.finish(pivot=root)
+        poses=[]
+        for t in times:
+            gust=breeze(t,x,y)
+            flutter=.025*math.sin(TAU*11*t/DURATION+a*1.8)
+            bend=.105*gust*math.cos(a-.3)+flutter
+            poses.append((math.sin(a)*bend,-math.cos(a)*bend,.045*gust*math.sin(a)))
+        animate(frond,times,rotations=poses)
 
 
 def flowers(m,x,y,length,heading=0):
@@ -235,18 +247,18 @@ def notice(name,x,y,angle):
     m.finish()
 
 
-def traffic_signal(number,x,y,deg,go):
+def traffic_signal(number,x,y,deg):
+    from harbor_motion import signal_lights
     m=Block(f"{number:02d} • crossing signal","Props/Street lighting",(x,y,0.0),math.radians(deg))
     m.cyl((0,0,0.10),0.133,0.20,"#939C88",segments=10)
     m.cyl((0,0,1.34),0.063,2.60,PATINA,segments=9)
     m.box((0,-0.005,2.64),(0.32,0.24,0.90),"#455B58",bevel=0.072)
-    for j,(bright,dim) in enumerate([("#72AC84","#597B6D"),("#DDB566","#978B6B"),("#D67963","#8E7166")]):
+    for j,dim in enumerate(("#476858","#72684E","#764E46")):
         z=2.39+j*0.256
-        on=(j==0 and go) or (j==2 and not go)
-        m.beam((0,-0.107,z),(0,-0.143,z),0.087,bright if on else dim,segments=11)
+        m.beam((0,-0.107,z),(0,-0.143,z),0.087,dim,segments=11)
         m.box((0,-0.176,z+0.093),(0.205,0.154,0.039),"#576D62",bevel=0.019)
     m.box((0,-0.02,0.94),(0.18,0.19,0.26),"#CBA35D",bevel=0.030)
-    m.finish()
+    signal_lights(m.finish(),number,deg%180!=0)
 
 
 def landscaping():
@@ -311,9 +323,9 @@ def landscaping():
                               (46.92,-9.78),(46.99,3.56),(47.09,9.85),(47.12,16.14),
                               (46.94,25.59),(46.92,35.24)],41):
         lamp(i,x,y,0,True)
-    for i,(x,y,deg,go) in enumerate([(-28.62,-15.48,0,True),(-21.40,-8.53,90,False),
-                                      (4.63,16.44,180,True),(-2.66,9.50,-90,False)],1):
-        traffic_signal(i,x,y,deg,go)
+    for i,(x,y,deg) in enumerate([(-28.62,-15.48,0),(-21.40,-8.53,90),
+                                  (4.63,16.44,180),(-2.66,9.50,-90)],1):
+        traffic_signal(i,x,y,deg)
 
 
 def make_banks():
@@ -352,31 +364,34 @@ def make_banks():
     water.prism(cut_rect(32.97,-37.90,46.04,37.90,0.10), -1.66, WATER, "#5CA9AD", top="water")
     water.finish()
 
-    # Broken arcs give fixed little wavelets at piles and beside the moorings.
-    ripples = Block("Current lines and mooring ripples", "Canal/Water")
+    from harbor_motion import animate_ripple
+    bands=[Block(f"{i+1:02d} • drifting current lines","Canal/Water") for i in range(5)]
     rng = random.Random(410)
-    def crescent(cx,cy,rx,ry,a0,a1,color):
+    def crescent(mesh,cx,cy,rx,ry,a0,a1,color):
         for i in range(7):
             t0,t1 = i/7,(i+1)/7
             a,b = a0+(a1-a0)*t0,a0+(a1-a0)*t1
             wa=0.035+0.060*math.sin(math.pi*t0)
             wb=0.035+0.060*math.sin(math.pi*t1)
-            z = WATER+0.012
-            ripples.face([(cx+rx*math.cos(a),cy+ry*math.sin(a),z),
-                          (cx+rx*math.cos(b),cy+ry*math.sin(b),z),
-                          (cx+(rx-wb)*math.cos(b),cy+(ry-wb)*math.sin(b),z),
-                          (cx+(rx-wa)*math.cos(a),cy+(ry-wa)*math.sin(a),z)], color)
-    for _ in range(43):
+            mesh.face([(cx+rx*math.cos(a),cy+ry*math.sin(a),0),
+                       (cx+rx*math.cos(b),cy+ry*math.sin(b),0),
+                       (cx+(rx-wb)*math.cos(b),cy+(ry-wb)*math.sin(b),0),
+                       (cx+(rx-wa)*math.cos(a),cy+(ry-wa)*math.sin(a),0)], color)
+    for i in range(43):
         x,y = rng.uniform(34.0,45.0),rng.uniform(-36.8,36.8)
         r = rng.uniform(0.40,1.04)
         angle = rng.uniform(-2.35,-0.15)
-        crescent(x,y,r,r*0.36,angle,angle+rng.uniform(0.7,1.65),
+        crescent(bands[i%len(bands)],x,y,r,r*0.36,angle,angle+rng.uniform(0.7,1.65),
                  rng.choice(("#9BD8CF","#A9DCD1","#89C6C0")))
-    for x,y,side in ((35.7,-7,-1),(35.7,3.5,-1),(37.45,-25.8,1),(44.2,23.2,-1),(43.7,-31,1)):
-        for radius in (0.6,1.0):
+    for i,band in enumerate(bands):
+        animate_ripple(band.finish(),(0,0),i*1.15,WATER,False)
+    for i,(x,y,side) in enumerate(((35.7,-7,-1),(35.7,3.5,-1),(37.45,-25.8,1),
+                                    (44.2,23.2,-1),(43.7,-31,1))):
+        for j,radius in enumerate((0.6,1.0)):
             a = 0.1 if side==1 else 2.05
-            crescent(x,y,radius,radius*0.48,a,a+1.5,"#B0DDD0")
-    ripples.finish()
+            wave=Block(f"{i+1:02d}.{j+1} • mooring ripple","Canal/Water")
+            crescent(wave,0,0,radius,radius*0.48,a,a+1.5,"#B0DDD0")
+            animate_ripple(wave.finish(),(x,y),i*.98+j*math.pi+.64,WATER,True)
 
 
 def bridge_height(x):
@@ -534,7 +549,9 @@ def hull(m,w,length,h,color,gunwale):
 
 
 def launch():
-    m=Block("MV Clementine • two-tone passenger launch","Canal/Boats",(37.77,-2.0,WATER),-0.023)
+    from harbor_motion import BOATS
+    x,y,heading=BOATS[0][:3]
+    m=Block("MV Clementine • two-tone passenger launch","Canal/Boats",(x,y,WATER),heading)
     w,length=3.43,10.60
     deck=0.76
     hull(m,w,length,deck,"#C6654F","#486E70")
@@ -570,7 +587,6 @@ def launch():
     m.cyl((0,-2.56,2.89),0.25,0.12,"#425D60",segments=16)
     m.cyl((0,1.02,2.42),0.115,0.23,"cream",segments=12)
     m.beam((0,1.02,2.40),(0,1.02,3.31),0.04,"#947446",segments=8)
-    m.face([(0,1.02,3.29),(0.02,0.30,3.13),(0,1.02,2.98)],"coral")
     m.cyl((0,1.02,3.33),0.052,0.06,COPPER,segments=8)
     for sx in (-1,1):
         for y in (-3.55,-1.3,0.8,2.54,3.80):
@@ -583,7 +599,7 @@ def launch():
     m.prism(cut_rect(-0.51,2.66,0.51,3.55,0.14),deck+0.03,deck+0.16,PATINA)
     for x in (-0.44,0.44):
         mooring_cleat(m,x,4.26,deck+0.04)
-    m.finish()
+    return m.finish()
 
 
 def skiff(name,x,y,heading,length,w,paint,interior,kind):
@@ -606,7 +622,6 @@ def skiff(name,x,y,heading,length,w,paint,interior,kind):
         m.prism(cut_rect(-w*0.38,-length*0.14,w*0.38,length*0.21,0.11),
                 h+1.00,h+1.11,paint)
         m.beam((0,length*0.02,h+1.08),(0,length*0.02,h+1.73),0.032,"cream",segments=7)
-        m.face([(0,length*0.02,h+1.68),(0.01,-0.46,h+1.53),(0,length*0.02,h+1.41)],"mustard")
         m.box((-w*0.19,-length*0.30,h+0.32),(0.54,0.52,0.39),"#9A7051",bevel=0.03)
     elif kind=="outboard":
         m.prism(cut_rect(-w*0.29,0,w*0.29,length*0.18,0.12),h+0.04,h+0.19,"cream")
@@ -615,7 +630,7 @@ def skiff(name,x,y,heading,length,w,paint,interior,kind):
         m.face([(-w*0.30,length*0.03,h+0.18),(w*0.30,length*0.03,h+0.18),
                 (w*0.27,length*0.01,h+0.63),(-w*0.27,length*0.01,h+0.63)],"glass_light")
         m.box((0,-length*0.475,h+0.23),(0.42,0.38,0.47),"navy",bevel=0.08)
-    m.finish()
+    return m.finish()
 
 
 def harbor():
@@ -626,28 +641,19 @@ def harbor():
     pontoon("Park dinghy landing",43.85,45.14,-34.00,-27.20,46.28,-28.75)
     pontoon("Northern boating club slip",44.05,45.37,21.20,30.60,46.28,23.90)
     quay_fittings()
-    launch()
-    skiff("Marigold • day fishing boat",39.33,-22.03,-0.061,5.63,1.94,"mustard","#527E79","fishing")
-    skiff("Sea glass • varnished rowing skiff",42.65,-30.45,0.047,4.20,1.55,
-          "#92BEB0","#A67B53","row")
-    skiff("Ruby • little motor cruiser",42.74,25.43,-0.045,5.35,1.89,
-          "#AC534D","#D2B187","outboard")
-    ropes=Block("Woven breast lines on the moored craft","Canal/Pontoons and harbor fittings")
-    for a,b in [((35.70,-7.2,-0.12),(36.62,-5.92,-0.09)),((35.73,3.45,-0.10),(37.27,2.17,-0.08)),
-                ((37.89,-24.94,-0.12),(38.60,-23.98,-0.30)),((37.91,-20.05,-0.12),(38.90,-20.02,-0.30)),
-                ((43.91,-32.47,-0.13),(43.14,-31.81,-0.41)),((44.13,28.85,-0.13),(43.03,27.57,-0.31))]:
-        mid=((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2-0.12)
-        ropes.beam(a,mid,0.029,"#9B805E",segments=6)
-        ropes.beam(mid,b,0.029,"#9B805E",segments=6)
-    for x,y,col in [(40.75,-11.90,"#D5A553"),(43.65,6.15,"#AC6557"),(39.12,33.05,"#4F9181")]:
-        ropes.cyl((x,y,WATER+0.13),0.22,0.28,col,segments=12,top_radius=0.16)
-        ropes.cyl((x,y,WATER+0.37),0.10,0.23,"cream",segments=10,top_radius=0.075)
-        ropes.cyl((x,y,WATER+0.52),0.084,0.10,col,segments=10,top_radius=0.05)
-    ropes.finish()
+    from harbor_motion import BOATS,animate_flotilla
+    boats=[launch(),
+           skiff("Marigold • day fishing boat",*BOATS[1][:3],5.63,1.94,"mustard","#527E79","fishing"),
+           skiff("Sea glass • varnished rowing skiff",*BOATS[2][:3],4.20,1.55,
+                 "#92BEB0","#A67B53","row"),
+           skiff("Ruby • little motor cruiser",*BOATS[3][:3],5.35,1.89,
+                 "#AC534D","#D2B187","outboard")]
+    animate_flotilla(boats,WATER)
 
 
 def car(number,x,y,heading,paint,roof_paint,kind):
     """A small post-war city car, facing local +Y."""
+    from harbor_motion import DRIVERS, attach_drive
     m=Block(f"{number:02d} • {kind}","Streets/Motor traffic",(x,y,ROAD),heading)
     spec={
         "city saloon": (1.74,3.94,0.93,1.53,-1.31,0.96),
@@ -662,13 +668,22 @@ def car(number,x,y,heading,paint,roof_paint,kind):
     s2=centered_rect(w*0.98,length-0.11,clip=0.27)
     s3=centered_rect(w*0.90,length-0.27,clip=0.27)
     loft(m,[(0.36,s0),(0.50,s1),(belt-0.14,s2),(belt,s3)],["#516567",paint,paint],deck=paint)
+    wheels=[]
     for sign in (-1,1):
         for wy in (-length*0.305,length*0.286):
-            inner=sign*(w*0.421)
-            outer=sign*(w*0.528)
-            m.beam((inner,wy,0.316),(outer,wy,0.316),0.310,"#34434A",segments=14)
-            m.beam((outer,wy,0.316),(outer+sign*0.025,wy,0.316),0.184,"#A9B9AF",segments=12)
-            m.beam((outer+sign*0.024,wy,0.316),(outer+sign*0.039,wy,0.316),0.093,roof_paint,segments=10)
+            driving=number in DRIVERS
+            cx=sign*w*.4745 if driving else 0.
+            side,axle=("left" if sign<0 else "right"),("front" if wy>0 else "rear")
+            wheel=Block(f"{number:02d} • {side} {axle} wheel","Streets/Motor traffic") if driving else m
+            y0,z0=(0.,0.) if driving else (wy,.316)
+            inner,outer=sign*w*.421-cx,sign*w*.528-cx
+            wheel.beam((inner,y0,z0),(outer,y0,z0),.310,"#34434A",segments=14)
+            wheel.beam((outer,y0,z0),(outer+sign*.025,y0,z0),.184,"#A9B9AF",segments=12)
+            wheel.beam((outer+sign*.024,y0,z0),(outer+sign*.039,y0,z0),.093,roof_paint,segments=10)
+            if driving:
+                for direction in (-1,1):
+                    wheel.box((outer+sign*.032,.122*direction,0),(.014,.064,.024),"#607778")
+                wheels.append((wheel.finish(),cx,wy))
         m.box((sign*w*0.489,-0.12,belt-0.15),(0.055,length*0.57,0.045),"#D8D6BB",bevel=0.015)
     xlo=w*0.431
     xhi=w*(0.392 if kind=="delivery van" else 0.364)
@@ -729,10 +744,13 @@ def car(number,x,y,heading,paint,roof_paint,kind):
         for offset in (-0.40,-0.13,0.13,0.40):
             m.box((offset,(rear_hi+front_hi)*0.5,high+0.056),
                   (0.045,front_hi-rear_hi-0.55,0.045),roof_paint,bevel=0.012)
-    m.finish()
+    obj=m.finish()
+    if wheels:
+        attach_drive(obj,wheels,number,length,ROAD)
 
 
 def traffic():
+    from harbor_motion import DRIVERS,parking_place
     vehicles=[
         (-23.52,-27.4,0,"#74AFA1","cream","compact"),
         (-26.48,-1.70,180,"#D2A14B","#E7C785","city saloon"),
@@ -752,6 +770,8 @@ def traffic():
         (14.05,11.54,-90,"#D0AE66","#EEE4C8","estate"),
     ]
     for i,(x,y,deg,paint,roof,kind) in enumerate(vehicles,1):
+        if i not in DRIVERS:
+            x,y=parking_place(x,y,deg)
         car(i,x,y,math.radians(deg),paint,roof,kind)
 
 
@@ -763,6 +783,7 @@ TREE_COLORS=[
 
 
 def tree(number,x,y,h,r,form,grate,base=0.0):
+    from motion import animate, timeline
     seed=699+number*37
     rng=random.Random(seed)
     palette=TREE_COLORS[(number*3+number//4)%len(TREE_COLORS)]
@@ -777,6 +798,9 @@ def tree(number,x,y,h,r,form,grate,base=0.0):
     lean=rng.uniform(-0.10,0.10)
     m.beam((0,0,0.04),(lean,0.04,stem),radius,"#907050",segments=9)
     m.cyl((0,0,0.145),radius*1.24,0.28,"#8F7151",segments=9,top_radius=radius*0.94)
+    trunk=m.finish()
+    heading=trunk.rotation_euler.z
+    m=Block(f"{number:02d} • {form} crown","Props/Street trees",(x,y,base),heading)
     if form=="cypress":
         for j,(z,rs,vs,off) in enumerate(((0.55,0.84,0.30,0),(0.69,0.73,0.29,0.12),
                                             (0.81,0.51,0.20,-0.02))):
@@ -799,7 +823,15 @@ def tree(number,x,y,h,r,form,grate,base=0.0):
                     palette[2],segments=11,rings=6)
         m.ellipsoid((lean-0.39*r,-0.12*r,0.83*h),(0.38*r,0.41*r,0.117*h),
                     palette[3],segments=9,rings=5)
-    m.finish()
+    crown=m.finish(pivot=(lean*.70,0,stem*.72))
+    times=timeline(5)
+    amplitude=.055 if "harbor" in form or form in ("sea oak","cypress") else .032
+    direction=.42-heading
+    poses=[]
+    for t in times:
+        bend=amplitude*breeze(t,x,y)
+        poses.append((-math.sin(direction)*bend,math.cos(direction)*bend,heading))
+    animate(crown,times,rotations=poses)
 
 
 def benches(m,x,y,heading=0,z=0.02):
@@ -864,60 +896,15 @@ TROUSERS=("#586979","#6C756A","#826D63","#4F6870")
 
 
 def person(number,x,y,z,angle,height):
-    m=Block(f"{number:02d} • {'ferry crew' if number==37 else 'waterfront resident'}",
-            "Props/Residents",(x,y,z),math.radians(angle))
-    factor=height/1.69
+    from promenade import animate_resident
+
     coat=COATS[(number*3+number//7)%len(COATS)]
     pants=TROUSERS[number%len(TROUSERS)]
     skin=SKIN[(number+number//5)%len(SKIN)]
     hair=HAIR[(number*5+number//4)%len(HAIR)]
     if number==37:
         coat,pants,hair="cream","navy","#6D5F4E"
-    def p(xl,yl,zl):
-        return (xl*factor,yl*factor,zl*factor)
-    def ell(center,radii,mat,segments=9,rings=5):
-        m.ellipsoid(p(*center),p(*radii),mat,segments=segments,rings=rings)
-    def limb(a,b,r,mat):
-        m.beam(p(*a),p(*b),r*factor,mat,segments=8)
-    walk=(0.065,0.12,0.15,0.04)[number%4]
-    for sign in (-1,1):
-        fy=sign*walk
-        hip=(sign*0.086,0,0.83)
-        knee=(sign*0.089,fy*0.63+0.019,0.43)
-        ankle=(sign*0.10,fy,0.105)
-        limb(hip,knee,0.080,pants)
-        limb(knee,ankle,0.064,pants)
-        ell((sign*0.10,fy+0.041,0.079),(0.082,0.145,0.068),"#544F48")
-    ell((0,-0.004,0.83),(0.183,0.123,0.166),pants)
-    if number%5 in (2,3):
-        bottom=centered_rect(0.47*factor,0.32*factor,clip=0.08*factor)
-        waist=centered_rect(0.31*factor,0.23*factor,clip=0.06*factor)
-        loft(m,[(0.72*factor,bottom),(1.02*factor,waist)],[coat])
-    ell((0,0,1.105),(0.20,0.139,0.283),coat,segments=10,rings=6)
-    for sign in (-1,1):
-        swing=-sign*walk*0.76
-        elbow=(sign*0.226,swing*0.5-0.022,1.04)
-        hand=(sign*0.245,swing+0.032,0.875)
-        limb((sign*0.158,0,1.268),elbow,0.073,coat)
-        limb(elbow,hand,0.059,coat)
-        ell(hand,(0.061,0.061,0.072),skin,segments=8,rings=4)
-    limb((0,0,1.30),(0,0.01,1.47),0.081,skin)
-    ell((0,0.014,1.515),(0.141,0.135,0.17),skin,segments=10,rings=6)
-    ell((0,-0.035,1.612),(0.149,0.136,0.093),hair)
-    ell((0,0.132,1.518),(0.043,0.053,0.045),skin,segments=8,rings=4)
-    if number%5==0 or number==37:
-        cap="#E6D5B1" if number!=37 else "cream"
-        ell((0,-0.005,1.652),(0.160,0.153,0.077),cap)
-        ell((0,0.11,1.625),(0.140,0.115,0.034),cap)
-    elif number%4==1:
-        ell((0,-0.122,1.52),(0.095,0.075,0.110),hair)
-    if number%4==0:
-        m.box(p(-0.205,0.045,0.78),p(0.120,0.214,0.214),"#BC9867",bevel=0.033)
-        limb((-0.158,-0.015,1.24),(-0.205,0.045,0.86),0.020,"#A88459")
-    if number%6==1:
-        m.cyl(p(0,0,1.323),0.124*factor,0.067*factor,"#D9AC6A",segments=10)
-        m.box(p(0.055,0.108,1.222),p(0.073,0.044,0.172),"#D9AC6A",bevel=0.012)
-    m.finish()
+    return animate_resident(number,(x,y,z),math.radians(angle),height,(coat,pants,skin,hair),bridge_height)
 
 
 def residents():
@@ -933,34 +920,19 @@ def residents():
         (31.28,27.49,181),(47.30,-21.56,12),(47.88,-8.53,188),(47.53,4.16,176)]
     for i,(x,y,angle) in enumerate(sidewalk+waterfront,1):
         h=(1.61,1.72,1.67,1.78,1.55,1.70)[i%6]
-        person(i,x,y,0.022,angle,h)
-    for i,(x,y,angle) in enumerate(((34.80,12.40,-77),(40.25,13.66,92),(41.11,13.44,75)),33):
+        person(i,x,y,0.0 if i<=len(sidewalk) else 0.018,angle,h)
+    for i,(x,y,angle) in enumerate(((34.80,12.18,-77),(40.25,13.34,92),(41.46,14.15,75)),33):
         person(i,x,y,bridge_height(x)+0.006,angle,(1.75,1.63,1.53)[i-33])
     person(36,35.00,-3.95,-0.306,14,1.66)
     person(37,37.42,-5.95,WATER+0.81,146,1.60)
     person(38,37.35,-25.30,-0.306,48,1.72)
-    person(39,-25.95,-15.96,ROAD+0.014,88,1.62)
+    person(39,-34.30,-15.68,0.006,88,1.62)
 
 
 def seabirds():
-    for i,(x,y,z,a) in enumerate(((40.58,-14.58,1.12,0.20),(41.93,-16.04,1.32,0.13),
-                                  (43.52,-15.12,1.03,0.44),(38.99,20.02,1.70,-0.85),
-                                  (40.43,21.11,2.13,-0.67)),1):
-        m=Block(f"{i:02d} • wheeling gull","Canal/Harbor gulls",(x,y,z),a)
-        m.ellipsoid((0,0,0),(0.105,0.265,0.095),"#F3ECD4",segments=8,rings=4)
-        m.ellipsoid((0,0.201,0.045),(0.080,0.093,0.077),"cream",segments=8,rings=4)
-        m.beam((0,0.266,0.04),(0,0.36,0.034),0.027,COPPER,segments=6)
-        for side in (-1,1):
-            wing=[(side*0.035,0.13,0.03),(side*0.43,0.14,0.11),
-                  (side*0.64,-0.060,0.12),(side*0.32,-0.07,0.073),(side*0.065,-0.15,0.03)]
-            inner=wing if side<0 else list(reversed(wing))
-            m.face(inner,"#D2D7CB")
-            m.face(list(reversed([(xx,yy,zz-0.012) for xx,yy,zz in inner])),"cream")
-            tip=[wing[1],(side*0.77,-0.18,0.085),wing[2]]
-            tip=tip if side<0 else list(reversed(tip))
-            m.face(tip,"#516468")
-            m.face(list(reversed([(xx,yy,zz-0.008) for xx,yy,zz in tip])),"#80928E")
-        m.finish()
+    from promenade import build_gulls
+
+    build_gulls()
 
 
 def build():

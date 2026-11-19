@@ -5,6 +5,7 @@
   --muted: #536660;
   --line: #caccc0;
   --coral: #a34131;
+  --stage-color: #b7c1be;
   --edge: clamp(1.15rem, 4.05vw, 5rem);
   --ui-font: "DM Sans", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   font-family: var(--ui-font);
@@ -47,16 +48,19 @@ h1 { font-family: "DM Serif Text", "Baskervville", Georgia, "Times New Roman", s
 .plate { min-width: 0; }
 .stage { position: relative; isolation: isolate; overflow: hidden; width: 100%; aspect-ratio: 16 / 10; border-radius: .85rem; background: var(--stage-color, #dce6df); box-shadow: inset 0 0 0 1px #233e3610; }
 #render-image, #world { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-#render-image { object-fit: contain; }
+#render-image { object-fit: contain; pointer-events: none; }
+.stage.is-live #render-image { z-index: 1; }
 #world { touch-action: none; cursor: grab; }
 #world:active { cursor: grabbing; }
 #world:focus-visible { outline-offset: -5px; }
 .stage:fullscreen, .stage.is-expanded { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; background: var(--stage-color, #dce6df); }
 .stage.is-expanded { position: fixed; inset: 0; z-index: 10; width: 100dvw; height: 100dvh; }
 body.has-expanded { overflow: hidden; }
-.stage-button, .stage-tools { color: var(--ink); background: #fffdf3f2; border: 1px solid #193d3524; box-shadow: 0 2px 8px #17332a13; }
+.stage-button, .stage-tools { z-index: 2; color: var(--ink); background: #fffdf3f2; border: 1px solid #193d3524; box-shadow: 0 2px 8px #17332a13; }
 .stage-button, .stage-tools button, .close-button { display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; }
 .expand-button { position: absolute; top: .8rem; right: .8rem; border-radius: 50%; }
+.stage .motion-button { position: absolute; top: .8rem; left: .8rem; display: inline-flex; align-items: center; justify-content: center; gap: .42rem; width: auto; padding: 0 .85rem; border-radius: 6rem; font-size: .89rem; font-weight: 650; }
+.motion-button .icon { width: .94rem; height: .94rem; }
 .stage-button:hover, .stage-tools button:hover, .close-button:hover { background: #e4ecdf; }
 .stage-tools { position: absolute; right: .8rem; bottom: .8rem; display: flex; align-items: center; gap: .1rem; padding: .12rem; border-radius: 5rem; }
 .stage-tools button { background: transparent; border: none; border-radius: 50%; }
@@ -128,6 +132,7 @@ body.has-expanded { overflow: hidden; }
   .stage.is-live:not(:fullscreen):not(.is-expanded) { aspect-ratio: 1.05; }
   .stage-button, .stage-tools button { width: 2.75rem; height: 2.75rem; }
   .expand-button { top: .55rem; right: .55rem; }
+  .stage .motion-button { top: .55rem; left: .55rem; }
   .stage-tools { right: .55rem; bottom: .55rem; }
   .plate-caption { padding-top: .7rem; }
   .view-list { display: flex; flex-direction: column; gap: 0; }

@@ -6,6 +6,7 @@
   const canvas = byId("world");
   const poster = byId("render-image");
   const modeButton = byId("mode-button");
+  const motionButton = byId("motion-toggle");
   const feedback = byId("feedback");
   const cards = Array.from(document.querySelectorAll("[data-view]"));
   const viewIds = cards.map((card) => card.dataset.view);
@@ -22,24 +23,39 @@
   let pendingViewer;
   let pendingLibrary;
   let localFiles;
+  let manualLocalOpen = false;
   let contextLost = false;
-  let backgroundColor = 0xdce6df;
+  // Local file origins can prevent canvas sampling. This is the overview plate's corner color.
+  let backgroundColor = 0xb7c1be;
+
+  function updateMotionButton() {
+    motionButton.hidden = phase !== "live" || !viewer?.hasMotion;
+    if (motionButton.hidden) return;
+    const running = viewer.isPlaying();
+    const label = running ? "일시정지" : "재생";
+    byId("motion-icon").setAttribute("href", running ? "#i-pause" : "#i-play");
+    byId("motion-label").textContent = label;
+    motionButton.setAttribute("aria-label", "도시 애니메이션 " + label);
+    motionButton.title = "도시 애니메이션 " + label + " (스페이스바)";
+  }
 
   function setPhase(next) {
     phase = next;
     const live = next === "live";
     const loading = next === "loading";
     stage.classList.toggle("is-live", live);
-    poster.hidden = live;
+    // Keep the Blender plate over the canvas until its first WebGL frame is ready.
+    poster.hidden = false;
     canvas.hidden = !live;
     byId("stage-tools").hidden = !live;
     byId("loading-note").hidden = !loading;
     byId("caption-medium").textContent = live ? "3D 탐색" : "Blender 렌더";
     byId("mode-icon").setAttribute("href", next === "render" ? "#i-cube" : "#i-image");
-    byId("mode-label").textContent = live ? "렌더로 보기" : loading ? "불러오기 취소" : "3D로 둘러보기";
+    byId("mode-label").textContent = live || loading ? "정지 렌더 보기" : manualLocalOpen && !viewer ? "3D 파일 열기" : "3D로 둘러보기";
     modeButton.setAttribute("aria-pressed", String(live));
     stage.setAttribute("aria-busy", String(loading));
     viewer?.setActive(live);
+    updateMotionButton();
   }
 
   function selectView(id) {
@@ -86,45 +102,80 @@
   overviewImage.addEventListener("load", sampleBackdrop);
   if (overviewImage.complete) sampleBackdrop();
 
-  function loadLibrary() {
-    if (window.QuayThree) return Promise.resolve(window.QuayThree);
-    if (pendingLibrary) return pendingLibrary;
-    pendingLibrary = new Promise((resolve, reject) => {
+  function loadClassicScript(url, getValue, errorMessage) {
+    const cached = getValue();
+    if (cached) return Promise.resolve(cached);
+    return new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      const failed = () => {
+      function failed() {
         script.remove();
-        pendingLibrary = undefined;
-        reject(new Error("3D 라이브러리를 열 수 없습니다. assets 폴더를 확인하세요."));
-      };
-      script.src = "./assets/three-r180.min.js";
-      script.onload = () => window.QuayThree ? resolve(window.QuayThree) : failed();
+        reject(new Error(errorMessage));
+      }
+      script.src = url;
+      script.onload = () => getValue() ? resolve(getValue()) : failed();
       script.onerror = failed;
       document.head.appendChild(script);
     });
+  }
+
+  function loadLibrary() {
+    if (!pendingLibrary) {
+      pendingLibrary = loadClassicScript("./assets/three-r180.min.js", () => window.QuayThree,
+        "3D 라이브러리를 열 수 없습니다. assets 폴더를 확인하세요.").catch((error) => {
+          pendingLibrary = undefined;
+          throw error;
+        });
+    }
     return pendingLibrary;
   }
 
-  async function readPresets(files) {
+  function validPresets(data) {
+    const isVector = (value) => Array.isArray(value) && value.length === 3 && value.every(Number.isFinite);
+    for (const id of viewIds) {
+      const preset = data?.[id];
+      if (!preset || !isVector(preset.target) || !isVector(preset.offset) ||
+          !preset.offset.some((component) => component !== 0) ||
+          !Number.isFinite(preset.width) || preset.width <= 0) {
+        throw new Error("시점 파일을 읽을 수 없습니다. assets/cameras.json을 확인하세요.");
+      }
+    }
+    return data;
+  }
+
+  function decodeBase64(text) {
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(text);
+    const binary = atob(text);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+
+  async function readSceneSource(files) {
+    if (location.protocol === "file:" && !files) {
+      try {
+        if (typeof DecompressionStream !== "function") throw new Error("gzip unavailable");
+        const packed = await loadClassicScript("./assets/local-scene.js", () => window.CoralQuayLocal, "Local package unavailable");
+        const presets = validPresets(packed.cameras);
+        const compressed = new Blob([decodeBase64(packed.gzip)]);
+        const raw = compressed.stream().pipeThrough(new DecompressionStream("gzip"));
+        return { presets, bytes: await new Response(raw).arrayBuffer() };
+      } catch {
+        manualLocalOpen = true;
+        throw new Error("로컬 묶음을 열 수 없습니다. ‘3D 파일 열기’에서 모형과 시점 파일을 선택하세요.");
+      }
+    }
+    let presets;
     try {
-      let data;
-      if (files) {
-        data = JSON.parse(await files.cameras.text());
-      } else {
+      if (files) presets = validPresets(JSON.parse(await files.cameras.text()));
+      else {
         const response = await fetch("./assets/cameras.json");
         if (!response.ok) throw new Error("Camera manifest " + response.status);
-        data = await response.json();
+        presets = validPresets(await response.json());
       }
-      const isVector = (value) => Array.isArray(value) && value.length === 3 && value.every(Number.isFinite);
-      for (const id of viewIds) {
-        const preset = data[id];
-        if (!preset || !isVector(preset.target) || !isVector(preset.offset) ||
-            !preset.offset.some((component) => component !== 0) ||
-            !Number.isFinite(preset.width) || preset.width <= 0) throw new Error("Invalid camera " + id);
-      }
-      return data;
     } catch {
       throw new Error("시점 파일을 읽을 수 없습니다. assets/cameras.json을 확인하세요.");
     }
+    return { presets, bytes: files ? await files.model.arrayBuffer() : null };
   }
 
   function showProgress(event) {
@@ -134,21 +185,30 @@
   }
 
   async function buildViewer(files) {
-    const [T, presets] = await Promise.all([loadLibrary(), readPresets(files)]);
+    const T = await loadLibrary();
     let renderer;
     try {
       renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     } catch {
-      throw new Error("이 브라우저에서 WebGL 2를 시작할 수 없습니다. 아래 시점에서 렌더를 둘러볼 수 있습니다.");
+      throw new Error("이 브라우저에서 WebGL 2를 시작할 수 없습니다. 시점 목록에서 블렌더 렌더를 둘러볼 수 있습니다.");
     }
+    let source;
+    try {
+      source = await readSceneSource(files);
+    } catch (error) {
+      renderer.dispose();
+      throw error;
+    }
+    const { presets } = source;
     const loader = new T.GLTFLoader();
     let gltf;
     try {
-      gltf = files
-        ? await loader.parseAsync(await files.model.arrayBuffer(), "")
+      gltf = source.bytes
+        ? await loader.parseAsync(source.bytes, "")
         : await loader.loadAsync("./assets/coral-quay.glb", showProgress);
     } catch {
       renderer.dispose();
+      if (location.protocol === "file:") manualLocalOpen = true;
       throw new Error("3D 모형을 열 수 없습니다. assets/coral-quay.glb를 확인하세요.");
     }
 
@@ -181,7 +241,8 @@
     sun.position.set(-62, 99, 55);
     sun.target.position.set(1, 2, 0);
     sun.castShadow = true;
-    const shadowSize = Math.min(renderer.capabilities.maxTextureSize, 2048);
+    const coarsePointer = matchMedia("(pointer: coarse)").matches;
+    const shadowSize = Math.min(renderer.capabilities.maxTextureSize, coarsePointer ? 1024 : 2048);
     sun.shadow.mapSize.set(shadowSize, shadowSize);
     Object.assign(sun.shadow.camera, { left: -82, right: 82, top: 75, bottom: -75, near: 1, far: 280 });
     sun.shadow.camera.updateProjectionMatrix();
@@ -190,30 +251,113 @@
     scene.add(sky, sun, sun.target, gltf.scene);
     gltf.scene.traverse((object) => {
       if (!object.isMesh) return;
+      // The rigid skins move beyond their bind-pose bounds during the waterfront loop.
+      if (object.isSkinnedMesh) object.frustumCulled = false;
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       object.castShadow = materials.some((material) => !material.transparent || material.alphaTest > 0);
       object.receiveShadow = true;
     });
 
+    const clips = gltf.animations.filter((clip) => clip.duration > 0 && clip.tracks.length);
+    const mixer = new T.AnimationMixer(gltf.scene);
+    for (const clip of clips) mixer.clipAction(clip).play();
+    mixer.update(0);
+    const hasMotion = clips.length > 0;
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const frameInterval = 1000 / (coarsePointer ? 24 : 30);
+    const shadowInterval = 1000 / (coarsePointer ? 6 : 10);
+    let playbackChoice = null;
     let currentPreset = presets.overview;
     let active = false;
+    let inView = false;
+    let pageSuspended = false;
     let frame = 0;
+    let dirty = true;
+    let lastAnimationTime = null;
+    let nextAnimationTime = 0;
+    let lastShadowTime = -Infinity;
+    let framesSinceShadow = 0;
     let previousWidth = 0;
     let previousHeight = 0;
     let previousRatio = 0;
 
+    function isPlaying() {
+      return hasMotion && (playbackChoice ?? !reducedMotion.matches);
+    }
+
+    function isVisible() {
+      return active && inView && !document.hidden && !pageSuspended && !contextLost;
+    }
+
+    function queueFrame() {
+      if (!frame && isVisible()) frame = requestAnimationFrame(drawFrame);
+    }
+
+    function drawFrame(now) {
+      frame = 0;
+      if (!isVisible()) {
+        lastAnimationTime = null;
+        return;
+      }
+      const playing = isPlaying();
+      if (playing && lastAnimationTime !== null && now >= nextAnimationTime - 1) {
+        mixer.update((now - lastAnimationTime) / 1000);
+        lastAnimationTime = now;
+        nextAnimationTime += frameInterval * Math.max(1, Math.floor((now - nextAnimationTime) / frameInterval) + 1);
+        // On slower GPUs the time limit alone would rebuild the full city shadow map every frame.
+        if (framesSinceShadow >= 2 && now - lastShadowTime >= shadowInterval) renderer.shadowMap.needsUpdate = true;
+        dirty = true;
+      }
+      if (dirty) {
+        if (renderer.shadowMap.needsUpdate) {
+          lastShadowTime = now;
+          framesSinceShadow = 0;
+        } else {
+          framesSinceShadow++;
+        }
+        renderer.render(scene, camera);
+        if (phase === "live") poster.hidden = true;
+        dirty = false;
+      }
+      if (playing) {
+        if (lastAnimationTime === null) {
+          lastAnimationTime = performance.now();
+          nextAnimationTime = lastAnimationTime + frameInterval;
+        }
+        queueFrame();
+      }
+    }
+
     function drawSoon() {
-      if (!active || frame || document.hidden || contextLost) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        if (active && !document.hidden && !contextLost) renderer.render(scene, camera);
-      });
+      dirty = true;
+      queueFrame();
+    }
+
+    function syncVisibility() {
+      lastAnimationTime = null;
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      if (isVisible()) drawSoon();
+    }
+
+    function changePlayback() {
+      lastAnimationTime = null;
+      renderer.shadowMap.needsUpdate = true;
+      drawSoon();
+      updateMotionButton();
+    }
+
+    function togglePlayback() {
+      if (!hasMotion) return;
+      playbackChoice = !isPlaying();
+      changePlayback();
     }
 
     function sizeProjection() {
       const width = Math.max(1, stage.clientWidth);
       const height = Math.max(1, stage.clientHeight);
-      const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2600000 / (width * height)));
+      const pixelBudget = coarsePointer ? 900000 : 1800000;
+      const ratio = Math.min(window.devicePixelRatio || 1, coarsePointer ? 1.5 : 2, Math.sqrt(pixelBudget / (width * height)));
       if (width !== previousWidth || height !== previousHeight || ratio !== previousRatio) {
         renderer.setDrawingBufferSize(width, height, ratio);
         previousWidth = width;
@@ -274,18 +418,28 @@
       if (active) sizeProjection();
     });
     resizeObserver.observe(stage);
-    document.addEventListener("visibilitychange", drawSoon);
+    const intersectionObserver = new IntersectionObserver(([entry]) => {
+      const visible = entry.isIntersecting && entry.intersectionRect.width > 0 && entry.intersectionRect.height > 0;
+      if (inView === visible) return;
+      inView = visible;
+      syncVisibility();
+    });
+    intersectionObserver.observe(stage);
+    document.addEventListener("visibilitychange", syncVisibility);
+    window.addEventListener("pagehide", () => { pageSuspended = true; syncVisibility(); });
+    window.addEventListener("pageshow", () => { pageSuspended = false; syncVisibility(); });
+    reducedMotion.addEventListener("change", () => {
+      if (reducedMotion.matches && playbackChoice === true) playbackChoice = null;
+      changePlayback();
+    });
 
     return {
-      applyPreset, zoom, moveByKey,
+      applyPreset, zoom, moveByKey, hasMotion, isPlaying, togglePlayback,
       setActive(value) {
         active = value;
         controls.enabled = value;
         if (value) sizeProjection();
-        else if (frame) {
-          cancelAnimationFrame(frame);
-          frame = 0;
-        }
+        syncVisibility();
       },
       setBackdrop(color) {
         renderer.setClearColor(color, 1);
@@ -304,7 +458,7 @@
     feedback.textContent = message;
   }
 
-  async function enter3D() {
+  async function enter3D(focusCanvas = false) {
     if (contextLost) {
       showRender("그래픽 연결이 끊겼습니다. 잠시 후 다시 열어 주세요.");
       return;
@@ -325,7 +479,7 @@
       if (request !== intent) return;
       setPhase("live");
       viewer.applyPreset(selectedView);
-      canvas.focus({ preventScroll: true });
+      if (focusCanvas) canvas.focus({ preventScroll: true });
     } catch (error) {
       if (request !== intent) return;
       if (location.protocol === "file:") localFiles = undefined;
@@ -336,18 +490,19 @@
   modeButton.addEventListener("click", () => {
     if (phase !== "render") {
       showRender();
-    } else if (location.protocol === "file:" && !localFiles && !viewer) {
+    } else if (manualLocalOpen && !viewer) {
       byId("file-dialog").showModal();
     } else {
-      enter3D();
+      enter3D(true);
     }
   });
   byId("file-form").addEventListener("submit", (event) => {
     event.preventDefault();
     localFiles = { model: byId("model-file").files[0], cameras: byId("camera-file").files[0] };
     byId("file-dialog").close();
-    enter3D();
+    enter3D(true);
   });
+  motionButton.addEventListener("click", () => viewer?.togglePlayback());
   byId("zoom-in").addEventListener("click", () => viewer?.zoom(1.25));
   byId("zoom-out").addEventListener("click", () => viewer?.zoom(0.8));
   byId("reset").addEventListener("click", () => viewer?.applyPreset(selectedView));
@@ -359,7 +514,8 @@
   canvas.addEventListener("keydown", (event) => {
     if (!viewer || phase !== "live" || event.altKey || event.metaKey || event.ctrlKey) return;
     const key = event.key;
-    if (key.startsWith("Arrow")) viewer.moveByKey(key, event.shiftKey);
+    if (key === " ") viewer.togglePlayback();
+    else if (key.startsWith("Arrow")) viewer.moveByKey(key, event.shiftKey);
     else if (key === "+" || key === "=") viewer.zoom(1.15);
     else if (key === "-" || key === "_") viewer.zoom(1 / 1.15);
     else if (key.toLowerCase() === "r") viewer.applyPreset(selectedView);
@@ -419,4 +575,6 @@
   });
   modeButton.hidden = false;
   byId("expand").hidden = false;
+  // Let the browser paint the immediately available plate before starting the animated city.
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (!intent) enter3D(); }));
 })();

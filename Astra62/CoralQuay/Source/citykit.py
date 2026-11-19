@@ -241,11 +241,15 @@ class Block:
                 uv=[(a,j/rings),(b,j/rings),(b,(j+1)/rings),(a,(j+1)/rings)]
                 self.face([low[i],low[k],high[k],high[i]],mat,uv if foliage else None,smooth=True)
 
-    def finish(self):
+    def finish(self, pivot=None):
         if not self.faces:
             return None
         mesh = bpy.data.meshes.new(self.name)
-        mesh.from_pydata(self.verts,[],self.faces)
+        vertices = self.verts
+        if pivot is not None:
+            px, py, pz = pivot
+            vertices = [(x-px, y-py, z-pz) for x,y,z in vertices]
+        mesh.from_pydata(vertices,[],self.faces)
         mesh.update()
         uv = mesh.uv_layers.new(name="Surface UV")
         uv.data.foreach_set("uv",[v for pair in self.uvs for v in pair])
@@ -257,4 +261,6 @@ class Block:
         collection(self.layer).objects.link(obj)
         obj.location = self.origin
         obj.rotation_euler.z = self.heading
+        if pivot is not None:
+            obj.location += obj.rotation_euler.to_quaternion() @ Vector(pivot)
         return obj

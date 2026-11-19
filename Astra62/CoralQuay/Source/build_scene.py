@@ -1,5 +1,7 @@
 """Build Coral Quay with Blender 4.5 LTS in background mode. See README.md."""
 
+import base64
+import gzip
 import json
 import math
 import sys
@@ -15,6 +17,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from citykit import Block, ROOT, collection
 import district
 import landmarks
+import motion
 import streets
 import web_export
 
@@ -144,6 +147,7 @@ def main():
     landmarks.build()
     print("BUILDING THE CITY AND HARBOR",flush=True)
     streets.build()
+    motion.configure(scene)
     objects=[obj for obj in scene.objects if obj.type=="MESH"]
     camera_file=setup(scene,objects)
     ASSETS.mkdir(parents=True,exist_ok=True)
@@ -151,8 +155,13 @@ def main():
     bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/"Scene"/"CoralQuay.blend"),compress=True)
     (ASSETS/"cameras.json").write_text(json.dumps(camera_file,indent=2)+"\n",encoding="utf-8")
-    print("EXPORTING STATIC GLB",flush=True)
+    print("EXPORTING ANIMATED GLB",flush=True)
     report=web_export.export(ASSETS/"coral-quay.glb",objects)
+    # Classic scripts are readable by browsers on file://. Hosted pages fetch
+    # the GLB directly, so the offline copy costs no transferred bytes on HTTP.
+    compressed=gzip.compress((ASSETS/"coral-quay.glb").read_bytes(),compresslevel=8,mtime=0)
+    offline={"gzip":base64.b64encode(compressed).decode("ascii"),"cameras":camera_file}
+    (ASSETS/"local-scene.js").write_text("window.CoralQuayLocal="+json.dumps(offline,separators=(",",":"))+";\n",encoding="ascii")
     report["buildings"]=len(district.ADDRESSES)+1+4
     report["imagegen_originals"]=len(list((ROOT/"ArtSource"/"Generated").glob("*.png")))
     (ROOT/"ArtSource"/"uv-report.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
