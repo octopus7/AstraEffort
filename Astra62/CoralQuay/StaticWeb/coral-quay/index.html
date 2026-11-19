@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f3e9">
+  <meta name="description" content="미니어처 항구 도시 코럴 키를 세 장의 블렌더 렌더와 자유롭게 움직일 수 있는 3D 모형으로 둘러보세요.">
+  <title>CORAL QUAY · 미니어처 항구 도시</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./gallery.css">
+  <script src="./gallery.js" defer></script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 2.8 8.2 4.8v8.8L12 21.2l-8.2-4.8V7.6zM4.1 7.8l7.9 4.6 7.9-4.6M12 12.4v8.5"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.3" cy="9" r="1.3"/><path d="m4.3 17.4 5.6-5.2 3.3 2.8 3.2-3.7 3.5 3.4"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8.8 3.8h-5v5m11.4-5h5v5m0 6.4v5h-5m-6.4 0h-5v-5"/></symbol>
+    <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M3.8 8.8h5v-5m6.4 0v5h5m0 6.4h-5v5m-6.4 0v-5h-5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4.7 9.3a7.6 7.6 0 1 1 0 5.6m0-10.1v4.9h4.9"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M9.7 9a2.4 2.4 0 0 1 4.7.6c0 1.7-2.4 2-2.4 3.8m0 2.7v.1"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5.8 12.5 3.7 3.7L18.2 7.8"/></symbol>
+  </svg>
+
+  <div class="folio">
+    <header class="masthead">
+      <div class="identity">
+        <span class="harbor-mark" aria-hidden="true"><i class="sun"></i><i class="sail"></i><i class="hull"></i><i class="wake"></i></span>
+        <div>
+          <h1 lang="en">CORAL QUAY</h1>
+          <p>미니어처 항구 도시</p>
+        </div>
+      </div>
+      <button type="button" class="primary mode-button" id="mode-button" aria-controls="stage" aria-pressed="false" hidden>
+        <svg class="icon" aria-hidden="true"><use id="mode-icon" href="#i-cube"></use></svg>
+        <span id="mode-label">3D로 둘러보기</span>
+      </button>
+    </header>
+
+    <main class="gallery">
+      <figure class="plate">
+        <div class="stage" id="stage">
+          <img id="render-image" src="./assets/overview.webp" width="1600" height="1000" fetchpriority="high" alt="청록빛 수로와 시계탑, 파스텔 건물이 한눈에 보이는 코럴 키의 전경">
+          <canvas id="world" tabindex="0" aria-label="코럴 키 3D 모형. 방향키로 회전하고 더하기와 빼기 키로 확대하거나 축소합니다." hidden></canvas>
+          <button type="button" class="stage-button expand-button" id="expand" title="화면 크게 보기" aria-label="화면 크게 보기" hidden>
+            <svg class="icon" aria-hidden="true"><use id="expand-icon" href="#i-expand"></use></svg>
+          </button>
+          <div class="loading-note" id="loading-note" role="status" hidden><span class="spinner" aria-hidden="true"></span><span id="loading-label">3D 모형을 여는 중</span></div>
+          <div class="stage-tools" id="stage-tools" role="group" aria-label="3D 조작" hidden>
+            <button type="button" id="zoom-out" title="축소 (−)" aria-label="축소"><svg class="icon" aria-hidden="true"><use href="#i-minus"></use></svg></button>
+            <button type="button" id="zoom-in" title="확대 (+)" aria-label="확대"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+            <button type="button" id="reset" title="현재 시점 복원 (R)" aria-label="현재 시점 복원"><svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg></button>
+            <button type="button" id="help" aria-haspopup="dialog" title="조작 방법" aria-label="조작 방법"><svg class="icon" aria-hidden="true"><use href="#i-help"></use></svg></button>
+          </div>
+          <dialog class="sheet" id="help-dialog" aria-labelledby="help-title">
+            <div class="sheet-heading"><h2 id="help-title">3D 조작 방법</h2><button type="button" class="close-button" data-close title="닫기" aria-label="닫기"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+            <dl class="instructions">
+              <div><dt>회전</dt><dd>화면을 드래그하거나 방향키를 누르세요.</dd></div>
+              <div><dt>이동</dt><dd>오른쪽 버튼 또는 두 손가락으로 끌거나 Shift와 방향키를 함께 누르세요.</dd></div>
+              <div><dt>확대 · 축소</dt><dd>휠을 굴리거나 두 손가락 간격을 바꾸세요. +와 − 키도 사용할 수 있습니다.</dd></div>
+              <div><dt>시점</dt><dd>1, 2, 3 키로 시점을 바꾸고 R 키로 현재 시점의 처음 구도를 복원하세요.</dd></div>
+            </dl>
+          </dialog>
+        </div>
+        <figcaption class="plate-caption">
+          <strong id="caption-title">도시 전경</strong>
+          <span class="caption-medium" id="caption-medium">Blender 렌더</span>
+        </figcaption>
+        <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+      </figure>
+
+      <nav class="views" aria-labelledby="views-title">
+        <h2 id="views-title">시점 선택</h2>
+        <div class="view-list">
+          <a class="view-card" data-view="overview" href="./assets/overview.webp" aria-current="true">
+            <span class="thumb"><img src="./assets/overview.webp" alt="" width="160" height="80" decoding="async"></span>
+            <span class="view-label">도시 전경</span>
+            <span class="selected-mark" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span>
+          </a>
+          <a class="view-card" data-view="market" href="./assets/market.webp">
+            <span class="thumb"><img src="./assets/market.webp" alt="" width="160" height="80" decoding="async" loading="lazy"></span>
+            <span class="view-label">시장 거리</span>
+            <span class="selected-mark" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span>
+          </a>
+          <a class="view-card" data-view="harbor" href="./assets/harbor.webp">
+            <span class="thumb"><img src="./assets/harbor.webp" alt="" width="160" height="80" decoding="async" loading="lazy"></span>
+            <span class="view-label">항구</span>
+            <span class="selected-mark" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span>
+          </a>
+        </div>
+      </nav>
+    </main>
+    <footer class="production-note" lang="en">Created with GPT-6.2 Astra Max in 30 minutes and 18 seconds.</footer>
+  </div>
+
+  <dialog class="sheet" id="file-dialog" aria-labelledby="file-title">
+    <div class="sheet-heading"><h2 id="file-title">로컬 3D 모형 열기</h2><button type="button" class="close-button" data-close title="닫기" aria-label="닫기"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+    <p>함께 받은 <code>assets</code> 폴더에서 모형과 시점 파일을 선택하세요.</p>
+    <form id="file-form">
+      <label for="model-file">모형 <code>coral-quay.glb</code></label>
+      <input type="file" id="model-file" accept=".glb,model/gltf-binary" required>
+      <label for="camera-file">시점 <code>cameras.json</code></label>
+      <input type="file" id="camera-file" accept=".json,application/json" required>
+      <button class="primary" type="submit">3D 열기</button>
+    </form>
+  </dialog>
+</body>
+</html>
