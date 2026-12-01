@@ -1,5 +1,7 @@
 # 블루 에나멜 메크 개선 과정
 
+[English](IMPROVEMENTS.en.md) · [日本語](IMPROVEMENTS.ja.md)
+
 ![첫 레퍼런스의 청색 금속 덮개가 닫힌 메크 전신과 어깨 접사](References/BlueEnamelMech_Reference.png)
 
 *첫 레퍼런스. 청색 금속 덮개, 좌우가 다른 어깨와 정강이, 세 렌즈 헤드, 넓은 발을 기준으로 잡았다.*
