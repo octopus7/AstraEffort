@@ -84,3 +84,47 @@ The common three-quarter view shows how the shell gained depth at the shoulder b
 - The mech had 464 meshes with `Projection` UVs at blockout, 490 after the shoulder refinement, and 970 in the final assembly. The final height is 5.048 m, and the meshes contain 535,468 triangles.
 - The final `Projection` UV layout uses 18 UDIM tiles at 4K. The check found no overlapping or collapsed UV triangles. The tile borders have roughly 8 px of clearance and the islands roughly 16 px between them. Island scale varies by part and visibility.
 - We tested all 10 hydraulic actuators in the rest pose and in two poses with the joints rotated in opposite directions. The maximum axial deviation was 0.00087 mm, the minimum rod engagement was 149 mm, and the minimum barrel radial clearance was 7.00 mm. The tests covered joint geometry at the sampled poses. Gait and load were outside the scope. [Saved model validation results](Refinement_Validation.json)
+
+## 7. Refining the armor and sensor optics
+
+We revisited both references using `BlueEnamelMech_Refined.blend` as the starting point. We addressed missing armor parts, the pressed and chipped surface normals, image projection on the head edge, and the three optical cameras as separate tasks before integrating them into a new file. GPT-6.2-Astra workers at `max` handled individual modeling assignments. GPT-6.2-Sol at `xhigh` documented this follow-up. [Armor and optics Blender file](BlueEnamelMech_ArmorDetail.blend)
+
+### Adding missing armor parts and refining the bends
+
+![Shoulder, shin, and toe each shown in the reference, the earlier render, and the revised render](Renders/ArmorDetail/Armor_Comparison.png)
+
+*From top to bottom, the shoulder, shin, and toe. Each row shows the original reference, the previous Blender render, and the revised Blender render from left to right.*
+
+The shoulder gained a folded inboard retaining flange and a corrugated sleeve around its return hose. A steel crosspiece sits just behind the upper blue canopy rail. The shin guard has a more pronounced crown, with captive pins and a through-slot on its inboard return. A blue wear strip wraps around the right outboard toe casting, with polished metal visible on its narrow upper fold. The forming angles of the shoulder flange, shin guard, toe strip, and head lap joint can be adjusted through Blender’s Bend modifiers.
+
+### Using normals for press marks and chipped paint edges
+
+![The same shoulder surface under the same lighting with the armor normal map off and on](Renders/ArmorDetail/Normal_Comparison.png)
+
+*Normal map off on the left and on at the right. Matching geometry, lighting, and a single-color material show the shallow press marks and the relief along the chipped paint.*
+
+We baked the forming marks and 0.31 mm paint-edge step on the shoulder, shin, canopy frame, and toe into 4K tangent-space normal maps on the existing `Projection` UVs. Enamel, steel, and iron oxide share the normals so the surface relief continues across material boundaries. Separate masks keep paint coverage and oxidation editable.
+
+### Projecting wear onto the head edge from one generated image
+
+![Sensor head shown in the reference, the earlier Blender render, and the revised Blender render](Renders/ArmorDetail/Head_Comparison.png)
+
+*Left to right, the original reference, the previous Blender render, and the revised Blender render. Compare the low projecting hood and the proportions of the three circular openings.*
+
+The reference shows a worn front edge on the hood and narrow metal rims around the three openings. The model adds a transverse lap joint and flush fasteners to the hood. An auxiliary UV layer projects a single generated photographic texture across the front lip and both corners without tiling. The image directly drives exposed-steel roughness. We baked the chip boundaries to the `Projection` UVs at 4K as paint, exposed steel, and iron oxide masks, plus a normal map for the 0.33 mm paint step. Clean areas of the same image provide subtle color and roughness variation across the intact gray enamel. The measured areas of exposed steel and oxide were each 0 cm² beyond 35 mm from the edge and on the inner lining. [Generated source image](Textures/ArmorDetail/Head_Edge_Projection_Source.png) · [ImageGen prompt](Textures/ArmorDetail/Head_Edge_Projection_Source.txt)
+
+![Blender close-up showing chipped paint on the hood’s front corner and the broad gray surface](Renders/ArmorDetail/Head_Edge.png)
+
+*Front-corner close-up. Bright steel and patches of oxide appear along the narrow lip, and gray enamel extends over the broad faces.*
+
+### Modeling the three cameras and their internal optics
+
+![Revised Blender close-up showing convex front lenses and retaining rings on the three cameras](Renders/ArmorDetail/Camera_Optics.png)
+
+In the reference, the center opening is wider and projects farther forward than the two side openings. The convex front lenses and metal retaining rings follow those proportions. Separate meshes for the barrels, internal baffles, diaphragms, rear relay lenses, and light traps are a design interpretation. The mounting bridge uses a dark phosphated-steel finish. The optical assembly has 35 meshes. Geometric ray tests confirmed that three on-axis rays passed through the front and rear lenses to the light traps and that 12 off-axis test rays struck the diaphragms. The check found zero intersections across 30 glass-to-hardware pairs.
+
+### Follow-up model verification
+
+- The final saved file contains 1,005 meshes with `Projection` UVs, 629,774 triangles, and 23 UDIM tiles. The shoulder geometry, enamel masks, and oxidation masks matched the previous file. The check also verified four active Bend modifiers and confirmed that 11 packed images matched their external PNGs.
+- Sightlines through the closed 14 mm canopy reached 45 interior parts. Across six angles from closed to 65° open, the canopy had zero intersections with the rigid parts included in the check.
+- The added toe strip had zero intersections with the 96 neighboring parts included in the check at five ankle angles from −15° to +15°. [Follow-up validation results](ArmorDetail_Validation.json)
