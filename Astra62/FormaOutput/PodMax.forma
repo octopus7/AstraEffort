@@ -1,0 +1,195 @@
+# POD MAX  /  detached display study
+# This is a self-contained Forma scene. The two silhouettes are independently posed.
+# Use a scene export and Forma's front camera for the illustrated display angle.
+# Coordinates below are editorial modeling units.
+#
+# Presentation
+pod_yaw = -29
+studio_pitch = 8
+pod_depth = 1.13
+pod_height = 0.925
+# Use 1.00 for mesh export. The fixed-light Forma hero preview uses 1.48.
+preview_exposure = 1.00
+display_x = -9.43
+display_z = 0.02
+pitch_x = 1.50
+pitch_z = 0.775
+def gallery(part) = part | scale(1,pod_depth,pod_height) | rot(0,0,pod_yaw) | rot(studio_pitch,0,0)
+def display(part) = part | rot(0,-4.5,0) | rot(0,0,-9) | move(display_x,-0.55,display_z) | rot(studio_pitch,0,0)
+
+# Enamels and trim
+def paint(r,g,b) = (r*preview_exposure,g*preview_exposure,b*preview_exposure)
+def ivory(g) = g | mat("Warm ceramic enamel",color=paint(1.00,0.925,0.803),metallic=0.13,roughness=0.36)
+def pale(g) = g | mat("Porcelain topcoat",color=paint(1.00,0.957,0.871),metallic=0.10,roughness=0.34)
+def sand(g) = g | mat("Warm edge undercoat",color=paint(0.72,0.635,0.525),metallic=0.22,roughness=0.50)
+def petrol(g) = g | mat("Petrol blue enamel",color=paint(0.145,0.346,0.390),metallic=0.31,roughness=0.38)
+def deep(g) = g | mat("Deep petrol body",color=paint(0.103,0.235,0.262),metallic=0.28,roughness=0.45)
+def bluegrey(g) = g | mat("Blue graphite armor",color=paint(0.177,0.295,0.310),metallic=0.35,roughness=0.37)
+def charcoal(g) = g | mat("Graphite edge alloy",color=paint(0.185,0.205,0.215),metallic=0.53,roughness=0.39)
+def black(g) = g | mat("Carbon joint",color=paint(0.063,0.077,0.084),metallic=0.20,roughness=0.59)
+def shadow(g) = g | mat("Inset shadow enamel",color=paint(0.064,0.073,0.078),metallic=0.12,roughness=0.68)
+def russet(g) = g | mat("Vermilion enamel",color=paint(0.995,0.363,0.110),metallic=0.18,roughness=0.37)
+def flame(g) = g | mat("Orange raised enamel",color=paint(1.00,0.437,0.141),metallic=0.18,roughness=0.33)
+def signal(g) = g | mat("Orange livery",color=paint(1.00,0.351,0.085),metallic=0.15,roughness=0.38)
+def worn(g) = g | mat("Exposed edge primer",color=paint(0.574,0.560,0.530),metallic=0.32,roughness=0.54)
+
+# Construction profiles. Face drawings use X horizontally and Z vertically.
+def octagon(w,h,cx,cz) = [(-w+cx,-h),(w-cx,-h),(w,-h+cz),(w,h-cz),(w-cx,h),(-w+cx,h),(-w,h-cz),(-w,-h+cz)]
+def faceted_face(poly,yfront,yback,b=0.025) = extrude2d(poly,-yback,-yfront) | bevel(outer_rim,b) | rot(90,0,0)
+def frame(ow,oh,iw,ih,cx,cz,ix,iz,yfront,yback,b) = extrude2d(octagon(ow,oh,cx,cz),-yback,-yfront,holes=[octagon(iw,ih,ix,iz)]) | bevel(sharp,b) | rot(90,0,0)
+def tapered_shell(w0,h0,m0,w1,h1,m1,y0,y1,cx,cz) = extrude2d(octagon(1,1,cx,cz),0,1) | deform("lattice",corners=[(-w0,y0,m0-h0),(w0,y0,m0-h0),(-w0,y0,m0+h0),(w0,y0,m0+h0),(-w1,y1,m1-h1),(w1,y1,m1-h1),(-w1,y1,m1+h1),(w1,y1,m1+h1)])
+def across(poly,x0,x1,b=0.024) = extrude2d(poly,x0,x1) | bevel(outer_rim,b) | rot(90,0,0) | rot(0,0,90)
+def flank(poly,d0,d1,b=0.021) = across(poly,d0,d1,b) | rot(0,0,2.35) | move(2.605,0,0)
+def ornaments(g) = g | smooth(angle=39,weighted=true)
+def face_turn(poly,steps=64) = ornaments(revolve(poly,segs=steps)) | rot(90,0,0)
+def long_turn(poly,steps=64) = ornaments(revolve(poly,segs=steps)) | rot(0,90,0)
+def socket(g,cx,cz) = gallery(g | move(cx,0,cz))
+
+# Faceted outer shell, lower keel, rear joint and stepped rear armor.
+Pod_Inner_Case = gallery(deep(tapered_shell(2.66,1.93,-0.04,2.40,1.45,0.18,0.12,6.03,0.20,0.30)))
+Pod_Belly_Shoe = gallery(deep(tapered_shell(2.38,0.26,-1.72,1.94,0.16,-1.19,0.48,5.38,0.22,0.42)))
+Pod_Rear_Joint = gallery(black(tapered_shell(2.41,1.46,0.19,2.38,1.42,0.24,5.72,6.29,0.22,0.35)))
+Pod_Rear_Bumper = gallery(petrol(tapered_shell(2.45,1.49,0.23,2.47,1.46,0.26,6.02,6.23,0.20,0.40)))
+Pod_Rear_Block = gallery(petrol(tapered_shell(2.47,1.46,0.26,2.35,1.36,0.28,6.23,7.08,0.20,0.40)))
+Pod_Rear_Rolled_Edge = gallery(bluegrey(tapered_shell(2.35,1.36,0.28,2.24,1.25,0.28,7.08,7.18,0.20,0.40)))
+Pod_Back_Escutcheon = gallery(deep(faceted_face(octagon(2.04,1.10,0.45,0.39),7.12,7.20,0.040) | move(0,0,0.28)))
+Pod_Back_Inlay = gallery(bluegrey(faceted_face(octagon(1.70,0.80,0.27,0.23),7.19,7.225,0.012) | move(0,0,0.28)))
+
+# Cream front surround and recessed colored carrier.
+Pod_Nose_Gasket = gallery(black(frame(2.73,2.02,2.46,1.71,0.63,0.64,0.46,0.47,0.48,1.06,0.030)))
+Pod_Front_Surround = gallery(ivory(frame(2.77,2.055,2.47,1.755,0.61,0.64,0.46,0.48,-0.39,0.86,0.062)))
+Pod_Inner_Shadow_Seam = gallery(deep(frame(2.54,1.84,2.425,1.70,0.45,0.47,0.44,0.44,-0.105,0.30,0.026)))
+Pod_Face_Carrier = gallery(petrol(faceted_face(octagon(2.56,1.85,0.47,0.47),-0.080,0.30,0.047)))
+
+# Two-tone flank armor. The small lower ledge follows the rising underside.
+_flank_armor = petrol(flank([(0.70,-1.14),(0.99,-1.51),(1.75,-1.54),(3.54,-1.30),(4.21,-1.04),(4.77,-0.61),(5.44,-0.52),(5.92,-0.22),(5.95,0.95),(5.67,1.23),(3.11,1.37),(1.72,1.44),(1.23,0.81)],0.007,0.129,0.037))
+_flank_flash = signal(flank([(2.78,-0.97),(3.61,-0.88),(5.68,1.13),(5.58,1.21),(4.84,1.25)],0.125,0.142,0.004))
+_upper_ledge = ivory(flank([(1.19,0.02),(2.23,0.18),(2.92,1.00),(5.72,1.05),(5.91,1.19),(5.61,1.44),(2.00,1.60),(1.38,1.24)],0.025,0.145,0.034))
+_fore_cheek = ivory(flank([(0.39,-1.35),(0.76,-1.43),(0.99,-1.26),(2.15,1.18),(2.19,1.41),(1.87,1.53),(0.37,1.47)],0.075,0.171,0.045))
+_skid = deep(flank([(1.68,-1.52),(2.16,-1.63),(3.91,-1.41),(4.67,-0.93),(4.85,-0.53),(2.92,-0.73)],-0.05,0.140,0.034))
+_skid_face = bluegrey(flank([(2.30,-1.37),(3.58,-1.20),(4.45,-0.87),(4.65,-0.56),(2.91,-0.78)],0.130,0.167,0.017))
+Pod_Starboard_Flank_Armor = gallery(_flank_armor)
+Pod_Port_Flank_Armor = gallery(_flank_armor | scale(-1,1,1))
+Pod_Starboard_Livery_Slash = gallery(_flank_flash)
+Pod_Port_Livery_Slash = gallery(_flank_flash | scale(-1,1,1))
+Pod_Starboard_Upper_Trim = gallery(_upper_ledge)
+Pod_Port_Upper_Trim = gallery(_upper_ledge | scale(-1,1,1))
+Pod_Starboard_Fore_Cheek = gallery(_fore_cheek)
+Pod_Port_Fore_Cheek = gallery(_fore_cheek | scale(-1,1,1))
+Pod_Starboard_Skid = gallery(_skid)
+Pod_Port_Skid = gallery(_skid | scale(-1,1,1))
+Pod_Starboard_Skid_Face = gallery(_skid_face)
+Pod_Port_Skid_Face = gallery(_skid_face | scale(-1,1,1))
+
+# Roof plating with a large forward hood, a shallow rear deck and raised center spine.
+_roof_front = [(-2.71,1.34),(2.71,1.34),(2.70,1.49),(2.17,2.015),(1.96,2.075),(-2.02,2.075),(-2.20,2.005),(-2.71,1.475)]
+_roof_back = [(-2.50,1.17),(2.50,1.17),(2.50,1.38),(2.11,1.82),(1.88,1.90),(-1.88,1.90),(-2.11,1.82),(-2.50,1.38)]
+Pod_Forward_Crown = gallery(pale(faceted_face(_roof_front,0.36,2.10,0.053)))
+Pod_Crown_Seam = gallery(sand(faceted_face(_roof_back,2.02,2.26,0.024)))
+Pod_Aft_Crown = gallery(ivory(faceted_face(_roof_back,2.17,5.80,0.074)))
+Pod_Roof_Spine = gallery(pale(across([(1.88,1.82),(2.34,2.02),(3.16,2.29),(5.13,2.29),(5.42,2.11),(5.62,1.84)],-1.28,0.42,0.065)))
+Pod_Right_Roof_Tile = gallery(ivory(across([(2.17,1.78),(2.45,1.96),(2.71,2.025),(5.35,2.025),(5.59,1.93),(5.75,1.78)],0.70,1.94,0.048)))
+Pod_Left_Roof_Tile = gallery(ivory(across([(2.23,1.80),(2.66,1.99),(5.34,1.99),(5.59,1.79)],-1.97,-1.43,0.040)))
+
+# Six round escutcheons. The dark disk has a sealed, shallow concave surface.
+_bezel = charcoal(face_turn([(0.667,0.077),(0.710,0.078),(0.735,0.105),(0.738,0.157),(0.731,0.183),(0.714,0.209),(0.694,0.223),(0.667,0.215),(0.650,0.193),(0.650,0.125),(0.667,0.077)]))
+_seal = black(face_turn([(0.609,0.074),(0.670,0.074),(0.681,0.125),(0.677,0.187),(0.665,0.207),(0.643,0.209),(0.624,0.195),(0.615,0.170),(0.609,0.074)]))
+_cover = russet(face_turn([(0,0.078),(0.597,0.078),(0.626,0.110),(0.638,0.165),(0.633,0.204),(0.606,0.244),(0.562,0.272),(0.503,0.289),(0.348,0.297),(0,0.299)]))
+_lug_face = [(-0.308,0.319),(0.271,0.319),(0.372,0.433),(0.295,0.525),(0.223,0.547),(-0.256,0.547),(-0.365,0.448)]
+_lug = flame(extrude2d(_lug_face,0.219,0.390) | bevel(sharp,0.038) | rot(90,0,0))
+_blind_inset = shadow(face_turn([(0,0.058),(0.666,0.058),(0.665,0.193),(0.650,0.212),(0.631,0.201),(0.603,0.168),(0.565,0.128),(0.513,0.101),(0.434,0.086),(0.296,0.083),(0,0.083)]))
+_inset_lip = black(face_turn([(0.534,0.118),(0.550,0.121),(0.556,0.124),(0.552,0.128),(0.542,0.128),(0.534,0.118)]))
+Pod_Upper_Left_Bezel = socket(_bezel,-pitch_x,pitch_z)
+Pod_Upper_Left_Seal = socket(_seal,-pitch_x,pitch_z)
+Pod_Upper_Left_Inset = socket(_blind_inset,-pitch_x,pitch_z)
+Pod_Upper_Left_Inset_Lip = socket(_inset_lip,-pitch_x,pitch_z)
+
+Pod_Upper_Middle_Bezel = socket(_bezel,0,pitch_z)
+Pod_Upper_Middle_Seal = socket(_seal,0,pitch_z)
+Pod_Upper_Middle_Cover = socket(_cover,0,pitch_z)
+Pod_Upper_Middle_Upper_Lug = socket(_lug,0,pitch_z)
+Pod_Upper_Middle_Lower_Lug = socket(_lug | rot(0,180,0),0,pitch_z)
+
+Pod_Upper_Right_Bezel = socket(_bezel,pitch_x,pitch_z)
+Pod_Upper_Right_Seal = socket(_seal,pitch_x,pitch_z)
+Pod_Upper_Right_Cover = socket(_cover,pitch_x,pitch_z)
+Pod_Upper_Right_Upper_Lug = socket(_lug,pitch_x,pitch_z)
+Pod_Upper_Right_Lower_Lug = socket(_lug | rot(0,180,0),pitch_x,pitch_z)
+
+Pod_Lower_Left_Bezel = socket(_bezel,-pitch_x,-pitch_z)
+Pod_Lower_Left_Seal = socket(_seal,-pitch_x,-pitch_z)
+Pod_Lower_Left_Cover = socket(_cover,-pitch_x,-pitch_z)
+Pod_Lower_Left_Upper_Lug = socket(_lug,-pitch_x,-pitch_z)
+Pod_Lower_Left_Lower_Lug = socket(_lug | rot(0,180,0),-pitch_x,-pitch_z)
+
+Pod_Lower_Middle_Bezel = socket(_bezel,0,-pitch_z)
+Pod_Lower_Middle_Seal = socket(_seal,0,-pitch_z)
+Pod_Lower_Middle_Cover = socket(_cover,0,-pitch_z)
+Pod_Lower_Middle_Upper_Lug = socket(_lug,0,-pitch_z)
+Pod_Lower_Middle_Lower_Lug = socket(_lug | rot(0,180,0),0,-pitch_z)
+
+Pod_Lower_Right_Bezel = socket(_bezel,pitch_x,-pitch_z)
+Pod_Lower_Right_Seal = socket(_seal,pitch_x,-pitch_z)
+Pod_Lower_Right_Cover = socket(_cover,pitch_x,-pitch_z)
+Pod_Lower_Right_Upper_Lug = socket(_lug,pitch_x,-pitch_z)
+Pod_Lower_Right_Lower_Lug = socket(_lug | rot(0,180,0),pitch_x,-pitch_z)
+
+# Discreet edge chips concentrated at three exposed corners of the casting.
+def chip(poly) = gallery(worn(extrude2d(poly,0.389,0.393) | rot(90,0,0)))
+Pod_ForeEdge_Chip_A = chip([(-2.235,1.951),(-2.178,1.991),(-2.124,1.981),(-2.064,1.992),(-2.088,1.963),(-2.185,1.953),(-2.221,1.930)])
+Pod_ForeEdge_Chip_B = chip([(1.650,1.782),(1.809,1.782),(1.862,1.817),(1.817,1.805),(1.777,1.812),(1.744,1.799)])
+Pod_ForeEdge_Chip_C = chip([(1.997,-1.965),(2.053,-1.958),(2.088,-1.933),(2.125,-1.930),(2.113,-1.951),(2.055,-1.979),(1.977,-1.985)])
+
+# Detached decorative silhouette. The surface profiles close at both ends.
+Display_Porcelain_Nose = display(pale(long_turn([(0,0),(0.038,0.024),(0.107,0.102),(0.189,0.235),(0.264,0.389),(0.327,0.560),(0.373,0.736),(0.406,0.910),(0.429,1.054),(0.429,1.101)])))
+Display_Nose_Scribe = display(sand(long_turn([(0.296,0.470),(0.299,0.477),(0.299,0.480),(0.294,0.480),(0.296,0.470)],64)))
+Display_Fore_Joint = display(charcoal(long_turn([(0.405,1.068),(0.432,1.085),(0.445,1.119),(0.448,1.177),(0.437,1.203)])))
+Display_Orange_Collar = display(flame(long_turn([(0.435,1.165),(0.454,1.183),(0.467,1.233),(0.466,1.356),(0.450,1.387)])))
+Display_Collar_Shadow = display(black(long_turn([(0.443,1.350),(0.459,1.364),(0.458,1.411),(0.447,1.421)])))
+Display_Main_Enamel = display(petrol(long_turn([(0.423,1.352),(0.459,1.389),(0.476,1.452),(0.476,1.551),(0.464,1.595),(0.459,1.644),(0.456,2.88),(0.442,3.04),(0.426,3.16),(0.410,3.66),(0.395,3.82)])))
+Display_Aft_Shroud = display(petrol(long_turn([(0.408,2.948),(0.446,2.975),(0.448,3.097),(0.432,3.173),(0.424,3.627),(0.414,3.703),(0.394,3.730)])))
+Display_Rear_Collar = display(charcoal(long_turn([(0.374,3.638),(0.409,3.661),(0.419,3.704),(0.419,3.751),(0.406,3.776),(0.408,3.821),(0.424,3.84),(0.427,3.960),(0.408,4.015),(0.360,4.035)])))
+Display_Rear_Joint = display(black(long_turn([(0.397,3.776),(0.414,3.778),(0.414,3.821),(0.401,3.825)])))
+Display_Tail_Face = display(bluegrey(long_turn([(0,4.024),(0.356,4.024),(0.351,4.041),(0.316,4.049),(0,4.049)])))
+
+# Curved paint and body panels. The local transverse coordinates are (Y,Z).
+def polar(a,r) = (r*cos(a*pi/180),r*sin(a*pi/180))
+def arc_profile(a,b,ro,ri) = [polar(a+(b-a)*0/12,ro),polar(a+(b-a)*1/12,ro),polar(a+(b-a)*2/12,ro),polar(a+(b-a)*3/12,ro),polar(a+(b-a)*4/12,ro),polar(a+(b-a)*5/12,ro),polar(a+(b-a)*6/12,ro),polar(a+(b-a)*7/12,ro),polar(a+(b-a)*8/12,ro),polar(a+(b-a)*9/12,ro),polar(a+(b-a)*10/12,ro),polar(a+(b-a)*11/12,ro),polar(a+(b-a)*12/12,ro),polar(a+(b-a)*12/12,ri),polar(a+(b-a)*11/12,ri),polar(a+(b-a)*10/12,ri),polar(a+(b-a)*9/12,ri),polar(a+(b-a)*8/12,ri),polar(a+(b-a)*7/12,ri),polar(a+(b-a)*6/12,ri),polar(a+(b-a)*5/12,ri),polar(a+(b-a)*4/12,ri),polar(a+(b-a)*3/12,ri),polar(a+(b-a)*2/12,ri),polar(a+(b-a)*1/12,ri),polar(a+(b-a)*0/12,ri)]
+def skin(a,b,ro,ri,xa,xb) = extrude2d(arc_profile(a,b,ro,ri),xa,xb) | rot(90,0,0) | rot(0,0,90)
+def slant_skin(g,xa,xb,ya,yb,za,zb,s) = g | deform("lattice",corners=[(xa,ya,za),(xb,ya,za),(xa,yb,za),(xb,yb,za),(xa+s,ya,zb),(xb+s,ya,zb),(xa+s,yb,zb),(xb+s,yb,zb)])
+Display_Long_Teal_Panel = display(petrol(skin(120,205,0.473,0.451,1.690,3.015)))
+Display_Lower_Teal_Panel = display(deep(skin(207,270,0.468,0.448,1.765,2.919)))
+Display_Far_Teal_Panel = display(petrol(skin(-42,76,0.474,0.451,1.723,2.975)))
+_stripe_sector = skin(126,209,0.482,0.467,1.907,2.292)
+Display_Curved_Orange_Flash = display(signal(slant_skin(_stripe_sector,1.907,2.292,-0.482,-0.274,-0.234,0.390,0.515)))
+Display_Lower_Orange_Tick = display(russet(skin(205.4,212.2,0.476,0.462,1.769,2.051)))
+
+# Sculpted keys above the body and a pair of inset side markings.
+Display_Top_Porcelain_Key = display(ivory(faceted_face([(1.36,0.41),(1.56,0.534),(1.95,0.537),(2.037,0.499),(2.015,0.441)],-0.117,0.141,0.024)))
+Display_Top_Teal_Key = display(bluegrey(faceted_face([(2.13,0.446),(2.245,0.541),(2.585,0.540),(2.651,0.489),(2.655,0.450)],-0.106,0.125,0.020)))
+Display_Bottom_Key = display(deep(faceted_face([(1.46,-0.410),(1.58,-0.495),(2.075,-0.496),(2.135,-0.442)],-0.151,0.143,0.021)))
+Display_Key_Shadow = display(black(faceted_face([(1.773,0.461),(1.796,0.495),(2.016,0.493),(2.023,0.462)],-0.121,-0.109,0.004)))
+Display_Fore_Side_Inset = display(deep(faceted_face([(1.545,-0.088),(1.634,-0.058),(1.723,0.003),(1.690,-0.037),(1.619,-0.112)],-0.474,-0.453,0.003)))
+Display_Aft_Side_Inset = display(black(faceted_face([(3.30,-0.061),(3.60,-0.061),(3.632,-0.031),(3.631,0.053),(3.322,0.053),(3.290,0.033)],-0.426,-0.412,0.009)))
+Display_Aft_Side_Tab = display(bluegrey(faceted_face([(3.325,-0.029),(3.555,-0.029),(3.555,0.014),(3.335,0.019)],-0.431,-0.424,0.003)))
+
+# Three broad, swept decorative fins, with raised tip paint and a narrow trailing seam.
+_fin_outline = [(2.715,0.380),(2.763,0.448),(3.553,1.023),(3.636,1.050),(4.038,1.050),(4.043,1.010),(3.647,0.439),(3.613,0.378)]
+_fin_fin = ivory(faceted_face(_fin_outline,-0.052,0.052,0.026))
+_fin_tip = flame(faceted_face([(3.505,0.989),(3.577,1.042),(3.637,1.052),(4.046,1.052),(4.045,1.012),(4.006,0.969),(3.635,0.979)],-0.054,0.054,0.010))
+_fin_seam = sand(faceted_face([(3.392,0.475),(3.418,0.475),(3.840,0.973),(3.827,0.973)],-0.054,-0.049,0.002))
+_fin_foot = deep(faceted_face([(2.698,0.377),(2.751,0.446),(2.870,0.464),(3.602,0.463),(3.689,0.412),(3.682,0.375)],-0.066,0.068,0.014))
+Display_Dorsal_Fin = display(_fin_fin | rot(0,0,0))
+Display_Dorsal_Tip = display(_fin_tip | rot(0,0,0))
+Display_Dorsal_Seam = display(_fin_seam | rot(0,0,0))
+Display_Dorsal_Foot = display(_fin_foot | rot(0,0,0))
+
+Display_Near_Fin = display(_fin_fin | move(-2.70,0,0) | scale(1.21,1,1) | move(2.70,0,0) | rot(138,0,0))
+Display_Near_Tip = display(_fin_tip | move(-2.70,0,0) | scale(1.21,1,1) | move(2.70,0,0) | rot(138,0,0))
+Display_Near_Seam = display(_fin_seam | move(-2.70,0,0) | scale(1.21,1,1) | move(2.70,0,0) | rot(138,0,0))
+Display_Near_Foot = display(_fin_foot | move(-2.70,0,0) | scale(1.21,1,1) | move(2.70,0,0) | rot(138,0,0))
+
+Display_Far_Fin = display(_fin_fin | rot(-96,0,0))
+Display_Far_Tip = display(_fin_tip | rot(-96,0,0))
+Display_Far_Seam = display(_fin_seam | rot(-96,0,0))
+Display_Far_Foot = display(_fin_foot | rot(-96,0,0))
