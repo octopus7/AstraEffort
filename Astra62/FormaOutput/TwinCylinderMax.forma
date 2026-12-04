@@ -1,0 +1,189 @@
+# Air-cooled V-twin, with the near cylinder and crankcase opened for inspection.
+# Model coordinates are millimetres. The crank axis is Y before the display turn.
+# Use the Forma session's scene GLB export and exportViewPngBytes for the isometric view.
+units("mm")
+
+half_v = 34
+bank_offset = 13
+shaft_z = 74
+crank_throw = 25
+crank_angle = 62
+rod_length = 102
+bore_radius = 25.0
+display_turn = 24
+
+def show(p) = p | rot(0,0,display_turn)
+def bank(p,hand) = show(p | rot(0,hand*half_v,0) | move(0,-hand*bank_offset,shaft_z))
+def front(p) = show(p | rot(90,0,0))
+def enamel(p) = p | mat("Deep petrol enamel",color=(0.17,0.42,0.43),metallic=0.44,roughness=0.32)
+def cast(p) = p | mat("Dark cast iron",color=(0.245,0.278,0.292),metallic=0.62,roughness=0.54)
+def alloy(p) = p | mat("Machined aluminium",color=(0.77,0.81,0.81),metallic=0.78,roughness=0.30)
+def steel(p) = p | mat("Polished steel",color=(0.55,0.62,0.65),metallic=0.85,roughness=0.26)
+def bronze(p) = p | mat("Bearing bronze",color=(0.82,0.59,0.31),metallic=0.74,roughness=0.33)
+def copper(p) = p | mat("Warm exhaust oxide",color=(0.76,0.445,0.295),metallic=0.67,roughness=0.46)
+def black(p) = p | mat("Graphite",color=(0.135,0.16,0.17),metallic=0.29,roughness=0.53)
+def section_red(p) = p | mat("Vermilion section faces",color=(0.91,0.32,0.19),metallic=0.28,roughness=0.49)
+def porcelain(p) = p | mat("Glazed porcelain",color=(0.94,0.90,0.78),metallic=0.06,roughness=0.25)
+def circle_at(cx,cy,r,n=40) = [(cx+r*cos(2*pi*i/n),cy+r*sin(2*pi*i/n)) for i in range(n)]
+def round_rect(w,d,r) = [(w,d-r),(w-0.134*r,d-0.5*r),(w-0.5*r,d-0.134*r),(w-r,d),(-w+r,d),(-w+0.5*r,d-0.134*r),(-w+0.134*r,d-0.5*r),(-w,d-r),(-w,-d+r),(-w+0.134*r,-d+0.5*r),(-w+0.5*r,-d+0.134*r),(-w+r,-d),(w-r,-d),(w-0.5*r,-d+0.134*r),(w-0.134*r,-d+0.5*r),(w,-d+r)]
+def chamfer_ring(outer,inner,h) = revolve([(inner,-h/2),(outer-0.65,-h/2),(outer,-h/2+0.55),(outer,h/2-0.55),(outer-0.65,h/2),(inner,h/2),(inner,-h/2)],segs=64)
+
+# Cast crankcase and sump. Its open front is framed by a service flange.
+case_outline = [(-45,17),(45,17),(59,23),(73,39),(80,63),(78,91),(72,107),(77,117),(13,159),(0,139),(-13,159),(-77,117),(-72,107),(-78,91),(-80,63),(-73,39),(-59,23)]
+case_window = [(-39,27),(39,27),(52,32),(65,46),(70,65),(67,88),(61,104),(65,115),(22,141),(0,123),(-22,141),(-65,115),(-61,104),(-67,88),(-70,65),(-65,46),(-52,32)]
+Crankcase_back = front(enamel(extrude2d(case_outline,-43,-34)))
+Crankcase_shell = front(enamel(extrude2d(case_outline,-35,25,holes=[case_window])))
+Service_flange = front(alloy(extrude2d(case_outline,25,27.4,holes=[case_window])))
+inside_outline = [(-44,21),(44,21),(55,27),(69,42),(75,66),(72,91),(66,105),(69,115),(19,148),(0,128),(-19,148),(-69,115),(-66,105),(-72,91),(-75,66),(-69,42),(-55,27)]
+Service_flange_face = front(enamel(extrude2d(inside_outline,27.4,28.2,holes=[case_window])))
+case_screws = [(-48,28,29),(48,28,29),(-72,63,29),(72,63,29),(-68,110,29),(68,110,29),(-22,146,29),(22,146,29),(0,131,29)]
+Case_fasteners = front(steel(cyl(3.6,3.0,segs=6,at=case_screws)))
+Sump = show(enamel(loft([(7,round_rect(44,29,9)),(11,round_rect(55,33,10)),(18,round_rect(59,34,11)),(22,round_rect(60,34,11))],segs=48)))
+Sump_joint = show(black(extrude2d(round_rect(59,34.5,10),19.5,21.1)))
+_foot = extrude2d(round_rect(15,53,10),0,7.6,holes=[circle_at(0,-41,5.6,28),circle_at(0,41,5.6,28)])
+Mount_feet = show(enamel(_foot | move(-52,0,0) | array(2,step=(104,0,0))))
+_pedestal = loft([(7.5,round_rect(13,34,6)),(12,round_rect(13,30,6)),(26,round_rect(10,21,6))],segs=32)
+Mount_risers = show(enamel(_pedestal | move(-52,0,0) | array(2,step=(104,0,0))))
+Drain_plug = front(bronze(cyl(5.7,4.4,segs=6,at=(34,15,33.7))))
+
+# The crankpin and the two wrist pins are linked by the same rod length.
+pin_x = crank_throw*sin(rad(crank_angle))
+pin_z = crank_throw*cos(rad(crank_angle))
+def along(hand) = hand*pin_x*sin(rad(half_v))+pin_z*cos(rad(half_v))
+def across(hand) = pin_x*cos(rad(half_v))-hand*pin_z*sin(rad(half_v))
+def wrist(hand) = along(hand)+sqrt(rod_length*rod_length-across(hand)*across(hand))
+def rod_tilt(hand) = deg(atan2(hand*wrist(hand)*sin(rad(half_v))-pin_x,wrist(hand)*cos(rad(half_v))-pin_z))
+def big_end(p,hand) = show(p | rot(90,0,0) | rot(0,rod_tilt(hand),0) | move(pin_x,-hand*bank_offset,shaft_z+pin_z))
+def crank(p,ypos) = show(p | rot(90,0,0) | rot(0,crank_angle,0) | move(0,ypos,shaft_z))
+
+_wheel = extrude2d(circle_at(0,0,48,80),-3.7,3.7,holes=[circle_at(0,0,11.8),circle_at(32,0,5.8),circle_at(16,27.71,5.8),circle_at(-16,27.71,5.8),circle_at(-32,0,5.8),circle_at(-16,-27.71,5.8),circle_at(16,-27.71,5.8)])
+Flywheel = crank(cast(_wheel),25)
+Flywheel_rim = crank(steel(chamfer_ring(48.8,44.8,8.1)),25)
+Main_shaft = show(steel(cyl(11.75,84,segs=48,axis=y,at=(0,5,shaft_z))))
+Crankpin = show(steel(cyl(7.8,45,segs=48,axis=y,at=(pin_x,0,shaft_z+pin_z))))
+cheek_shape = [(0,33.5),(-5.8,32),(-10,27),(-11,20),(-11,6),(-18,-6),(-33,-13),(-40,-19),(-42,-24),(-38,-30),(-31,-35),(-20,-40),(-9,-43),(0,-44),(9,-43),(20,-40),(31,-35),(38,-30),(42,-24),(40,-19),(33,-13),(18,-6),(11,6),(11,20),(10,27),(5.8,32)]
+_web = extrude2d(cheek_shape,-3.4,3.4,holes=[circle_at(0,0,11.76),circle_at(0,crank_throw,7.8)])
+Near_crank_web = crank(steel(_web),-22)
+Crankshaft_hub = crank(bronze(chamfer_ring(16,11.78,4.4)),-28)
+Shaft_nut = crank(alloy(cyl(10,6.6,segs=6)),-35)
+_rod_outline = [(-10.0,-5),(-7.6,-9.1),(-3.8,-11),(3.8,-11),(7.6,-9.1),(10,-5),(11,0),(10.1,5.6),(7.2,10),(5.8,16),(3.8,rod_length-15),(4.9,rod_length-8),(6.7,rod_length-3.2),(6.7,rod_length+2.5),(4.8,rod_length+5.5),(1.8,rod_length+7),(-1.8,rod_length+7),(-4.8,rod_length+5.5),(-6.7,rod_length+2.5),(-6.7,rod_length-3.2),(-4.9,rod_length-8),(-3.8,rod_length-15),(-5.8,16),(-7.2,10),(-10.1,5.6),(-11,0)]
+_rod = extrude2d(_rod_outline,-4.3,4.3,holes=[circle_at(0,0,7.86),circle_at(0,rod_length,4.0)])
+_rod_flute = extrude2d([(-3.25,14),(3.25,14),(2.35,rod_length-13),(0,rod_length-9),(-2.35,rod_length-13)],4.30,4.48)
+Rear_connecting_rod = big_end(bronze(_rod),-1)
+Near_connecting_rod = big_end(bronze(_rod),1)
+Rear_rod_flute = big_end(copper(_rod_flute),-1)
+Near_rod_flute = big_end(copper(_rod_flute),1)
+
+# Each piston has a bored wrist-pin boss, two compression rings and an oil ring.
+_piston = revolve([(23.15,-15.5),(24.55,-13.5),(24.62,6.2),(23.55,6.2),(23.55,8.2),(24.62,8.2),(24.62,10.1),(23.55,10.1),(23.55,11.8),(24.62,11.8),(24.62,13.7),(23.55,13.7),(23.55,15.4),(24.62,15.4),(24.62,17.3),(23.6,18.3),(13.0,19.2)],segs=64)
+  | cut(cyl(21.2,28.0,segs=64,z0=-17.0))
+  | cut(cyl(4.05,62,segs=32,axis=y))
+_rings = pipe(24.82,23.7,1.6,segs=64,z0=6.4) | add(pipe(24.82,23.7,1.4,segs=64,z0=10.2)) | add(pipe(24.82,23.7,1.4,segs=64,z0=13.85))
+_pin_bosses = pipe(7.35,4.03,7.2,segs=40) | rot(90,0,0) | move(0,-18.6,0) | array(2,step=(0,37.2,0))
+def piston_part(p,hand) = bank(p | move(0,0,wrist(hand)),hand)
+Rear_piston = piston_part(alloy(_piston),-1)
+Near_piston = piston_part(alloy(_piston),1)
+Rear_rings = piston_part(black(_rings),-1)
+Near_rings = piston_part(black(_rings),1)
+Rear_pin_bosses = piston_part(alloy(_pin_bosses),-1)
+Near_pin_bosses = piston_part(alloy(_pin_bosses),1)
+Rear_wrist_pin = piston_part(steel(pipe(3.98,2.15,49,segs=32) | rot(90,0,0)),-1)
+Near_wrist_pin = piston_part(steel(pipe(3.98,2.15,49,segs=32) | rot(90,0,0)),1)
+
+# The inspection plane removes the front half of the near barrel and head.
+_inspection_tool = box(165,165,500,at=(0,-84.9,95))
+def opened(p) = p | cut(_inspection_tool)
+_foot_flange = extrude2d(round_rect(39,40,11),70,76,holes=[circle_at(0,0,bore_radius,64)])
+_barrel = pipe(31.5,bore_radius,81.5,segs=64,z0=74.5)
+_cooling_fin = revolve([(31.15,-1.9),(42.0,-1.25),(43.0,-0.61),(43.0,0.61),(42.0,1.25),(31.15,1.9),(31.15,-1.9)],segs=64)
+_fin_edge = pipe(43.06,42.78,1.10,segs=64)
+fin_count = 9
+fin_spacing = 8.2
+def fin_stack(p) = p | array(fin_count,step=(0,0,fin_spacing)) | move(0,0,79.5)
+Rear_barrel_foot = bank(enamel(_foot_flange),-1)
+Near_barrel_foot = bank(enamel(opened(_foot_flange)),1)
+Rear_cylinder_liner = bank(cast(_barrel),-1)
+Near_cylinder_liner = bank(cast(opened(_barrel)),1)
+Rear_cooling_fins = bank(cast(fin_stack(_cooling_fin)),-1)
+Near_cooling_fins = bank(cast(fin_stack(opened(_cooling_fin))),1)
+Rear_fin_edges = bank(alloy(fin_stack(_fin_edge)),-1)
+Near_fin_edges = bank(alloy(fin_stack(opened(_fin_edge))),1)
+Near_bore_section = bank(section_red(box(6.28,0.36,81.4,at=[(-28.15,-2.48,115.25),(28.15,-2.48,115.25)])),1)
+Near_fin_sections = bank(section_red(fin_stack(box(11.38,0.34,1.50,at=[(-37.01,-2.48,0),(37.01,-2.48,0)]))),1)
+
+_deck = extrude2d(round_rect(39.5,38.5,14),148.8,155.2,holes=[circle_at(0,0,bore_radius,64)])
+_head = loft([(154.8,round_rect(36.5,35.5,12)),(158.0,round_rect(38,36,12)),(170.5,round_rect(37,36,12)),(173.0,round_rect(35.5,34.5,11))],segs=48)
+  | cut(sphere(27.0,segs=40,at=(0,0,143.1)))
+_head_lip = extrude2d(round_rect(38.5,37.5,13),171.0,174)
+_lid = loft([(173.8,round_rect(37,35.8,12)),(177.7,round_rect(37,35.8,12)),(184.2,round_rect(32.8,31.6,11)),(187.1,round_rect(27.5,25.9,10))],segs=48)
+Rear_head_deck = bank(alloy(_deck),-1)
+Near_head_deck = bank(alloy(opened(_deck)),1)
+Rear_cylinder_head = bank(cast(_head),-1)
+Near_cylinder_head = bank(cast(opened(_head)),1)
+Rear_rocker_seam = bank(alloy(_head_lip),-1)
+Near_rocker_seam = bank(alloy(opened(_head_lip)),1)
+Rear_rocker_cover = bank(enamel(_lid),-1)
+Near_rocker_cover = bank(enamel(opened(_lid)),1)
+_full_bolts = cyl(3.6,3.7,segs=6,at=[(-26,-23,185.8),(26,-23,185.8),(-26,23,185.8),(26,23,185.8)])
+_back_bolts = cyl(3.6,3.7,segs=6,at=[(-26,23,185.8),(26,23,185.8)])
+Rear_cover_bolts = bank(steel(_full_bolts),-1)
+Near_cover_bolts = bank(steel(_back_bolts),1)
+_rib = extrude2d(round_rect(17,1.5,1.4),186.85,188)
+Rear_rocker_strakes = bank(alloy(_rib | move(0,-16.5,0) | array(3,step=(0,5.4,0))),-1)
+Near_rocker_strakes = bank(alloy(_rib | move(0,13,0) | array(2,step=(0,5.4,0))),1)
+
+# Exposed poppet valves, two remaining rear head studs, and complete far-bank pushrods.
+_poppet = revolve([(7.7,0),(8.1,0.65),(7.1,1.8),(4.0,3.0),(2.1,5.1),(1.8,7),(1.8,18)],segs=40)
+Near_valves = bank(steel(_poppet | move(-10.8,2.4,157.0) | array(2,step=(21.6,0,0))),1)
+_studs = cyl(2.1,85,segs=20,at=[(-26,25,114),(26,25,114)])
+Near_head_studs = bank(steel(_studs),1)
+_pushrods = cyl(2.8,79,segs=28,at=[(-13,-43,114.5),(13,-43,114.5)])
+_ferrules = cyl(4.25,7.0,segs=32,at=[(-13,-43,77.2),(13,-43,77.2),(-13,-43,151.8),(13,-43,151.8)])
+_guides = extrude2d(round_rect(20.5,7.9,6),72,76.8) | move(0,-38.4,0) | array(2,step=(0,0,77))
+Rear_pushrod_guides = bank(enamel(_guides),-1)
+Rear_pushrod_tubes = bank(alloy(_pushrods),-1)
+Rear_pushrod_ferrules = bank(bronze(_ferrules),-1)
+
+# Porcelain-insulated plugs and paired high-tension leads to a common rear coil.
+_plug_hex = cyl(7.3,6.0,segs=6,z0=187.4) | add(cyl(7.7,1.6,segs=40,z0=186.45))
+_insulator = revolve([(4.0,192.5),(4.8,193.6),(4.1,194.6),(5.05,195.35),(5.05,196.2),(4.1,197.0),(5.05,197.8),(5.05,198.65),(4.1,199.4),(5.0,200.2),(5.0,201.1),(3.9,201.9),(4.7,202.7),(4.7,203.6),(3.7,204.4),(3.65,207.8)],segs=40)
+_terminal = revolve([(3.5,206.5),(4.6,207.6),(4.6,211.3),(3.9,212.6),(2.5,213.6)],segs=32)
+def plug(p,hand) = bank(p | move(-hand*5,7.0,0),hand)
+Rear_plug_hex = plug(steel(_plug_hex),-1)
+Near_plug_hex = plug(steel(_plug_hex),1)
+Rear_plug_ceramic = plug(porcelain(_insulator),-1)
+Near_plug_ceramic = plug(porcelain(_insulator),1)
+Rear_plug_boot = plug(black(_terminal),-1)
+Near_plug_boot = plug(black(_terminal),1)
+def lead_start_x(hand) = hand*(213*sin(rad(half_v))-5*cos(rad(half_v)))
+def lead_start_z() = shaft_z+213*cos(rad(half_v))+5*sin(rad(half_v))
+def ht_path(hand) = nurbs([(lead_start_x(hand),7-hand*bank_offset,lead_start_z()),(lead_start_x(hand)+hand*4,8-hand*bank_offset,lead_start_z()+6.5),(lead_start_x(hand)+hand*2,22-hand*bank_offset,lead_start_z()+10),(hand*89,42,241),(hand*60,49,224),(hand*33,46,200),(hand*14,45,180),(hand*10,45,177)],degree=3,segs=36)
+Rear_ignition_lead = show(black(tube(ht_path(-1),r=2.1,segs=16)))
+Near_ignition_lead = show(black(tube(ht_path(1),r=2.1,segs=16)))
+_coil = loft([(0,round_rect(14,8,6)),(3,round_rect(19,10,7)),(24,round_rect(19,10,7)),(28,round_rect(16,8,6))],segs=32)
+Ignition_coil = show(black(_coil | move(0,45,149)))
+Coil_mount = show(enamel(extrude2d(round_rect(26,12,7),145,153) | move(0,40,0)))
+
+# Side exhaust elbows and bored straight outlets, separated by their service joints.
+def elbow(hand) = tube([(hand*31,8,163),(hand*48,8,163),(hand*53.74,8,161.86),(hand*58.60,8,158.60),(hand*61.86,8,153.74),(hand*63,8,148),(hand*63,8,132)],r=8.4,segs=32)
+def tail(hand) = pipe(8.4,6.8,26,segs=48,z0=106) | move(hand*63,8,0)
+def collar(hand) = chamfer_ring(10.05,6.9,4) | move(hand*63,8,132)
+def exhaust_flange(hand) = chamfer_ring(13.8,7.7,4.0) | rot(0,90,0) | move(hand*36.7,8,163)
+Rear_exhaust_flange = bank(steel(exhaust_flange(-1)),-1)
+Near_exhaust_flange = bank(steel(exhaust_flange(1)),1)
+Rear_exhaust_elbow = bank(copper(elbow(-1)),-1)
+Near_exhaust_elbow = bank(copper(elbow(1)),1)
+Rear_exhaust_tail = bank(copper(tail(-1)),-1)
+Near_exhaust_tail = bank(copper(tail(1)),1)
+Rear_exhaust_joint = bank(steel(collar(-1)),-1)
+Near_exhaust_joint = bank(steel(collar(1)),1)
+
+# The two inboard intake runners join the carburettor at the back of the V.
+def intake_x(hand) = hand*(164*sin(rad(half_v))-33*cos(rad(half_v)))
+intake_z = shaft_z+164*cos(rad(half_v))+33*sin(rad(half_v))
+def intake_path(hand) = nurbs([(intake_x(hand),9-hand*bank_offset,intake_z),(intake_x(hand)-hand*16,9-hand*bank_offset,intake_z+9),(hand*34,28,intake_z+8),(hand*20,40,216),(hand*6,42,211)],degree=3,segs=24)
+Rear_intake_runner = show(cast(tube(intake_path(-1),r=6.8,segs=24)))
+Near_intake_runner = show(cast(tube(intake_path(1),r=6.8,segs=24)))
+Carburettor_body = show(enamel(loft([(199,round_rect(11,12,5)),(204,round_rect(13,13,6)),(217,round_rect(13,13,6)),(221,round_rect(10.5,11,5))],segs=32) | move(0,43,0)))
+_bell = revolve([(7.9,0),(8.9,0),(9.1,6),(10,9),(12.6,12),(15.0,13.8),(15.0,15.2),(13.6,15.4),(10,12.8),(7.9,9),(7.9,0)],segs=48)
+Carburettor_bell = show(alloy(_bell | rot(-90,0,0) | move(0,54,211)))

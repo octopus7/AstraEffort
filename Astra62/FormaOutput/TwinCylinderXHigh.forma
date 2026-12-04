@@ -1,0 +1,160 @@
+# Side-by-side big ends on one crankpin, one full barrel and one sectional barrel.
+# The cylinder axes and both connecting rods are posed from a common crank angle.
+# Dimensions are millimetres. Positive Y is the back of the engine before yaw.
+units("mm")
+yaw = 26
+vee = 30
+crank_z = 67
+throw = 22
+rod_length = 81
+phase = 6
+pin_x = throw * sin(rad(phase))
+pin_z = crank_z + throw * cos(rad(phase))
+def piston_height(a) = throw * cos(rad(phase-a)) + sqrt(rod_length*rod_length - throw*throw*sin(rad(phase-a))*sin(rad(phase-a)))
+def rod_angle(a) = deg(atan2(piston_height(a)*sin(rad(a))-pin_x,crank_z+piston_height(a)*cos(rad(a))-pin_z))
+def show(m) = m | rot(0,0,yaw)
+def bank(m,a,y) = m | rot(0,a,0) | move(0,y,crank_z) | rot(0,0,yaw)
+def journal(m,a,y) = m | rot(0,rod_angle(a),0) | move(pin_x,y,pin_z) | rot(0,0,yaw)
+def face(m) = m | rot(90,0,0)
+def xy_ring(r,x=0,y=0,n=48) = [(x+r*cos(2*pi*i/n),y+r*sin(2*pi*i/n)) for i in range(n)]
+def rounded(x,y,r) = [(x-r,-y),(x-0.293*r,-y+0.293*r),(x,-y+r),(x,y-r),(x-0.293*r,y-0.293*r),(x-r,y),(-x+r,y),(-x+0.293*r,y-0.293*r),(-x,y-r),(-x,-y+r),(-x+0.293*r,-y+0.293*r),(-x+r,-y)]
+def enamel(m) = m | mat("Petrol enamel",color=(0.09,0.34,0.38),metallic=0.54,roughness=0.33)
+def headpaint(m) = m | mat("Vermilion enamel",color=(0.78,0.22,0.125),metallic=0.44,roughness=0.3)
+def cast(m) = m | mat("Iron casting",color=(0.23,0.30,0.31),metallic=0.72,roughness=0.54)
+def alloy(m) = m | mat("Machined aluminium",color=(0.74,0.80,0.78),metallic=0.82,roughness=0.3)
+def steel(m) = m | mat("Honed steel",color=(0.42,0.51,0.52),metallic=0.86,roughness=0.31)
+def dark(m) = m | mat("Graphite",color=(0.095,0.125,0.13),metallic=0.48,roughness=0.5)
+def bronze(m) = m | mat("Bearing bronze",color=(0.77,0.49,0.22),metallic=0.76,roughness=0.29)
+def ceramic(m) = m | mat("Glazed porcelain",color=(0.95,0.89,0.73),metallic=0.05,roughness=0.2)
+def circle_flange(r,ri,h,z) = pipe(r,ri,h,segs=56,z0=z)
+
+# Feet are drilled from sketch profiles. The case seats on two fore-aft rails.
+_foot = extrude2d(rounded(14,56,6),0,8,holes=[xy_ring(4.6,0,-44,20),xy_ring(4.6,0,44,20)])
+mount_foot_left = show(enamel(_foot | move(-47,0,0)))
+mount_foot_right = show(enamel(_foot | move(47,0,0)))
+_pedestal = extrude2d(rounded(10,33,5),8,22)
+mount_saddle_left = show(cast(_pedestal | move(-47,0,0)))
+mount_saddle_right = show(cast(_pedestal | move(47,0,0)))
+
+# The open inspection face follows the shape of the casting. The deep back cover
+# forms the far wall, with room ahead of it for both rods and the crank cheeks.
+def case_perimeter() = [(-38,16),(38,16),(47,18),(55,24),(61,33),(63,43),(63,70),(67,81),(70,96),(70,107),(66,112),(40,127),(33,127),(17,118),(-17,118),(-33,127),(-40,127),(-66,112),(-70,107),(-70,96),(-67,81),(-63,70),(-63,43),(-61,33),(-55,24),(-47,18)]
+def inspection_opening() = [(-34,25),(34,25),(42,27),(49,33),(54,41),(55,50),(55,74),(59,87),(63,101),(61,106),(37,120),(21,110),(-21,110),(-37,120),(-61,106),(-63,101),(-59,87),(-55,74),(-55,50),(-54,41),(-49,33),(-42,27)]
+def deck_bore(a,y) = cyl(19.15,75,segs=56,z0=25) | rot(0,a,0) | move(0,y,crank_z)
+def bore_decks(m) = m | cut(deck_bore(-vee,9)) | cut(deck_bore(vee,-9))
+rear_crankcase = show(enamel(bore_decks(face(extrude2d(case_perimeter(),-36,-23)))))
+open_crankcase = show(enamel(bore_decks(face(extrude2d(case_perimeter(),-23,30,holes=[inspection_opening()])))))
+inspection_face = show(alloy(face(extrude2d(case_perimeter(),30,32.3,holes=[inspection_opening()]))))
+_face_screws = cyl(2.25,1.7,segs=6,at=[(-43,21.5,33.1),(43,21.5,33.1),(-60,54,33.1),(60,54,33.1),(-65,103,33.1),(65,103,33.1),(-35,123.5,33.1),(35,123.5,33.1),(0,114.1,33.1)])
+inspection_fasteners = show(dark(face(_face_screws)))
+
+# Crankshaft: bronze bearing races support the rear flywheel and its journal.
+rear_main_bearing = show(bronze(cyl(21,7,axis=y,at=(0,38.5,crank_z))))
+_wheel = extrude2d(xy_ring(48,0,0,72),-6,6,holes=[xy_ring(7.4,31*cos(i*pi/3),31*sin(i*pi/3),32) for i in range(6)])
+flywheel = show(cast(face(_wheel) | move(0,53,crank_z)))
+flywheel_rim = show(steel(face(pipe(49,43.5,15,segs=72)) | move(0,53,crank_z)))
+rear_driveshaft = show(steel(cyl(8.5,49,axis=y,at=(0,45,crank_z))))
+_web = extrude2d([(-7,30),(-12,25),(-13,16),(-20,7),(-28,-3),(-30,-10),(-27,-20),(-16,-29),(-5,-33),(5,-33),(16,-29),(27,-20),(30,-10),(28,-3),(20,7),(13,16),(12,25),(7,30)],-3,3)
+def cheek(y) = face(_web) | rot(0,phase,0) | move(0,y,crank_z)
+rear_crank_web = show(steel(cheek(18.8)))
+front_crank_web = show(steel(cheek(-18.8)))
+shared_crankpin = show(alloy(cyl(6.8,44.5,axis=y,at=(pin_x,0,pin_z))))
+crankpin_front_plug = show(bronze(cyl(4.2,1.6,axis=y,at=(pin_x,-22.9,pin_z))))
+front_main_journal = show(alloy(cyl(9.8,12,axis=y,at=(0,-27,crank_z))))
+front_crank_nut = show(dark(cyl(7.9,4.5,segs=6,axis=y,at=(0,-35.1,crank_z))))
+
+# Forged connecting rods. The side-by-side rods pivot on the same pin.
+_rod = extrude2d([(-3.6,rod_length+5.8),(-6,rod_length+3.4),(-6.8,rod_length),(-6,rod_length-4),(-3.3,rod_length-12),(-3.0,25),(-4.7,17),(-7.0,12),(-9.4,8),(-11,3),(-10.7,-3),(-7.8,-8),(-3.9,-10),(3.9,-10),(7.8,-8),(10.7,-3),(11,3),(9.4,8),(7.0,12),(4.7,17),(3.0,25),(3.3,rod_length-12),(6,rod_length-4),(6.8,rod_length),(6,rod_length+3.4),(3.6,rod_length+5.8),(0,rod_length+6.8)],-3.7,3.7,holes=[xy_ring(6.9,0,0,32),xy_ring(4.18,0,rod_length,24)])
+def rod_side(a,y) = journal(face(_rod),a,y)
+left_connecting_rod = bronze(rod_side(-vee,9))
+right_connecting_rod = bronze(rod_side(vee,-9))
+def piston(h) = revolve([(16,h-11),(18,h-9),(18.4,h+4.2),(17.25,h+4.4),(17.25,h+6),(18.4,h+6.2),(18.4,h+8),(17.25,h+8.1),(17.25,h+9.7),(18.4,h+9.8),(18.4,h+11.5),(17.25,h+11.6),(17.25,h+13.2),(18.4,h+13.3),(18.4,h+15),(17.3,h+16.2),(0,h+16.2),(0,h+9),(13.4,h+9),(14.4,h-11),(16,h-11)],segs=56) | cut(cyl(4.15,46,axis=y,at=(0,0,h)))
+def ringpack(h) = pipe(18.58,17.3,1.35,segs=56,z0=h+4.55) | array(3,step=(0,0,3.56),union=false)
+left_piston = bank(alloy(piston(piston_height(-vee))),-vee,9)
+right_piston = bank(alloy(piston(piston_height(vee))),vee,-9)
+left_compression_rings = bank(dark(ringpack(piston_height(-vee))),-vee,9)
+right_compression_rings = bank(dark(ringpack(piston_height(vee))),vee,-9)
+def wrist(h) = cyl(4.1,37,axis=y,at=(0,0,h))
+left_wrist_pin = bank(steel(wrist(piston_height(-vee))),-vee,9)
+right_wrist_pin = bank(steel(wrist(piston_height(vee))),vee,-9)
+
+# Barrel modules share their pitch and bore. The near half of the right barrel
+# is removed longitudinally to show the piston at its measured crank position.
+def open_front(m) = m | cut(box(120,86,225,at=(0,-39.5,110)))
+_sleeve = circle_flange(23.8,19.1,83,64)
+_flange = circle_flange(31.5,19.1,5.5,64)
+_fin = circle_flange(32.5,23.65,2.4,73)
+def shroud_relief(m,y) = m | cut(cyl(3.2,14),at=[(-11,y,74),(11,y,74)])
+_fins = shroud_relief(_fin,-28) | array(11,step=(0,0,6.7),union=false)
+_back_fins = open_front(shroud_relief(_fin,28)) | array(11,step=(0,0,6.7),union=false)
+left_liner = bank(cast(_sleeve),-vee,9)
+right_sectioned_liner = bank(steel(open_front(_sleeve)),vee,-9)
+left_base_flange = bank(alloy(_flange),-vee,9)
+right_sectioned_base_flange = bank(alloy(open_front(_flange)),vee,-9)
+left_cooling_fins = bank(alloy(_fins),-vee,9)
+right_sectioned_cooling_fins = bank(alloy(_back_fins),vee,-9)
+
+# Ported head, rocker cover and spark plug repeated on each cylinder.
+_head = loft([(144,rounded(25,23,8)),(147,rounded(29,25.5,8)),(158,rounded(29,25.5,8)),(163,rounded(25.5,23,7))],segs=48) | cut(cyl(18.5,11,z0=135)) | cut(cyl(5.75,21,axis=y,at=(0,-22,154)))
+_cover = loft([(163.9,rounded(26.2,23.1,7)),(166.3,rounded(27,24,8)),(175.8,rounded(24,21,8)),(179.5,rounded(20.8,17.5,7))],segs=48)
+_gasket = extrude2d(rounded(26.3,23.4,7),162.9,164.2)
+left_cylinder_head = bank(cast(_head),-vee,9)
+right_cylinder_head = bank(cast(_head),vee,-9)
+left_rocker_gasket = bank(dark(_gasket),-vee,9)
+right_rocker_gasket = bank(dark(_gasket),vee,-9)
+left_rocker_cover = bank(headpaint(_cover),-vee,9)
+right_rocker_cover = bank(headpaint(_cover),vee,-9)
+_cover_screws = cyl(2.4,1.65,segs=6,at=[(-16,-13,180),(16,-13,180),(-16,13,180),(16,13,180)])
+left_cover_screws = bank(alloy(_cover_screws),-vee,9)
+right_cover_screws = bank(alloy(_cover_screws),vee,-9)
+
+# The offset valve lifts leave the intake open on the sectional cylinder.
+def poppet(x,h) = revolve([(5.5,h),(6.25,h+0.7),(6.2,h+1.3),(2.3,h+2.6),(1.5,h+4.2),(1.5,147.5)],segs=32) | move(x,0,0)
+intake_valve_cutaway = bank(steel(poppet(-7,139.5)),vee,-9)
+exhaust_valve_cutaway = bank(steel(poppet(7,144.4)),vee,-9)
+_ex_flange = extrude2d(rounded(12,7.5,4),0,2.8,holes=[xy_ring(5.75)])
+def outlet(m) = face(m) | move(0,-24.8,154)
+_neck = revolve([(6.95,2.6),(6.95,10.3),(7.8,11.2),(7.8,13.7),(5.75,13.7),(5.75,2.6),(6.95,2.6)],segs=36)
+_ex_nuts = cyl(1.9,1.7,segs=6,at=[(-9,0,3.5),(9,0,3.5)])
+left_exhaust_flange = bank(steel(outlet(_ex_flange)),-vee,9)
+right_exhaust_flange = bank(steel(outlet(_ex_flange)),vee,-9)
+left_exhaust_stub = bank(cast(outlet(_neck)),-vee,9)
+right_exhaust_stub = bank(cast(outlet(_neck)),vee,-9)
+left_exhaust_nuts = bank(bronze(outlet(_ex_nuts)),-vee,9)
+right_exhaust_nuts = bank(bronze(outlet(_ex_nuts)),vee,-9)
+
+# Side-entry plugs keep the rocker cover removable. Each insulator has glazed
+# ribs, a hex mounting shell and a terminal stud.
+def plug_position(m,side) = m | rot(0,side*58,0) | move(side*23,-2,155)
+_plug_hex = cyl(5.3,6.8,segs=6,z0=0)
+_insulator = revolve([(3.2,6.8),(3.3,9),(3.9,10),(3.9,11),(2.9,11.6),(2.9,12.1),(3.85,12.7),(3.85,13.6),(2.85,14.1),(2.85,14.7),(3.65,15.3),(3.65,16.2),(2.7,16.8),(2.7,17.4),(3.5,18),(3.5,18.8),(2.3,19.8),(2.3,21.2)],segs=32)
+_terminal = revolve([(1.55,21.2),(1.55,23.5),(2.3,24.1),(2.1,26.6),(1.4,27)],segs=24)
+left_plug_hex = bank(alloy(plug_position(_plug_hex,-1)),-vee,9)
+right_plug_hex = bank(alloy(plug_position(_plug_hex,1)),vee,-9)
+left_plug_ceramic = bank(ceramic(plug_position(_insulator,-1)),-vee,9)
+right_plug_ceramic = bank(ceramic(plug_position(_insulator,1)),vee,-9)
+left_plug_terminal = bank(bronze(plug_position(_terminal,-1)),-vee,9)
+right_plug_terminal = bank(bronze(plug_position(_terminal,1)),vee,-9)
+
+# Exposed pushrod shrouds on the intact bank, and their rear counterparts on the
+# sectioned bank. The upper and lower collars slightly overlap each shaft.
+def shrouds(y) = cyl(2.3,91,segs=24,at=[(-11,y,114.5),(11,y,114.5)])
+def collars(y,z) = cyl(3.55,7,segs=24,at=[(-11,y,z),(11,y,z)])
+left_pushrod_covers = bank(steel(shrouds(-28)),-vee,9)
+right_pushrod_covers = bank(steel(shrouds(28)),vee,-9)
+left_tappet_seats = bank(bronze(collars(-28,70)),-vee,9)
+right_tappet_seats = bank(bronze(collars(28,70)),vee,-9)
+left_rocker_tube_seats = bank(cast(collars(-28,155)),-vee,9)
+right_rocker_tube_seats = bank(cast(collars(28,155)),vee,-9)
+
+# A pair of inlet runners connects the heads to the common downdraft carburetor.
+# The flared velocity stack is a hollow turned profile.
+def runner(a,y) = tube(bezier([(a*56,y,212),(a*34,y,222),(a*26,19,196),(a*5,19,196)],segs=24),r=5.8)
+left_intake_runner = show(cast(runner(-1,9)))
+right_intake_runner = show(cast(runner(1,-9)))
+_carb = revolve([(7.5,189),(9.3,190.5),(9.3,196),(8.3,197.6),(8.3,207),(10,208.5),(10,212.3),(7.8,212.3),(7.8,208),(5.8,204),(5.8,193),(7.5,189)],segs=44)
+carburetor_body = show(alloy(_carb | move(0,19,0)))
+_stack = revolve([(8.8,212.2),(8.8,216.5),(9.3,220),(10.9,222.3),(13.3,223.7),(15,224),(15.5,225.2),(15.1,226.3),(13.3,226.2),(10.6,225.1),(8.6,222.9),(7.5,220.2),(7.3,216.4),(7.3,212.2),(8.8,212.2)],segs=56)
+intake_velocity_stack = show(bronze(_stack | move(0,19,0)))
+_bowl = revolve([(4.2,187.5),(6.7,188.3),(8.1,190.2),(8.1,198),(8.8,198.8),(8.8,201),(7.2,202.5)],segs=40)
+carburetor_float_bowl = show(bronze(_bowl | move(0,6.5,0)))
