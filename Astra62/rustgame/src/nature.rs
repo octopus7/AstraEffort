@@ -102,7 +102,78 @@ fn flower(g: &mut Geometry, p: Vec3, rng: &mut Rng) {
         g.tri([v(middle - side), v(middle + d * 0.024), v(middle + side)]);
     }
 }
+// A sedge fan has a shaded central fold and an arch that reaches over the soil.
+fn sedge(g: &mut Geometry, root: Vec3, size: f32, lean: f32, rng: &mut Rng) {
+    let phase = rng.range(0., TAU);
+    let base = mix(rgb(0x485e35), rgb(0x748739), rng.unit());
+    let tip = mix(rgb(0xa5c64c), rgb(0xdadd67), rng.unit());
+    for i in 0..10 {
+        let a = phase + i as f32 * 2.4 + rng.range(-0.3, 0.3);
+        let dir = vec3(a.cos(), 0., a.sin() + lean).normalize();
+        let across = vec3(-dir.z, 0., dir.x);
+        let scale = size * rng.range(0.62, 1.22);
+        let width = scale * rng.range(0.058, 0.103);
+        let start = root + dir * rng.range(0.01, 0.09) * size;
+        let fan = dir * scale * rng.range(0.51, 1.08);
+        let drop = rng.range(0.43, 0.98);
+        let row = |t: f32| {
+            let pos = start + fan * t * t + Vec3::Y * scale * (1.87 * t - drop * t * t);
+            let radius = width * (1. - t) * (0.60 + 2.9 * t);
+            let ridge = pos - dir * radius * 0.46;
+            let c = mix(base, tip, t.powf(0.7));
+            let wind = scale * 0.30 * t * t;
+            [
+                vert(pos - across * radius, tint(c, 0.92), wind),
+                vert(ridge, c, wind),
+                vert(pos + across * radius, tint(c, 1.06), wind),
+            ]
+        };
+        let mut lower = row(0.);
+        for t in [0.42, 0.76, 1.] {
+            let upper = row(t);
+            for k in 0..2 {
+                g.tri([lower[k], lower[k + 1], upper[k]]);
+                if t < 1. {
+                    g.tri([lower[k + 1], upper[k + 1], upper[k]]);
+                }
+            }
+            lower = upper;
+        }
+    }
+}
+fn shoreline_grasses(g: &mut Geometry) {
+    let mut rng = Rng::new(76321);
+    for near in [true, false] {
+        let sign = if near { 1. } else { -1. };
+        for _ in 0..115 {
+            let x = rng.range(-9.4, 9.4);
+            let reach = if near {
+                rng.range(0.20, 2.05)
+            } else {
+                rng.range(0.43, 1.00)
+            };
+            let z = creek(x) + sign * (bank_width(x, near) + reach);
+            let size = rng.range(0.26, 0.52);
+            for _ in 0..5 {
+                let px = x + rng.range(-0.39, 0.39);
+                let pz = z + rng.range(-0.18, 0.18);
+                if under_building(px, pz) || path_dist(px, pz) < 0.54 || height(px, pz) < 0.025 {
+                    continue;
+                }
+                let root = vec3(px, height(px, pz) - 0.034, pz);
+                sedge(
+                    g,
+                    root,
+                    size * rng.range(0.62, 1.12),
+                    -sign * 0.61,
+                    &mut rng,
+                );
+            }
+        }
+    }
+}
 pub fn build(g: &mut Geometry, rng: &mut Rng) {
+    shoreline_grasses(g);
     for (x, z, size) in TREES {
         tree(g, x, z, size, rng);
     }
