@@ -90,7 +90,31 @@ pub fn shore_distance(x: f32, z: f32) -> f32 {
 pub fn point_bar(x: f32) -> f32 {
     smooth(-5.85, -0.15, x) * (1. - smooth(5.0, 9.3, x))
 }
+/// Water and bed use the same folded rock ledges above the bridge.
+/// The offsets across the channel break up the lip of each drop.
+pub fn spring_course(x: f32, z: f32) -> f32 {
+    let cross = z - creek(x);
+    x + 0.13 * cross + 0.071 * (cross * 4.8 + 0.6).sin()
+}
+pub fn water_level(x: f32, z: f32) -> f32 {
+    let q = spring_course(x, z);
+    0.006
+        + 0.13 * smooth(10.0, 11.82, -x)
+        + 0.13 * (1. - smooth(-7.88, -7.54, q))
+        + 0.31 * (1. - smooth(-8.88, -8.60, q))
+        + 0.30 * (1. - smooth(-9.71, -9.47, q))
+}
 fn surveyed(x: f32, z: f32) -> f32 {
+    let base = bank_surface(x, z);
+    if x > -7.14 {
+        return base;
+    }
+    let cross = (z - creek(x)).abs();
+    let ledge = (water_level(x, z) - 0.006) * (1. - smooth(1.12, 2.85, cross));
+    let bed = 0.63 * (-base).max(0.) * (1. - smooth(-8.72, -7.37, x));
+    base + ledge + bed
+}
+fn bank_surface(x: f32, z: f32) -> f32 {
     let p = vec2(x, z);
     let near = z > creek(x);
     let width = bank_width(x, near);

@@ -50,6 +50,14 @@ impl Site {
 // A hand-hewn section has narrow catching arrises and a smaller end face.
 // Width lies across a horizontal member, depth runs up through it.
 pub(super) fn hewn(g: &mut Geometry, a: Vec3, b: Vec3, width: f32, depth: f32, c: Color) {
+    timber_section(g, a, b, vec2(width, depth), c, None);
+}
+
+pub(super) fn deck_plank(g: &mut Geometry, a: Vec3, b: Vec3, size: Vec2, c: Color, number: usize) {
+    timber_section(g, a, b, size, c, Some(number));
+}
+
+fn timber_section(g: &mut Geometry, a: Vec3, b: Vec3, size: Vec2, c: Color, sawn: Option<usize>) {
     let axis = (b - a).normalize();
     let guide = if axis.y.abs() > 0.94 {
         Vec3::Z
@@ -58,14 +66,16 @@ pub(super) fn hewn(g: &mut Geometry, a: Vec3, b: Vec3, width: f32, depth: f32, c
     };
     let u = axis.cross(guide).normalize();
     let v = u.cross(axis).normalize();
-    let (w, h) = (width * 0.5, depth * 0.5);
-    let cut = 0.19 * w.min(h);
+    let (w, h) = (size.x * 0.5, size.y * 0.5);
+    let variation = sawn.map_or(1., |i| 1.03 + 0.32 * (i as f32 * 4.17).cos());
+    let cut = 0.19 * w.min(h) * variation;
+    let worn = sawn.map_or(cut, |i| cut * (1.52 + 0.59 * (i as f32 * 2.19).cos()));
     let corners = [
         (-w + cut, -h),
         (w - cut, -h),
         (w, -h + cut),
-        (w, h - cut),
-        (w - cut, h),
+        (w, h - worn),
+        (w - worn, h),
         (-w + cut, h),
         (-w, h - cut),
         (-w, -h + cut),
@@ -100,10 +110,62 @@ pub(super) fn hewn(g: &mut Geometry, a: Vec3, b: Vec3, width: f32, depth: f32, c
                 b + p * 0.95,
                 lit(c, n.normalize() + axis * 0.5),
             );
-            g.face(a, a + q * 0.95, a + p * 0.95, lit(c, -axis));
-            g.face(b, b + p * 0.95, b + q * 0.95, lit(c, axis));
+            if sawn.is_none() {
+                g.face(a, a + q * 0.95, a + p * 0.95, lit(c, -axis));
+                g.face(b, b + p * 0.95, b + q * 0.95, lit(c, axis));
+            }
         }
     });
+    let Some(number) = sawn else { return };
+    // A plank is sawn from a particular place in its parent log. Most sections
+    // miss the pith, giving shallow arcs instead of a knot centred on every end.
+    let seed = number as f32;
+    let pith = if number % 9 == 3 {
+        vec2(0.044, -0.069)
+    } else {
+        vec2(
+            0.248 * (seed * 2.31 + 0.55).sin(),
+            (0.22 + 0.16 * (seed * 1.27).cos()) * (seed * 2.73 + 0.37).sin().signum(),
+        )
+    };
+    let stretch = vec2(
+        0.57 + 0.18 * (seed * 2.7).cos(),
+        0.65 + 0.18 * (seed * 3.3).sin(),
+    );
+    for (end, along) in [(a, -axis), (b, axis)] {
+        let pith = pith + vec2(0.012 * along.x, 0.013 * along.z);
+        let face = lit(c, along + Vec3::Y * 0.11);
+        let cut_vertex = |x: f32, y: f32| {
+            let pos = end + u * x + v * y;
+            let mut point = crate::geometry::vert(pos, tint(face, 0.985 + 0.026 * y / h), 0.);
+            point.normal.x = -5.;
+            point.normal.y = pos.y - height(pos.x, pos.z);
+            point.uv = (vec2(x, y) - pith) * stretch;
+            point
+        };
+        for i in 0..8 {
+            let (x, y) = corners[i];
+            let (xx, yy) = corners[(i + 1) % 8];
+            g.tri([
+                cut_vertex(0., 0.),
+                cut_vertex(x * 0.95, y * 0.95),
+                cut_vertex(xx * 0.95, yy * 0.95),
+            ]);
+        }
+        if (number + usize::from(along.x < 0.) * 2) % 6 == 2 {
+            let location = 0.48 * w * (seed * 2.35 + 1.1).sin();
+            let lip = end + u * location + v * (h * 0.94) + along * 0.0012;
+            let tip = lip - v * h * 0.99 + u * 0.006;
+            g.face(lip - u * 0.0032, lip + u * 0.0028, tip, tint(face, 0.69));
+            let start = lip + v * (0.06 * h + 0.001) - along * 0.011;
+            g.face(
+                start - u * 0.0028,
+                start + u * 0.0026,
+                start - along * (0.076 + 0.025 * (seed * 2.2).cos()) + u * 0.002,
+                lit(tint(c, 0.80), Vec3::Y),
+            );
+        }
+    }
 }
 
 pub(super) fn vertical(g: &mut Geometry, bottom: Vec3, top: f32, w: f32, d: f32, c: u32) {

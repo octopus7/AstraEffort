@@ -97,7 +97,7 @@ struct Mark {
     seconds: f32,
     view: fn() -> View,
 }
-const MARKS: [Mark; 7] = [
+const MARKS: [Mark; 8] = [
     Mark {
         key: KeyCode::Key1,
         filename: "village.png",
@@ -140,8 +140,22 @@ const MARKS: [Mark; 7] = [
         seconds: 16. / 12.,
         view: View::meadow,
     },
+    Mark {
+        key: KeyCode::Key8,
+        filename: "headwater.png",
+        seconds: 3.,
+        view: View::headwater,
+    },
 ];
 impl View {
+    fn headwater() -> Self {
+        Self {
+            target: vec3(-8.64, 0.45, -2.62),
+            distance: 3.63,
+            yaw: 1.28,
+            elevation: 0.33,
+        }
+    }
     fn meadow() -> Self {
         Self {
             target: vec3(1.39, 1.012, 1.83),
@@ -310,6 +324,8 @@ async fn main() {
         &MARKS[..]
     } else if flag("--hero-view") {
         &MARKS[6..7]
+    } else if flag("--headwater-view") {
+        &MARKS[7..8]
     } else if flag("--ruin-view") {
         &MARKS[4..6]
     } else if flag("--building-views") {

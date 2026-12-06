@@ -1,6 +1,7 @@
 use super::craft::{Site, hewn, iron, oval_ring, vertical};
 use super::roof::{self, Roof};
-use crate::geometry::{Finish, Geometry, Rng, lit, mix, rgb};
+use crate::geometry::{Finish, Geometry, Rng, lit, mix, rgb, tint, vert};
+use crate::terrain::smooth;
 use macroquad::prelude::*;
 
 pub(super) fn shed(g: &mut Geometry, s: Site, rng: &mut Rng) {
@@ -58,9 +59,14 @@ pub(super) fn shed(g: &mut Geometry, s: Site, rng: &mut Rng) {
             let bb = s.p(b - 0.002, low, plane + sign * 0.030);
             let cc = s.p(b - 0.002, y1, plane + sign * 0.030);
             let dd = s.p(a + 0.002, y0, plane + sign * 0.030);
+            let weather = if sign > 0. {
+                (0.96 * bell(u, -0.965, 0.215)).max(0.76 * bell(u, 0.914, 0.149))
+            } else {
+                0.38 + 0.40 * bell(u, -0.52, 0.47)
+            };
             g.wood((aa + cc) * 0.5, Vec3::Y, |g| {
                 let mut face = |aa: Vec3, bb: Vec3, cc: Vec3, dd: Vec3| {
-                    g.quad(aa, bb, cc, dd, lit(color, Vec3::Z * sign));
+                    clad_face(g, [aa, bb, cc, dd], color, Vec3::Z * sign, s.0.y, weather);
                     g.quad(
                         aa,
                         aa - Vec3::Z * sign * 0.030,
@@ -126,15 +132,21 @@ pub(super) fn shed(g: &mut Geometry, s: Site, rng: &mut Rng) {
             let z = (z0 + z1) * 0.5;
             let alt = 0.105 + rng.range(-0.019, 0.014);
             let c = boards(rng, z);
+            let weather = 0.31 + 0.63 * bell(z, 0.43 * side, 0.30);
             let mut board = |low, high| {
-                hewn(
-                    g,
-                    s.p(x, low, z),
-                    s.p(x, high, z),
-                    0.066,
-                    z1 - z0 - 0.004,
-                    c,
-                )
+                let normal = Vec3::X * side;
+                let aa = s.p(x, low, z0 + 0.003) + normal * 0.034;
+                let bb = s.p(x, low, z1 - 0.003) + normal * 0.034;
+                let cc = s.p(x, high, z1 - 0.003) + normal * 0.034;
+                let dd = s.p(x, high, z0 + 0.003) + normal * 0.034;
+                g.wood((aa + cc) * 0.5, Vec3::Y, |g| {
+                    clad_face(g, [aa, bb, cc, dd], c, normal, s.0.y, weather);
+                    let back = normal * -0.051;
+                    g.quad(aa, aa + back, dd + back, dd, lit(c, -Vec3::Z));
+                    g.quad(bb, cc, cc + back, bb + back, lit(c, Vec3::Z));
+                    g.quad(dd, dd + back, cc + back, cc, lit(c, Vec3::Y));
+                    g.quad(aa, bb, bb + back, aa + back, lit(c, -Vec3::Y));
+                });
             };
             if side < 0. && (-0.335..0.235).contains(&z) {
                 board(alt, 0.835);
@@ -354,4 +366,59 @@ pub(super) fn shed(g: &mut Geometry, s: Site, rng: &mut Rng) {
     }
     vertical(g, s.p(xx - 0.001, 0.85, zz), 0.61, 0.032, 0.037, 0xad926a);
     crate::creepers::facade(g, s.p(0., 0., d + 0.045), true, |p| s.ground(p));
+}
+
+fn bell(value: f32, center: f32, spread: f32) -> f32 {
+    let x = (value - center) / spread;
+    (-x * x).exp()
+}
+
+// Wind-driven rain reaches the skirting and the exposed corners most often.
+// Sheltered boards keep their amber colour right across the door heads.
+fn clad_face(
+    g: &mut Geometry,
+    corners: [Vec3; 4],
+    base: Color,
+    normal: Vec3,
+    floor: f32,
+    exposure: f32,
+) {
+    let [a, b, c, d] = corners;
+    if exposure < 0.14 || a.y - floor > 1.43 {
+        g.quad(a, b, c, d, lit(base, normal));
+        return;
+    }
+    let at = |u: f32, t: f32| a.lerp(b, u).lerp(d.lerp(c, u), t);
+    let seed = (a.x + a.z) * 15.8;
+    let silver = mix(rgb(0x959c94), rgb(0xbdb8a5), 0.48 + 0.36 * seed.cos());
+    let tone = |p: Vec3, u: f32| {
+        let h = p.y - floor;
+        let limit = 1.15 + 0.34 * seed.sin() + 0.13 * (u * 3. + seed).cos();
+        let damp = 1. - smooth(0.19, limit, h);
+        let color = mix(base, silver, exposure * (0.10 + 0.85 * damp));
+        lit(color, normal)
+    };
+    for (t, nt) in [(0., 0.12), (0.12, 0.32), (0.32, 0.57), (0.57, 1.)] {
+        let vertex = |u, t| {
+            let p = at(u, t);
+            vert(p, tone(p, u), 0.)
+        };
+        let p = vertex(0., t);
+        let q = vertex(1., t);
+        let r = vertex(1., nt);
+        let s = vertex(0., nt);
+        g.tri([p, q, r]);
+        g.tri([p, r, s]);
+    }
+    if exposure > 0.67 && a.y - floor < 0.30 {
+        // One narrow raised fibre at a lower arris; its edge tapers into the wood.
+        let du = (b - a).normalize();
+        let origin = a.lerp(b, 0.24 + 0.14 * seed.sin()) + normal * 0.0017;
+        let lo = origin + Vec3::Y * 0.09;
+        let mid = origin + Vec3::Y * (0.27 + 0.041 * seed.cos());
+        let hi = origin + du * 0.006 + Vec3::Y * (0.46 + 0.12 * seed.sin());
+        let tint = tint(tone(mid, 0.35), 1.07);
+        g.face(lo, mid - du * 0.0045, hi, tint);
+        g.face(lo, hi, mid + du * 0.0024, tint);
+    }
 }

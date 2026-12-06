@@ -1,6 +1,7 @@
 use crate::{geometry::*, terrain::*};
 use macroquad::prelude::*;
 use std::f32::consts::{PI, TAU};
+mod headwater;
 
 fn shore(x: f32) -> f32 {
     creek(x) - bank_width(x, false)
@@ -472,6 +473,7 @@ pub fn build(g: &mut Geometry) {
         cut(g, x, span, p);
     }
     stones(g, &mut Rng::new(0xc0401));
+    headwater::build(g);
     slumps(g);
     roots(g);
 }

@@ -109,7 +109,18 @@ void main() {
     if(Reflecting>0.5 && sunCoord.z<1.006*28.0/255.0) discard;
     float visibility=sunVisibility(sunCoord.xy,sunCoord.z*255.0/28.0-1.);
     vec3 color=paint.rgb;
-    if(grain< -8.5) {
+    if(grain< -9.5) {
+        float level=sunCoord.z*255.0/28.0-1.;
+        vec2 site=(sunCoord.xy-0.5)*32.0-vec2(0.64,-0.38)*level;
+        vec2 grainUV=1.-abs(mod(uv*1.22,2.)-1.);
+        vec3 rock=texture2D(Fieldstone,grainUV).rgb;
+        float strata=level*32.+site.x*3.1+site.y*1.5+patchNoise(site*3.6)*1.7;
+        float split=smoothstep(0.57,0.99,sin(strata))*(1.-smoothstep(0.18,0.86,depth));
+        color*=1.08+0.90*(rock.g-0.67)-0.19*split;
+        float lichen=patchNoise(site*2.8+uv*0.64)*0.60+patchNoise(site*9.)*0.27+patchNoise(site*29.)*0.13;
+        float mat=smoothstep(0.39,0.61,lichen+0.17*(depth-0.7))*smoothstep(0.53,0.94,depth);
+        color=mix(color,color*vec3(0.73,0.91,0.47)+vec3(0.05,0.05,0.009),mat*0.85);
+    } else if(grain< -8.5) {
         float rib=1.-smoothstep(0.012,0.042,abs(uv.x));
         float branch=abs(fract(uv.y*5.2-abs(uv.x)*1.34+0.5)-0.5);
         float vein=(1.-smoothstep(0.012,0.058,branch))*(1.-abs(uv.x));
@@ -135,6 +146,11 @@ void main() {
         vec3 background=buildingSurface(color,vec2(worldX,worldY),depth,1.0);
         color=mix(background,color*(0.19+0.84*flake.rgb),flake.a);
     } else if(grain< -0.5) color=buildingSurface(color,uv,depth,-grain);
+    if(grain>0.1 && grain<0.49) {
+        float meadow=0.65*patchNoise(uv*vec2(0.84,1.35))+0.35*patchNoise(uv*vec2(3.1,4.7));
+        float brush=patchNoise(uv*vec2(7.3,11.4)+vec2(0.7*meadow,0.));
+        color*=1.+(meadow-0.51)*mix(0.26,0.055,depth)+(brush-0.5)*0.048*(1.-depth);
+    }
     if (grain>0.5) {
         vec2 soilUV=1.0-abs(mod(uv*0.61+vec2(0.31,0.17),2.0)-1.0);
         vec3 earth=texture2D(Loam,soilUV).rgb;

@@ -201,12 +201,12 @@ impl<'a> Wall<'a> {
         out
     }
     fn core(&self, g: &mut Geometry, strips: &[Strip]) {
-        let c = rgb(0x938b77);
+        let c = rgb(0x8a826e);
         g.surfaced(Finish::Stone, |g| {
             for strip in strips {
                 let s = *strip;
                 for side in [-1., 1.] {
-                    let p = |t, y| self.surface(vec3(t, y, -0.004), side);
+                    let p = |t, y| self.surface(vec3(t, y, -0.014), side);
                     g.quad(
                         p(s.left, s.lower.x),
                         p(s.right, s.lower.y),
@@ -216,7 +216,7 @@ impl<'a> Wall<'a> {
                     );
                 }
                 for edge in [s.lower, s.upper] {
-                    let p = |t, y, side| self.surface(vec3(t, y, -0.004), side);
+                    let p = |t, y, side| self.surface(vec3(t, y, -0.014), side);
                     let n = if edge == s.upper { Vec3::Y } else { -Vec3::Y };
                     g.quad(
                         p(s.left, edge.x, -1.),
@@ -228,7 +228,7 @@ impl<'a> Wall<'a> {
                 }
             }
             let end = |g: &mut Geometry, t, low, high| {
-                let p = |y, side| self.surface(vec3(t, y, -0.003), side);
+                let p = |y, side| self.surface(vec3(t, y, -0.014), side);
                 g.quad(
                     p(low, -1.),
                     p(low, 1.),
@@ -452,10 +452,9 @@ impl<'a> Wall<'a> {
         // needs just two triangles per panel; only the exposed brown coat is drawn.
         let panel = |g: &mut Geometry, quad: [Vec3; 4], fine: bool| {
             for (threshold, depth, thickness, tone, backing) in [
-                (-0.036, 0.045, 0.034, 0xbca885, true),
-                (0.015, 0.064, 0.023, 0xe1cfaf, false),
+                (-0.036, 0.045, 0.038, 0xbba483, true),
+                (0.015, 0.064, 0.023, 0xe6d7b7, false),
             ] {
-                let color = lit(rgb(tone), normal);
                 let skin = |p: Vec3| {
                     let curl = if backing {
                         0.
@@ -471,15 +470,24 @@ impl<'a> Wall<'a> {
                         side,
                     )
                 };
+                let painted = |p: Vec3| {
+                    let pos = skin(p);
+                    let above = pos.y - height(pos.x, pos.z);
+                    let drip = sample_noise(8.6 * p.x + side, 2.4 + p.y * 0.69);
+                    let broad = sample_noise(p.x * 1.9 + side * 0.8, p.y * 2.0 + 0.51);
+                    let damp = (1. - crate::terrain::smooth(0.10, 0.80, above + 0.13 * drip))
+                        * (0.73 + 0.27 * drip);
+                    let halo = (1. - crate::terrain::smooth(0.01, 0.105, p.z - threshold))
+                        * (0.53 + 0.18 * drip);
+                    let wash = mix(rgb(tone), rgb(0xb2a481), 0.20 * damp + 0.080 * halo);
+                    let c = lit(tint(wash, 1. + 0.046 * broad + 0.014 * drip), normal);
+                    vert(pos, c, 0.)
+                };
                 if !fine {
                     if !backing {
-                        g.quad(
-                            skin(quad[0]),
-                            skin(quad[1]),
-                            skin(quad[2]),
-                            skin(quad[3]),
-                            color,
-                        );
+                        let [a, b, c, d] = quad.map(painted);
+                        g.tri([a, b, c]);
+                        g.tri([a, c, d]);
                     }
                     continue;
                 }
@@ -491,9 +499,9 @@ impl<'a> Wall<'a> {
                     if poly.len() < 3 {
                         continue;
                     }
-                    let p = skin(poly[0]);
+                    let p = painted(poly[0]);
                     for pair in poly[1..].windows(2) {
-                        g.face(p, skin(pair[0]), skin(pair[1]), color);
+                        g.tri([p, painted(pair[0]), painted(pair[1])]);
                     }
                     for i in 0..poly.len() {
                         let a = poly[i];
@@ -612,7 +620,7 @@ impl<'a> Wall<'a> {
         // The broken wall exposes both faces and the packed rubble between
         // them. Some through-stones bind the leaves; others part at the core.
         let palette = [
-            0xbab19b, 0xb8ad97, 0xc3b8a2, 0xb5b4a5, 0xb2a691, 0xc9bba1, 0xada89a,
+            0xbab19b, 0xb7ab9d, 0xc3b6a4, 0xacb1aa, 0xbba68e, 0xc9bba1, 0xa6a6a0,
         ];
         let mut start = 0.;
         while start < self.length() - 0.001 {
@@ -675,8 +683,31 @@ impl<'a> Wall<'a> {
                         if n.length_squared() < 0.1 {
                             n = Vec3::Y;
                         }
-                        g.quad(a[0], b[0], b[1], a[1], lit(c, n));
-                        g.quad(a[1], b[1], b[2], a[2], lit(c, n + Vec3::Y * 0.75));
+                        let corner =
+                            |p: Vec3| n.lerp((p - center).with_y(0.).normalize_or_zero(), 0.23);
+                        let muted = mix(c, rgb(0x8c8c76), 0.15);
+                        let edge = |ring: [Vec3; 3]| {
+                            let rad = corner(ring[1]);
+                            [
+                                vert(ring[0], tint(lit(muted, rad), 0.84), 0.),
+                                vert(ring[1], lit(c, rad + Vec3::Y * 0.12), 0.),
+                                vert(ring[2], lit(c, rad + Vec3::Y * 1.17), 0.),
+                            ]
+                        };
+                        let aa = edge(*a);
+                        let bb = edge(b);
+                        for j in 0..2 {
+                            g.tri([aa[j], bb[j], bb[j + 1]]);
+                            g.tri([aa[j], bb[j + 1], aa[j + 1]]);
+                        }
+                        if (i == 0 || i == 4)
+                            && sample_noise(mid * 22. + self.start.x, inner * 7.) > 0.32
+                        {
+                            let l = a[0].lerp(a[1], 0.64) + n * 0.001;
+                            let r = b[0].lerp(b[1], 0.58) + n * 0.001;
+                            let vein = lit(mix(c, rgb(0xd5c6a6), 0.33), n);
+                            g.face(l.lerp(r, 0.06), r, l.lerp(r, 0.43) + Vec3::Y * 0.004, vein);
+                        }
                         let mut normal = (a[2] - summit).cross(b[2] - summit).normalize_or_zero();
                         if normal.y < 0. {
                             normal = -normal;

@@ -1,4 +1,4 @@
-use super::craft::{hewn, iron};
+use super::craft::{deck_plank, hewn, iron};
 use crate::geometry::{Finish, Geometry, Rng, lit, mix, rgb};
 use crate::terrain::{BRIDGE_X, bank_width, creek, height};
 use macroquad::prelude::*;
@@ -35,13 +35,13 @@ pub(super) fn bridge(g: &mut Geometry, rng: &mut Rng) {
         let left = 0.707 + rng.range(-0.025, 0.029);
         let right = 0.705 + rng.range(-0.022, 0.021);
         let c = mix(rgb(0xb88b58), rgb(0xd3ab77), rng.range(0.18, 0.91));
-        hewn(
+        deck_plank(
             g,
             mid - transverse * left + direction * rng.range(-0.012, 0.012),
             mid + transverse * right,
-            length / segments as f32 - 0.010,
-            rng.range(0.095, 0.111),
+            vec2(length / segments as f32 - 0.010, rng.range(0.095, 0.111)),
             c,
+            i,
         );
     }
     let rail_t = [0.025, 0.346, 0.657, 0.971];

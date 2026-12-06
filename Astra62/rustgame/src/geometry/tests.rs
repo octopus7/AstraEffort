@@ -41,6 +41,28 @@ fn every_scene_pass_has_finite_geometry() {
 }
 
 #[test]
+fn spring_and_lower_stream_share_one_downhill_surface() {
+    // A second water batch would take its refraction input from the first
+    // water batch rather than the unmodified opaque scene.
+    assert_eq!(water::build().meshes().len(), 1);
+    let mut previous = f32::MAX;
+    for i in 0..=88 {
+        let x = -11.80 + i as f32 * 0.05;
+        let z = terrain::creek(x);
+        let level = terrain::water_level(x, z);
+        let bed = if x < -terrain::EDGE {
+            horizon::ground_level(vec2(x, z))
+        } else {
+            terrain::height(x, z)
+        };
+        assert!(level >= bed + 0.04, "exposed channel at {x}");
+        assert!(level <= previous + 0.0001, "uphill flow at {x}");
+        previous = level;
+    }
+    assert!((previous - 0.006).abs() < 0.0001);
+}
+
+#[test]
 fn static_mesh_retains_distinct_wind_and_material_seams() {
     let solid = vert(Vec3::ZERO, WHITE, 0.);
     let right = vert(Vec3::X, WHITE, 0.);

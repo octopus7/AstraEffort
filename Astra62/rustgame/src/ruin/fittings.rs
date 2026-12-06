@@ -84,12 +84,19 @@ fn paving(g: &mut Geometry, s: Site, rng: &mut Rng) {
         s.pos(x, floor + (bed - floor) * wear, z)
     };
     let vertex = |point: Vec3, color: Color| {
-        let mut v = vert(point, color, 0.);
+        let plan = vec2(point.x, point.z) - SITE;
+        let x = plan.dot(EAST);
+        let z = plan.dot(SOUTH);
+        let basin = ((vec2(x + 0.39, z + 0.31).abs() - vec2(0.50, 0.216)).max(Vec2::ZERO)).length();
+        let wall = (x + 1.17).abs().min((z + 0.58).abs());
+        let pump = (vec2(x + 1.026, z + 0.29).length() - 0.098).max(0.);
+        let shadow = 1. - crate::terrain::smooth(0., 0.21, basin.min(wall).min(pump));
+        let c = mix(color, tint(mix(color, rgb(0x797b69), 0.18), 0.70), shadow);
+        let mut v = vert(point, c, 0.);
         v.uv = vec2(point.x, point.z);
         v.normal.x = -3.;
         // Flags below the old eaves keep some of their dry, pale wearing
         // surface. Damp collects in the creekward joints and trough corner.
-        let z = (vec2(point.x, point.z) - SITE).dot(SOUTH);
         let d = point.y - height(point.x, point.z);
         v.normal.y = d
             + 0.12
@@ -209,9 +216,10 @@ fn basin(g: &mut Geometry, s: Site) {
         (0.333, 0.104, 0.126),
         (0.282, 0.082, 0.106),
     ];
-    let stone = rgb(0xb0afa0);
+    const SIDES: usize = 44;
+    let stone = rgb(0xadb0a3);
     let point = |i: usize, k: usize| {
-        let a = TAU * (i % 32) as f32 / 32.;
+        let a = TAU * (i % SIDES) as f32 / SIDES as f32;
         let (sn, cs) = a.sin_cos();
         let (rx, rz, h) = levels[k];
         let round = |v: f32| v.signum() * v.abs().powf(0.47);
@@ -225,34 +233,72 @@ fn basin(g: &mut Geometry, s: Site) {
             0.
         };
         s.pos(
-            cx + px,
+            cx + px - cs * spall * 0.46,
             floor + h + 0.014 * sn + 0.013 * px + 0.004 * (a * 7.).sin() - spall,
-            cz + pz,
+            cz + pz - sn * spall * 0.42,
         )
     };
     g.surfaced(Finish::Stone, |g| {
-        for i in 0..32 {
-            let a = TAU * (i as f32 + 0.5) / 32.;
-            let radial = vec3(a.cos(), 0., a.sin());
-            for (k, (normal, tone)) in [
-                (radial, tint(stone, 0.86)),
-                (radial, stone),
-                (radial * 0.55 + Vec3::Y, stone),
-                (Vec3::Y, rgb(0xbfbba8)),
-                (Vec3::Y - radial * 0.7, tint(stone, 0.95)),
-                (-radial, tint(stone, 0.80)),
-                (Vec3::Y - radial, tint(stone, 0.73)),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                g.quad(
-                    point(i, k),
-                    point(i + 1, k),
-                    point(i + 1, k + 1),
-                    point(i, k + 1),
-                    lit(tone, normal),
-                );
+        let layer = [
+            tint(stone, 0.78),
+            tint(stone, 0.90),
+            stone,
+            rgb(0xc3c1ae),
+            rgb(0xbdbdaa),
+            tint(stone, 0.89),
+            tint(stone, 0.73),
+            rgb(0x878d7b),
+        ];
+        for i in 0..SIDES {
+            for k in 0..levels.len() - 1 {
+                let normal = |j: usize| {
+                    let tangent = point(j + 1, k) - point(j, k);
+                    (point(j, k + 1) - point(j, k))
+                        .cross(tangent)
+                        .normalize_or_zero()
+                };
+                let face = normal(i);
+                let vertex = |j: usize, ring: usize, adjacent: usize| {
+                    let a = TAU * (j % SIDES) as f32 / SIDES as f32;
+                    let worn =
+                        0.028 * (3. * a + 0.3).sin() + 0.014 * (11. * a + ring as f32 * 0.6).cos();
+                    let c = tint(layer[ring], 1. + worn);
+                    vert(
+                        point(j, ring),
+                        lit(c, face.lerp(normal(adjacent), 0.34)),
+                        0.,
+                    )
+                };
+                let lo = (i + SIDES - 1) % SIDES;
+                let hi = (i + 1) % SIDES;
+                let [a, b, c, d] = [
+                    vertex(i, k, lo),
+                    vertex(i + 1, k, hi),
+                    vertex(i + 1, k + 1, hi),
+                    vertex(i, k + 1, lo),
+                ];
+                g.tri([a, b, c]);
+                g.tri([a, c, d]);
+                if k == 1 && (5..17).contains(&i) && i % 4 != 1 {
+                    // Isolated pale dressing scars remain on the quarried
+                    // face. The rubbed lip above them is smooth.
+                    let z = 0.46 + 0.13 * (i as f32 * 2.6).sin();
+                    let p = a
+                        .position
+                        .lerp(d.position, z)
+                        .lerp(b.position.lerp(c.position, z), 0.23);
+                    let q = a
+                        .position
+                        .lerp(d.position, z + 0.085)
+                        .lerp(b.position.lerp(c.position, z + 0.085), 0.58);
+                    let n = face * 0.0017;
+                    g.face(
+                        p + n,
+                        q + n,
+                        p + n + Vec3::Y * 0.0035,
+                        tint(lit(stone, face), 1.09),
+                    );
+                }
             }
             g.face(
                 point(i, 7),
@@ -310,14 +356,81 @@ fn basin(g: &mut Geometry, s: Site) {
 }
 
 fn timber(g: &mut Geometry, a: Vec3, b: Vec3, w: f32, h: f32, color: u32) {
-    g.wood((a + b) * 0.5, b - a, |g| g.timber(a, b, w, h, rgb(color)));
+    let axis = (b - a).normalize();
+    let side = axis.cross(Vec3::Y).normalize();
+    let up = side.cross(axis);
+    let shape = [
+        (-0.81, 1.),
+        (0.74, 1.),
+        (1., 0.72),
+        (1., -0.73),
+        (0.72, -1.),
+        (-0.83, -1.),
+        (-1., -0.68),
+        (-1., 0.84),
+    ];
+    let point = |t: f32, u: f32, v: f32| {
+        let exposed = (2. * t - 1.).abs().powi(5);
+        let turn = 0.024 * (t * 6. + a.x).sin();
+        let shrink = 1. - 0.09 * exposed;
+        let endcheck = 0.055 * w * (7. * u + v * 2. + a.x).sin() * exposed;
+        a.lerp(b, t)
+            + side * ((u - turn * v) * w * 0.5 * shrink)
+            + up * ((v + turn * u) * h * 0.5 * shrink)
+            + axis * endcheck
+    };
+    let oak = rgb(color);
+    g.wood((a + b) * 0.5, axis, |g| {
+        for (i, &(u, v)) in shape.iter().enumerate() {
+            let (x, y) = shape[(i + 1) % shape.len()];
+            let n = (side * (u + x) + up * (v + y)).normalize_or_zero();
+            let col = lit(mix(oak, rgb(0xb1a38c), 0.17 * (v + y).max(0.)), n);
+            let vertex = |t: f32, xx: f32, yy: f32| {
+                let end = (2. * t - 1_f32).abs().powi(3);
+                vert(
+                    point(t, xx, yy),
+                    mix(col, lit(rgb(0xa79b85), n), end * 0.31),
+                    0.,
+                )
+            };
+            for t in [0., 0.055, 0.61, 0.947, 1.].windows(2) {
+                let [a, b, c, d] = [
+                    vertex(t[0], u, v),
+                    vertex(t[0], x, y),
+                    vertex(t[1], x, y),
+                    vertex(t[1], u, v),
+                ];
+                g.tri([a, b, c]);
+                g.tri([a, c, d]);
+            }
+            for end in [0., 1.] {
+                let p = point(end, u, v);
+                let q = point(end, x, y);
+                let core = point(end, 0.10, -0.12);
+                let n = if end == 0. { -axis } else { axis };
+                let face = lit(mix(oak, rgb(0xa99a81), 0.41), n);
+                g.tri([
+                    vert(p, tint(face, 0.95), 0.),
+                    vert(q, tint(face, 0.95), 0.),
+                    vert(core, face, 0.),
+                ]);
+            }
+        }
+    });
 }
 
 fn roof(g: &mut Geometry, s: Site, rng: &mut Rng) {
     // One bay of the creekward slope remains on its west gable bearing.
     // Rows lap from the ridge toward the creek. The last pan has lost its nose.
-    let at =
-        |x: f32, z: f32, h: f32| s.pos(x, 1.50 + 0.47 * (z + 0.81) + 0.046 * (x + 1.28) + h, z);
+    let at = |x: f32, z: f32, h: f32| {
+        let unsupported = ((x + 1.38) / 0.81).clamp(0., 1.);
+        let sag = 0.031 * unsupported * unsupported * (0.85 + 0.15 * (3.1 * z).cos());
+        s.pos(
+            x,
+            1.50 + 0.47 * (z + 0.81) + 0.046 * (x + 1.28) + h - sag,
+            z,
+        )
+    };
     for (x, end) in [(-1.40, 0.18), (-0.97, -0.18), (-0.67, -0.47)] {
         timber(
             g,
@@ -350,38 +463,80 @@ fn roof(g: &mut Geometry, s: Site, rng: &mut Rng) {
             let x = -1.48 + 0.183 * col as f32 + 0.039 * (row % 2) as f32;
             let z = -1.025 + 0.208 * row as f32 + rng.range(-0.014, 0.014);
             let cracked = (row == 0 && col == 3) || (row == 2 && col == 2);
-            let end = if cracked { 0.119 } else { 0.0 };
-            let tilt = rng.range(-0.09, 0.09);
-            let pos = |u: f32, t: f32| {
-                let crown = 0.016 * (1. - ((u - 0.088) / 0.089).powi(2)).max(0.);
-                at(x + u, z + t, 0.091 + 0.072 * (0.34 - t) + crown + u * tilt)
+            let tilt = rng.range(-0.078, 0.078);
+            let color = rgb(tile_colors[(rng.unit() * tile_colors.len() as f32) as usize]);
+            let variation = 2.13 * row as f32 + 1.03 * col as f32;
+            let pos = |u: f32, v: f32| {
+                let u = u.clamp(-1., 1.);
+                let heel = 0.056 * (1. - (1. - u * u).max(0.).sqrt());
+                let loss = if cracked {
+                    0.123 * crate::terrain::smooth(-0.09, 0.54, u)
+                        + 0.012
+                            * (11. * u + variation).sin()
+                            * crate::terrain::smooth(-0.21, 0.48, u)
+                } else {
+                    0.
+                };
+                let tip = heel + loss + 0.0029 * (u * 5. + variation).sin();
+                let t = tip + (0.334 - tip) * v;
+                let cross = 0.088 * (u + 1.) + 0.0035 * v * (3. * variation).cos();
+                let bow = 0.015 * (1. - u * u) + 0.0024 * (9. * u + 0.5 * v + variation).cos();
+                at(
+                    x + cross,
+                    z + t,
+                    0.091 + 0.072 * (0.34 - t) + bow + cross * tilt,
+                )
             };
-            let outline = [
-                (0.006, 0.332),
-                (0.176, 0.334),
-                (0.177, 0.052 + end),
-                (0.157, 0.018 + end),
-                (0.107, 0.000 + end * 0.5),
-                (0.057, 0.001),
-                (0.021, 0.018),
-                (0., 0.049),
-            ];
-            let center = pos(0.091, 0.145);
-            let c = rgb(tile_colors[(rng.unit() * tile_colors.len() as f32) as usize]);
+            let face = |u: f32, v: f32| {
+                let p = pos(u, v);
+                let across = pos((u + 0.014).min(1.), v) - pos((u - 0.014).max(-1.), v);
+                let towards = pos(u, v + 0.012) - pos(u, v - 0.012);
+                let mut n = across.cross(towards).normalize_or_zero();
+                if n.y < 0. {
+                    n = -n;
+                }
+                let patina =
+                    crate::terrain::smooth(0.70, 1., v + 0.13 * (u * 4. + variation).sin())
+                        * crate::terrain::smooth(0.2, 0.9, 0.5 + 0.5 * (u * 4. - variation).cos());
+                let clay = mix(color, rgb(0xaca389), patina * 0.32);
+                let rubbed =
+                    0.031 * (5. * u + v * 2.2 + variation).cos() + 0.024 * (1. - v) - 0.058 * v;
+                vert(p, lit(tint(clay, 1. + rubbed), n), 0.)
+            };
             g.surfaced(Finish::Tile, |g| {
-                for (i, &(u, t)) in outline.iter().enumerate() {
-                    let (v, k) = outline[(i + 1) % outline.len()];
-                    let a = pos(u, t);
-                    let b = pos(v, k);
-                    let n = (a - center).cross(b - center).normalize_or_zero();
-                    g.face(center, a, b, lit(c, if n.y < 0. { -n } else { n }));
-                    g.quad(
-                        a,
-                        b,
-                        b - Vec3::Y * 0.020,
-                        a - Vec3::Y * 0.020,
-                        tint(c, if cracked && i == 3 { 1.06 } else { 0.74 }),
-                    );
+                for across in 0..8 {
+                    let u = across as f32 / 4. - 1.;
+                    let uu = u + 0.25;
+                    for along in 0..4 {
+                        let v = along as f32 / 4.;
+                        let vv = v + 0.25;
+                        let [a, b, c, d] = [face(u, v), face(uu, v), face(uu, vv), face(u, vv)];
+                        g.tri([a, b, c]);
+                        g.tri([a, c, d]);
+                    }
+                }
+                let underside = pos(0., 0.5) - Vec3::Y * 0.019;
+                let rim = |g: &mut Geometry, a: Vec3, b: Vec3, broken: bool| {
+                    let h = Vec3::Y * 0.018;
+                    let terracotta = if broken {
+                        mix(color, rgb(0xd9a67a), 0.64)
+                    } else {
+                        tint(color, 0.83)
+                    };
+                    g.quad(a, b, b - h, a - h, terracotta);
+                    g.face(underside, b - h, a - h, tint(color, 0.70));
+                };
+                for i in 0..8 {
+                    let u = i as f32 / 4. - 1.;
+                    let uu = u + 0.25;
+                    rim(g, pos(u, 0.), pos(uu, 0.), cracked && u >= 0.);
+                    rim(g, pos(uu, 1.), pos(u, 1.), false);
+                }
+                for edge in [-1., 1.] {
+                    for i in 0..4 {
+                        let v = i as f32 / 4.;
+                        rim(g, pos(edge, v), pos(edge, v + 0.25), false);
+                    }
                 }
             });
         }
@@ -392,10 +547,15 @@ fn broken_tie(g: &mut Geometry, a: Vec3, b: Vec3, rng: &mut Rng) {
     let axis = (b - a).normalize();
     let side = axis.cross(Vec3::Y).normalize();
     let up = side.cross(axis);
-    let point = |t: f32, x: f32, y: f32| a.lerp(b, t) + side * x + up * y;
+    let point = |t: f32, x: f32, y: f32| {
+        let twist = 0.037 * (t * 7.6 + 0.3).sin() - 0.012 * t;
+        let width = 1. - 0.031 * (t * 14.1 - 0.3).sin();
+        let hew = 0.0038 * (t * 11.8 + 0.7).sin() + 0.0021 * (t * 19.7 + x * 5.).cos();
+        a.lerp(b, t) + side * (x * width - y * twist) + up * (y + x * twist + hew)
+    };
     // The upper face still has the blind mortise for a brace. The far end
     // tore along the grain, leaving both silvered faces and warm heartwood.
-    let arris = [
+    let arris: [(f32, f32); 8] = [
         (-0.069, 0.079),
         (0.069, 0.079),
         (0.083, 0.065),
@@ -416,14 +576,47 @@ fn broken_tie(g: &mut Geometry, a: Vec3, b: Vec3, rng: &mut Rng) {
             ]
         };
         let draw = |g: &mut Geometry, [a, b, c, d]: [Vec3; 4], color| g.quad(a, b, c, d, color);
-        let upper = lit(oak, up);
-        for quad in [
-            top(0., 0.37, -0.069, 0.069),
-            top(0.50, 0.89, -0.069, 0.069),
-            top(0.37, 0.50, -0.069, -0.031),
-            top(0.37, 0.50, 0.029, 0.069),
-        ] {
-            draw(g, quad, upper);
+        let stations = [0., 0.18, 0.37, 0.50, 0.59, 0.72, 0.81, 0.89];
+        let crown = mix(oak, rgb(0xada594), 0.37);
+        for w in stations.windows(2) {
+            let (lo, hi) = (w[0], w[1]);
+            let upper = lit(tint(crown, 0.99 + 0.018 * (hi * 12.8_f32).sin()), up);
+            if lo == 0.37 {
+                draw(g, top(lo, hi, -0.069, -0.031), upper);
+                draw(g, top(lo, hi, 0.029, 0.069), upper);
+            } else if lo >= 0.59 {
+                // A real V-shaped drying check runs into the snapped fibres.
+                let split = |t: f32| {
+                    let k = (t - 0.59) / 0.30;
+                    let x = -0.020 + 0.008 * (t * 17.).sin();
+                    let width = 0.001 + 0.007 * k;
+                    [
+                        point(t, x - width, 0.079),
+                        point(t, x, 0.078 - k * 0.033),
+                        point(t, x + width, 0.079),
+                    ]
+                };
+                let l = split(lo);
+                let h = split(hi);
+                g.quad(
+                    point(lo, -0.069, 0.079),
+                    l[0],
+                    h[0],
+                    point(hi, -0.069, 0.079),
+                    upper,
+                );
+                g.quad(
+                    l[2],
+                    point(lo, 0.069, 0.079),
+                    point(hi, 0.069, 0.079),
+                    h[2],
+                    upper,
+                );
+                g.quad(l[0], h[0], h[1], l[1], lit(rgb(0x736454), up - side));
+                g.quad(l[1], h[1], h[2], l[2], lit(rgb(0x8d7961), up + side));
+            } else {
+                draw(g, top(lo, hi, -0.069, 0.069), upper);
+            }
         }
         let hole = top(0.37, 0.50, -0.031, 0.029);
         for (i, &p) in hole.iter().enumerate() {
@@ -434,15 +627,19 @@ fn broken_tie(g: &mut Geometry, a: Vec3, b: Vec3, rng: &mut Rng) {
         let mut tips = Vec::new();
         for (i, &(x, y)) in arris.iter().enumerate() {
             let (u, v) = arris[(i + 1) % arris.len()];
-            let color = lit(oak, side * (x + u) + up * (y + v));
+            let exposure = ((y + v + 0.08) * 4.).clamp(0., 0.65);
+            let color = lit(mix(oak, crown, exposure), side * (x + u) + up * (y + v));
             if i != 0 {
-                g.quad(
-                    point(0., x, y),
-                    point(0., u, v),
-                    point(0.89, u, v),
-                    point(0.89, x, y),
-                    color,
-                );
+                for w in stations.windows(2) {
+                    let wear = 0.98 + 0.033 * (w[0] * 11. + i as f32 * 0.7).sin();
+                    g.quad(
+                        point(w[0], x, y),
+                        point(w[0], u, v),
+                        point(w[1], u, v),
+                        point(w[1], x, y),
+                        tint(color, wear),
+                    );
+                }
             }
             g.face(a, point(0., u, v), point(0., x, y), lit(oak, -axis));
             for j in 0..3 {
@@ -460,7 +657,12 @@ fn broken_tie(g: &mut Geometry, a: Vec3, b: Vec3, rng: &mut Rng) {
         for (i, &(p, t, c)) in tips.iter().enumerate() {
             let (q, u, _) = tips[(i + 1) % tips.len()];
             g.quad(p, q, u, t, c);
-            g.face(t, u, fracture, lit(rgb(0xae9272), axis + (t - b) * 2.));
+            let heart = lit(rgb(0xb39b80), axis + (t - b) * 2.);
+            g.tri([
+                vert(t, heart, 0.),
+                vert(u, heart, 0.),
+                vert(fracture, tint(heart, 0.81), 0.),
+            ]);
         }
     });
 }
@@ -505,21 +707,37 @@ fn tile_fall(g: &mut Geometry, s: Site) {
             )
         };
         let center = p(-0.03, -0.12) + Vec3::Y * 0.005;
-        g.surfaced(Finish::Tile, |g| {
-            for (i, &(u, v)) in outline.iter().enumerate() {
-                let (uu, vv) = outline[(i + 1) % outline.len()];
-                let a = p(u, v);
-                let b = p(uu, vv);
-                g.face(center, a, b, lit(rgb(shade), Vec3::Y));
-                g.quad(
-                    a,
-                    b,
-                    b - Vec3::Y * 0.014,
-                    a - Vec3::Y * 0.014,
-                    tint(rgb(shade), if (3..=5).contains(&i) { 1.09 } else { 0.77 }),
-                );
-            }
-        });
+        let clay = |pos: Vec3, tone: Color, exposure: f32| {
+            let mut v = vert(pos, tone, 0.);
+            v.uv = vec2(pos.x, pos.z);
+            v.normal.x = -4.;
+            v.normal.y = pos.y - height(pos.x, pos.z) + exposure;
+            v
+        };
+        let color = rgb(shade);
+        for (i, &(u, v)) in outline.iter().enumerate() {
+            let (uu, vv) = outline[(i + 1) % outline.len()];
+            let a = p(u, v);
+            let b = p(uu, vv);
+            let crown = lit(color, Vec3::Y);
+            g.tri([
+                clay(center, tint(crown, 1.07), 0.29),
+                clay(a, crown, 0.20),
+                clay(b, crown, 0.20),
+            ]);
+            let chipped = (3..=5).contains(&i);
+            let body = if chipped {
+                mix(color, rgb(0xd5a07a), 0.64)
+            } else {
+                tint(color, 0.82)
+            };
+            let ca = clay(a, body, 0.23);
+            let cb = clay(b, body, 0.23);
+            let cc = clay(b - Vec3::Y * 0.017, tint(body, 0.79), 0.08);
+            let cd = clay(a - Vec3::Y * 0.017, tint(body, 0.79), 0.08);
+            g.tri([ca, cb, cc]);
+            g.tri([ca, cc, cd]);
+        }
     }
 }
 

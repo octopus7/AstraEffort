@@ -302,6 +302,115 @@ fn fine_blade(g: &mut Geometry, root: Vec3, dir: Vec3, h: f32, tones: Grass, rng
     g.tri([c[0], c[1], tip]);
 }
 
+// Sword leaves are two-ranked. Each leaf opens in the plane of a flat fan,
+// with the longest blades inside and shorter arcing blades on the outside.
+fn iris_fan(g: &mut Geometry, p: Vec2, angle: f32, size: f32, rng: &mut Rng) {
+    if !open_ground(p, 0.11) || grass_cover(p.x, p.y) < 0.34 {
+        return;
+    }
+    let fan = horizontal(angle);
+    let front = horizontal(angle + PI * 0.5);
+    let sun = grass_paint(p, true);
+    for i in 0..9 {
+        let hand = (i as f32 - 4.) / 4.;
+        let flank = hand.abs();
+        let row = if i % 2 == 0 { 1. } else { -1. };
+        let h = size * (1.05 - 0.46 * flank) * rng.range(0.89, 1.08);
+        let span = size * (hand * 0.74 + 0.22 + rng.range(-0.08, 0.08));
+        let push = size * (rng.range(-0.09, 0.15) + row * 0.11);
+        let foot_at = p
+            + vec2(fan.x, fan.z) * hand * size * 0.105
+            + vec2(front.x, front.z) * row * size * 0.027;
+        let root = soil(foot_at) - Vec3::Y * 0.048;
+        let p1 = root + Vec3::Y * h * 0.50 + fan * span * 0.035;
+        let p2 =
+            root + Vec3::Y * h * (1.08 + flank * 0.095) + fan * span * 0.54 + front * push * 0.58;
+        let end = root + Vec3::Y * h * (1.13 - 0.45 * flank) + fan * span + front * push;
+        let curve = |t: f32| {
+            let u = 1. - t;
+            root * u.powi(3) + p1 * (3. * u * u * t) + p2 * (3. * u * t * t) + end * t.powi(3)
+        };
+        let width = size * rng.range(0.058, 0.089) * (1. - 0.18 * flank);
+        let light = 0.30 + 0.54 * rng.unit() + 0.16 * (1. - flank);
+        let gold = mix(sun.middle, rgb(0xc7cc53), light);
+        let cool = mix(rgb(0x528842), sun.middle, 0.46 + 0.21 * row);
+        let mut prev = [vert(root, sun.root, 0.); 3];
+        for &(t, w) in &[
+            (0., 0.39),
+            (0.17, 0.86),
+            (0.39, 1.),
+            (0.61, 0.89),
+            (0.79, 0.57),
+            (0.91, 0.28),
+        ] {
+            let axis = (curve(t + 0.009) - curve(t)).normalize();
+            let side = front.cross(axis).normalize();
+            let twist = row * (0.07 + 0.28 * t * t);
+            let across = side * twist.cos() + front * twist.sin();
+            let center = curve(t);
+            let sway = h * 0.32 * t * t;
+            let dark = mix(sun.root, cool, smooth(0., 0.73, t));
+            let face = mix(sun.root, gold, smooth(0., 0.79, t));
+            let verts = [
+                vert(center - across * (width * w), dark, sway),
+                vert(center + front * (width * w * 0.31), tint(face, 1.06), sway),
+                vert(center + across * (width * w), face, sway),
+            ];
+            if t > 0. {
+                for k in 0..2 {
+                    g.tri([prev[k], verts[k], verts[k + 1]]);
+                    g.tri([prev[k], verts[k + 1], prev[k + 1]]);
+                }
+            }
+            prev = verts;
+        }
+        let tip = vert(end, mix(gold, sun.tip, 0.60), h * 0.32);
+        g.tri([prev[0], tip, prev[1]]);
+        g.tri([prev[1], tip, prev[2]]);
+    }
+}
+
+fn trailing_blade(g: &mut Geometry, root: Vec3, end: Vec3, shape: LeafShape, c: Color) {
+    let axis = end - root;
+    let side = vec3(-axis.z, 0., axis.x).normalize_or_zero();
+    let across = side * shape.roll.cos() + Vec3::Y * shape.roll.sin();
+    let reach = vec3(axis.x, 0., axis.z);
+    let first = root + reach * 0.19 + Vec3::Y * shape.arch;
+    let second = root + reach * 0.68 + Vec3::Y * shape.arch * 0.69;
+    let mut last = [vert(root, c, 0.); 3];
+    for &(t, w) in &[
+        (0., 0.63),
+        (0.25, 1.),
+        (0.52, 0.86),
+        (0.77, 0.54),
+        (0.91, 0.24),
+    ] {
+        let u: f32 = 1. - t;
+        let mid = root * u.powi(3)
+            + first * (3. * u * u * t)
+            + second * (3. * u * t * t)
+            + end * t * t * t;
+        let h = shape.half_width * w;
+        let sway = 0.096 * t * t;
+        let shade = tint(c, 0.83 + 0.19 * t);
+        let next = [
+            vert(mid - across * h, shade, sway),
+            vert(mid + Vec3::Y * h * 0.46, tint(c, 1.045), sway),
+            vert(mid + across * h, c, sway),
+        ];
+        if t > 0. {
+            for k in 0..2 {
+                g.tri([last[k], next[k], next[k + 1]]);
+                g.tri([last[k], next[k + 1], last[k + 1]]);
+            }
+        }
+        last = next;
+    }
+    let tip = vert(end, tint(c, 1.015), 0.10);
+    g.tri([last[0], tip, last[1]]);
+    g.tri([last[1], tip, last[2]]);
+}
+
 fn low_meadow(g: &mut Geometry, rng: &mut Rng) {
     for iz in 0..39 {
         for ix in 0..39 {
@@ -379,23 +488,26 @@ fn hanging_bank(g: &mut Geometry, rng: &mut Rng) {
             let tone = mix(grass.root, grass.middle, rng.range(0.62, 1.));
             let base = soil(p) - Vec3::Y * 0.018;
             let scale = 0.73 + 0.31 * (1. - u.abs()).max(0.);
-            let leaves = 3 + (rng.unit() * 4.) as usize;
-            for _ in 0..leaves {
+            let leaves = 5 + (rng.unit() * 4.) as usize;
+            for j in 0..leaves {
                 let d = horizontal(rng.range(0.10, 2.52));
-                let run = rng.range(0.20, 0.39) * scale;
+                if j == 0 {
+                    fine_blade(g, base, -d, rng.range(0.16, 0.30) * scale, grass, rng);
+                    continue;
+                }
+                let run = rng.range(0.19, 0.45) * scale;
                 let mut end = base + d * run;
-                end.y = (base.y - rng.range(0.06, 0.22)).max(height(end.x, end.z) + 0.016);
-                leaf(
+                end.y = (base.y - rng.range(0.10, 0.39)).max(height(end.x, end.z) + 0.018);
+                trailing_blade(
                     g,
                     base,
                     end,
                     LeafShape {
-                        arch: rng.range(0.08, 0.18) * scale,
-                        half_width: rng.range(0.023, 0.055) * scale,
+                        arch: rng.range(0.055, 0.145) * scale,
+                        half_width: rng.range(0.016, 0.039) * scale,
                         roll: rng.range(-0.47, 0.47),
                     },
                     tint(tone, rng.range(0.94, 1.04)),
-                    vec2(0., 0.084),
                 );
             }
         }
@@ -453,8 +565,8 @@ pub(super) fn build(g: &mut Geometry, rng: &mut Rng) {
     }
     for (x, z, rx, rz, depth, size) in [
         (-5.70, 2.47, 0.82, 0.28, 0.37, 0.48),
-        (-3.32, 2.77, 0.62, 0.24, 0.26, 0.42),
-        (-2.81, 4.12, 0.82, 0.36, 0.38, 0.48),
+        (-3.45, 3.10, 0.30, 0.13, 0.15, 0.30),
+        (-2.77, 4.06, 0.44, 0.20, 0.19, 0.34),
         (-1.08, 4.86, 0.65, 0.40, 0.31, 0.45),
         (0.27, 5.55, 0.65, 0.39, 0.34, 0.46),
         (-0.39, 6.15, 0.76, 0.30, 0.36, 0.59),
@@ -462,8 +574,7 @@ pub(super) fn build(g: &mut Geometry, rng: &mut Rng) {
         (3.94, 7.20, 0.69, 0.16, 0.34, 0.48),
         (5.94, 7.77, 0.84, 0.11, 0.36, 0.51),
         (7.76, 6.82, 0.75, -0.14, 0.27, 0.44),
-        (-0.67, 7.74, 0.80, 0.28, 0.36, 0.55),
-        (1.17, 7.38, 0.73, -0.32, 0.35, 0.45),
+        (1.17, 7.38, 0.40, -0.18, 0.20, 0.32),
         (2.83, 6.98, 0.86, -0.14, 0.27, 0.41),
         (-7.03, -4.63, 0.85, -0.03, 0.26, 0.38),
         (-2.85, -5.30, 0.60, -0.34, 0.25, 0.32),
@@ -476,6 +587,64 @@ pub(super) fn build(g: &mut Geometry, rng: &mut Rng) {
     }
     hanging_bank(g, rng);
     low_meadow(g, &mut Rng::new(604_027));
+    for (x, z, a, s) in [
+        (-0.61, 7.96, 0.17, 1.09),
+        (-0.99, 7.62, 0.49, 0.79),
+        (-0.19, 7.99, -0.26, 0.79),
+        (-0.96, 7.98, -0.63, 0.68),
+        (0.26, 8.06, 0.51, 0.67),
+        (-0.01, 8.43, -0.08, 1.31),
+        (-2.84, 4.65, -0.21, 0.44),
+        (-3.15, 4.74, 0.61, 0.31),
+        (3.92, 7.47, 0.22, 0.61),
+        (4.19, 7.38, 0.73, 0.43),
+    ] {
+        iris_fan(g, vec2(x, z), a, s, rng);
+    }
+    // Isolated early colonists anchor on the dry upper part of the point bar.
+    // The surrounding gravel stays visible between their widely spaced roots.
+    let mut pioneers = Rng::new(348_532);
+    for (x, z, size) in [
+        (-1.40, 2.69, 0.26),
+        (-0.70, 3.41, 0.31),
+        (0.24, 4.74, 0.37),
+        (1.14, 6.11, 0.24),
+        (1.86, 6.56, 0.36),
+        (4.19, 6.18, 0.23),
+        (5.96, 6.41, 0.27),
+    ] {
+        let foot = vec2(x, z);
+        if !open_ground(foot, 0.08)
+            || height(x, z) < 0.14
+            || shore_distance(x, z) < 0.78
+            || grass_cover(x, z) > 0.38
+        {
+            continue;
+        }
+        for j in 0..13 {
+            let angle = j as f32 * 2.40 + pioneers.range(-0.28, 0.28);
+            let axis = horizontal(angle);
+            let step = vec2(axis.x, axis.z) * size * pioneers.range(0.0, 0.12);
+            let h = size * pioneers.range(0.58, 1.16);
+            ribbon(
+                g,
+                soil(foot + step) - Vec3::Y * 0.014,
+                axis,
+                Blade {
+                    height: h,
+                    bow: size * pioneers.range(0.35, 0.97),
+                    width: h * pioneers.range(0.065, 0.108),
+                    roll: pioneers.range(-0.48, 0.52),
+                },
+                Grass {
+                    root: rgb(0x69824a),
+                    middle: rgb(0x9bb04c),
+                    tip: rgb(0xcccc62),
+                },
+                pioneers.range(0.86, 1.05),
+            );
+        }
+    }
     for x in [
         -5.60, -3.63, -2.17, -1.81, -0.97, 0.24, 1.34, 2.21, 3.44, 3.79, 5.05, 6.79, 7.28, 8.52,
     ] {
@@ -500,10 +669,6 @@ pub(super) fn build(g: &mut Geometry, rng: &mut Rng) {
         }
     }
     for (x, z, spread) in [
-        (-1.14, 7.63, 0.68),
-        (0.10, 6.59, 0.48),
-        (2.62, 6.84, 0.52),
-        (-2.65, 4.20, 0.46),
         (-5.39, 2.61, 0.49),
         (-7.48, -4.71, 0.62),
         (4.69, -3.16, 0.46),

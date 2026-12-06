@@ -4,29 +4,38 @@ use macroquad::prelude::*;
 // Samples follow the channel, so speed and eddies turn with the banks.
 // Keep the water in one draw: the refraction input is the opaque scene.
 pub fn build() -> Geometry {
-    const STATIONS: usize = 168;
+    // Continue into the rock cleft beyond the playable patch.
+    const UPPER_REACH: f32 = -11.84;
+    const STATIONS: usize = 177;
     const LANES: usize = 28;
     let mut sheet = Geometry::default();
     let mut strip = Vec::with_capacity((STATIONS + 1) * (LANES + 1));
     let mut along = 0.;
-    let mut last = vec2(-EDGE, creek(-EDGE));
+    let mut last = vec2(UPPER_REACH, creek(UPPER_REACH));
     for i in 0..=STATIONS {
-        let x = 2. * EDGE * i as f32 / STATIONS as f32 - EDGE;
+        let x = UPPER_REACH + (EDGE - UPPER_REACH) * i as f32 / STATIONS as f32;
         let center = vec2(x, creek(x));
         along += last.distance(center);
         last = center;
         let curve = (creek(x + 0.1) - creek(x - 0.1)) / 0.2;
         for j in 0..=LANES {
             let lane = j as f32 / (0.5 * LANES as f32) - 1.;
-            let cross = lane * (bank_width(x, lane > 0.) + 0.16);
+            let reach = 0.50 + 0.50 * smooth(UPPER_REACH, -EDGE, x);
+            let cross = lane * (bank_width(x, lane > 0.) + 0.16) * reach;
             let z = center.y + cross;
-            let floor = height(x, z);
-            let depth = (0.006 - floor).max(0.);
+            let floor = if x < -EDGE {
+                crate::horizon::ground_level(vec2(x, z))
+            } else {
+                height(x, z)
+            };
+            let level = water_level(x, z);
+            let depth = (level - floor).max(0.);
+            let drop = (water_level(x - 0.075, z) - water_level(x + 0.075, z)) / 0.15;
             let speed =
                 (0.98 - 0.45 * lane.abs().powf(1.4) - 0.08 * (x * 0.65).cos()).clamp(0.3, 1.);
             let mut v = vert(
-                vec3(x, 0.006, z),
-                Color::new(speed, (curve + 0.5) * 0.58, 0., 1.),
+                vec3(x, level, z),
+                Color::new(speed, (curve + 0.5) * 0.58, (drop * 0.78).min(1.), 1.),
                 0.,
             );
             v.uv = vec2(along, cross);

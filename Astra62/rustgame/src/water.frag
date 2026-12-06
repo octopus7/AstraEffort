@@ -36,7 +36,8 @@ float skyThread(vec2 p) {
 void main() {
     // fragment colour is composed from the opaque bed, the mirrored scene
     // and narrow sky glints carried downstream past the emergent stones.
-    vec2 world=(sunCoord.xy-0.5)*32.0-vec2(0.64,-0.38)*0.006;
+    float level=sunCoord.z*(255.0/28.0)-1.0;
+    vec2 world=(sunCoord.xy-0.5)*32.0-vec2(0.64,-0.38)*level;
     vec2 screen=gl_FragCoord.xy/Viewport;
     vec2 p=uv;
     float life=Seconds, speed=paint.r;
@@ -53,15 +54,15 @@ void main() {
     float d=smoothstep(0.01,0.55,depth);
     vec2 slopes=vec2(cos(phase)*0.056+cos(crosswave)*0.032,cos(phase+0.7)*0.047-cos(crosswave)*0.082);
     slopes*=mix(0.52,1.,d);
-    vec3 eye=normalize(Eye-vec3(world.x,0.006,world.y));
-    vec3 normal=normalize(vec3(slopes.x,1.,slopes.y));
+    vec3 eye=normalize(Eye-vec3(world.x,level,world.y));
+    vec3 normal=normalize(vec3(slopes.x+paint.b*0.72,1.,slopes.y));
     float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),2.6);
     vec2 bend=slopes*mix(0.002,0.047,d)*vec2(Viewport.y/max(Viewport.x,1.),1.);
     vec3 bed=texture2D(_ScreenTexture,clamp(screen+bend,0.001,0.999)).rgb;
     float netA=sin(p.x*11.4+p.y*6.3+4.0*curl-life*1.48);
     float netB=sin(p.y*16.3-p.x*6.0+2.7*curl+life*1.2);
     float caustic=smoothstep(0.73,0.96,1.-abs(netA+0.67*netB))*smoothstep(0.035,0.18,depth)*(1.-0.74*d);
-    float shelter=1.-sunVisibility(sunCoord.xy,0.006);
+    float shelter=1.-sunVisibility(sunCoord.xy,level);
     bed+=vec3(0.13,0.14,0.075)*caustic*(1.-0.79*shelter);
     vec3 transmitted=bed*exp(-max(depth,0.)*vec3(4.65,1.60,1.69));
     vec3 color=transmitted+vec3(0.013,0.183,0.178)*(1.-exp(-depth*2.8))*(1.-0.35*shelter);
@@ -85,5 +86,14 @@ void main() {
     float lacing=noise(vec2(dx*15.-life*3.7,dz*30.));
     float foam=bow*(0.4+0.6*lacing)+vein*smoothstep(0.18,0.74,lacing);
     color=mix(color,vec3(0.85,0.95,0.86),min(foam,1.)*0.86);
+    // Braids accelerate over the lip and break into aerated pockets at the foot.
+    float course=world.x+0.13*uv.y+0.071*sin(uv.y*4.8+0.6);
+    float pool=min(abs(course+7.48),min(abs(course+8.53),abs(course+9.40)));
+    float eddy=exp(-pool*pool*22.0)*(1.-smoothstep(0.58,1.02,abs(uv.y)));
+    float filament=noise(vec2(p.x*3.7-life*2.9,p.y*15.+0.47*sin(p.x*9.-life*2.3)));
+    float striation=noise(vec2(p.x*8.3-life*5.5,p.y*34.+1.35*filament));
+    float spray=paint.b*(0.17+0.40*smoothstep(0.27,0.71,filament)+0.51*smoothstep(0.32,0.76,striation))
+        +0.63*eddy*smoothstep(0.39,0.78,noise(p*vec2(14.,24.)-vec2(life*3.9,0.)));
+    color=mix(color,vec3(0.79,0.91,0.86),clamp(spray*smoothstep(0.00,0.07,depth),0.,0.93));
     gl_FragColor=vec4(color,smoothstep(-0.008,0.028,depth));
 }

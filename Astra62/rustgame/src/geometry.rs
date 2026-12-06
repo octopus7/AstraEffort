@@ -1,7 +1,7 @@
 use macroquad::prelude::*;
 mod static_mesh;
 pub use static_mesh::StaticModel;
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
 pub fn rgb(hex: u32) -> Color {
     Color::from_rgba((hex >> 16) as u8, (hex >> 8) as u8, hex as u8, 255)
@@ -278,38 +278,6 @@ impl Geometry {
             a + corners[3],
             lit(c, -axis),
         );
-    }
-    pub fn ellipsoid(
-        &mut self,
-        p: Vec3,
-        r: Vec3,
-        color: Color,
-        seed: f32,
-        wind: f32,
-        sides: usize,
-    ) {
-        let rings = if sides > 7 { 6 } else { 4 };
-        let point = |row: usize, col: usize| {
-            let angle = TAU * (col % sides) as f32 / sides as f32 + seed + 0.18 * (row % 2) as f32;
-            let lat = PI * row as f32 / rings as f32 - PI * 0.5;
-            let n = vec3(lat.cos() * angle.cos(), lat.sin(), lat.cos() * angle.sin());
-            let rough = 1. + 0.09 * (n.x * 5. + seed).sin() * (n.z * 7. - seed).cos();
-            (p + r * n * rough, n)
-        };
-        for j in 0..rings {
-            for i in 0..sides {
-                let a = point(j, i);
-                let b = point(j, i + 1);
-                let c = point(j + 1, i + 1);
-                let d = point(j + 1, i);
-                for t in [[a, b, c], [a, c, d]] {
-                    let n = (t[0].1 + t[1].1 + t[2].1).normalize_or_zero();
-                    self.tri(
-                        t.map(|(pos, normal)| vert(pos, lit(color, n.lerp(normal, 0.55)), wind)),
-                    );
-                }
-            }
-        }
     }
     pub fn draw(&self) {
         for m in &self.parts {

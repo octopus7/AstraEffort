@@ -104,7 +104,14 @@ fn limb(g: &mut Geometry, knots: &[Knot], phase: f32, bark: Color, wood: Wood) {
         }
         if j + 1 == knots.len() {
             for i in 0..count {
-                g.tri([ring[i], ring[(i + 1) % count], vert(k.p, bark, 0.)]);
+                let mut edge = ring[(i + 1) % count];
+                if i + 1 == count {
+                    edge.uv.x += 1.;
+                }
+                let mut cap = vert(k.p, bark, 0.);
+                cap.normal.x = -8.;
+                cap.uv = (ring[i].uv + edge.uv) * 0.5;
+                g.tri([ring[i], edge, cap]);
             }
         }
         previous = ring;
@@ -212,11 +219,11 @@ fn spray(g: &mut Geometry, p: Vec3, size: Vec3, greens: Greens, phase: f32, rng:
     let sw = 0.087;
     let mut last = [vert(p, greens.deep, sw); AROUND];
     for (j, (y, r)) in [
-        (-0.54, 0.15),
-        (-0.23, 0.67),
-        (0.17, 0.82),
-        (0.62, 0.59),
-        (0.85, 0.20),
+        (-0.42, 0.11),
+        (-0.20, 0.43),
+        (0.17, 0.63),
+        (0.58, 0.49),
+        (0.79, 0.17),
     ]
     .into_iter()
     .enumerate()
@@ -278,6 +285,57 @@ fn spray(g: &mut Geometry, p: Vec3, size: Vec3, greens: Greens, phase: f32, rng:
     // Key this separately so adding peripheral leaves does not move the main branches.
     let code = p.x.to_bits().rotate_left(9) ^ p.y.to_bits().rotate_left(17) ^ p.z.to_bits();
     let mut twig_rng = Rng::new(code);
+    // Outer leaves roll down the side of the spray. Overlap and openings
+    // at the lower shoulder let the shaded inner foliage show through.
+    for i in 0..8 {
+        let a = phase + (i as f32 + 0.48 + twig_rng.range(-0.22, 0.22)) * TAU / 8.;
+        let dir = horizontal(a);
+        let start = p + (dir * 0.38 + Vec3::Y * twig_rng.range(0.19, 0.47)) * size;
+        let aim = horizontal(a + twig_rng.range(-0.27, 0.32));
+        let tip = p
+            + (aim * factor(a) * twig_rng.range(0.81, 1.01) - Vec3::Y * twig_rng.range(0.43, 0.75))
+                * size;
+        let face = (0.30 + 0.23 * light(a) + twig_rng.range(-0.08, 0.09)).clamp(0.07, 0.67);
+        lamina(
+            g,
+            start,
+            tip,
+            LeafShape {
+                arch: size.y * twig_rng.range(0.13, 0.24),
+                half_width: size.x * twig_rng.range(0.20, 0.28),
+                roll: twig_rng.range(-0.81, 0.74),
+            },
+            greens.tone(face),
+            vec2(0.086, 0.147),
+            greens.lobed,
+        );
+    }
+    // The underside carries its own hanging leaves. Their dark overlaps
+    // break up the core when the observer looks up from the bank.
+    for i in 0..6 {
+        let a = phase + (i as f32 + twig_rng.range(-0.22, 0.22)) * TAU / 6.;
+        let origin = p + (horizontal(a) * 0.19 - Vec3::Y * 0.49) * size;
+        let angle = a + twig_rng.range(-0.33, 0.33);
+        let end = p
+            + (horizontal(angle) * twig_rng.range(0.72, 0.94)
+                - Vec3::Y * twig_rng.range(0.53, 0.73))
+                * size;
+        let tone =
+            greens.tone((0.20 + 0.10 * light(a) + twig_rng.range(-0.047, 0.047)).clamp(0., 0.41));
+        lamina(
+            g,
+            origin,
+            end,
+            LeafShape {
+                arch: -size.y * 0.13,
+                half_width: size.x * twig_rng.range(0.17, 0.24),
+                roll: twig_rng.range(-0.55, 0.55),
+            },
+            tone,
+            vec2(0.087, 0.126),
+            greens.lobed,
+        );
+    }
     if twig_rng.unit() > 0.24 {
         let a = phase + twig_rng.range(-PI, PI);
         let start = p + (horizontal(a) * 0.71 + Vec3::Y * twig_rng.range(-0.29, 0.15)) * size;
@@ -405,7 +463,7 @@ pub(super) fn tree(g: &mut Geometry, site: Vec2, size: f32, index: usize, rng: &
             a,
             rng,
         );
-        let elbow = fork - offset(0.08, 0.12, 0.);
+        let elbow = (from + offset(rise * 0.21, span * 0.30, -0.03)).lerp(fork, 0.82);
         let out = elbow
             + offset(
                 rise * rng.range(0.30, 0.49),
@@ -438,7 +496,7 @@ pub(super) fn tree(g: &mut Geometry, site: Vec2, size: f32, index: usize, rng: &
             let a = phase + i as f32 * TAU / 5. + rng.range(-0.18, 0.18);
             let dir = horizontal(a);
             let toe = site + vec2(dir.x, dir.z) * size * rng.range(0.70, 1.08);
-            let shoulder = base + dir * size * 0.29 + Vec3::Y * 0.39 * size;
+            let shoulder = base + dir * size * 0.20 + Vec3::Y * 0.34 * size;
             let mid = site.lerp(toe, 0.61);
             limb(
                 g,

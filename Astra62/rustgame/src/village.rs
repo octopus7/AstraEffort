@@ -1,6 +1,7 @@
 mod craft;
 mod crossing;
 mod outbuildings;
+mod plaster;
 mod props;
 mod roof;
 
@@ -126,14 +127,9 @@ fn cottage_roof(s: Site) -> Roof {
 fn cottage(g: &mut Geometry, s: Site, rng: &mut Rng) {
     let (w, d) = (1.91, 1.34);
     let wall_top = 2.31;
-    let wash = rgb(0xf4dfb2);
+    let wash = rgb(plaster::WASH);
     let panel = |g: &mut Geometry, x0: f32, x1: f32, y0: f32, y1: f32| {
-        g.faced_block(
-            s.p((x0 + x1) * 0.5, (y0 + y1) * 0.5, d - 0.09),
-            vec3(x1 - x0, y1 - y0, 0.18),
-            wash,
-            Finish::Limewash,
-        );
+        plaster::panel(g, s, d, vec2(x0, y0), vec2(x1, y1));
     };
     foundation(g, s, w, d, false, rng);
     let (door_left, door_right, window_left, window_right) = (-1.17, -0.29, 0.38, 1.37);
@@ -220,7 +216,7 @@ fn cottage(g: &mut Geometry, s: Site, rng: &mut Rng) {
         (1.55, 1.87, 0.12, 0.08, 6.),
         (0.04, 1.65, 0.13, 0.07, 2.),
     ] {
-        flaking_plaster(g, s.p(x, y, d + 0.005), sx, sy, seed);
+        plaster::flakes(g, s, d, vec2(x, y), vec2(sx, sy), seed);
     }
     let front = s.p(0., 0., d + 0.024);
     crate::creepers::facade(g, front, false, |p| s.ground(p));
@@ -576,70 +572,5 @@ fn shutter(g: &mut Geometry, hinge: Vec3, side: f32, h: f32) {
             0.014,
             rgb(0x8a7959),
         );
-    }
-}
-// Exposed render sits inside an irregular lip of limewash. A few sections of
-// the remaining skin have curled far enough to reveal a warmer underside.
-fn flaking_plaster(g: &mut Geometry, center: Vec3, rx: f32, ry: f32, seed: f32) {
-    let outline = [
-        (-1., 0.),
-        (-0.78, -0.24),
-        (-0.81, -0.55),
-        (-0.40, -0.66),
-        (-0.05, -0.93),
-        (0.26, -0.69),
-        (0.55, -0.76),
-        (0.59, -0.37),
-        (0.83, -0.22),
-        (0.93, 0.09),
-        (0.66, 0.22),
-        (0.79, 0.54),
-        (0.42, 0.50),
-        (0.31, 0.87),
-        (-0.07, 0.66),
-        (-0.35, 0.83),
-        (-0.44, 0.49),
-        (-0.82, 0.44),
-    ];
-    let vertex = |i: usize, scale: f32| {
-        let i = i % outline.len();
-        let (xx, yy) = outline[i];
-        let j = 1. + 0.15 * (i as f32 * 4.61 + seed * 2.31).sin();
-        center + vec3((xx + yy * 0.16) * rx * scale * j, yy * ry * scale * j, 0.)
-    };
-    g.surfaced(Finish::Stone, |g| {
-        for i in 0..outline.len() {
-            let a = vertex(i, 1.);
-            let b = vertex(i + 1, 1.);
-            let base = mix(
-                rgb(0xc5ae88),
-                rgb(0xd2bc93),
-                0.41 + 0.16 * (seed + i as f32).sin(),
-            );
-            g.face(center, a, b, base);
-            let nw = (a + b) * 0.5 - center;
-            if nw.y > 0. || nw.x < -rx * 0.34 {
-                let outer1 = vertex(i, 1.077) + Vec3::Z * 0.003;
-                let outer2 = vertex(i + 1, 1.077) + Vec3::Z * 0.003;
-                let curl = |k: usize| {
-                    let phase = (k % outline.len()) as f32 * 1.31 + seed;
-                    Vec3::Z * (0.011 + 0.006 * phase.sin())
-                };
-                let folded_a = a + curl(i);
-                let folded_b = b + curl(i + 1);
-                g.quad(folded_a, folded_b, outer2, outer1, rgb(0xe9d7b1));
-                g.quad(a, b, folded_b, folded_a, rgb(0xab997c));
-            }
-        }
-    });
-    if rx > 0.20 {
-        let at = |x: f32, y: f32, z: f32| center + vec3(x * rx, y * ry, z);
-        let a = at(-0.38, 0.68, 0.005);
-        let b = at(-0.08, 0.65, 0.005);
-        let edge = at(-0.19, 0.41, 0.025);
-        let tip = at(-0.07, 0.32, 0.036);
-        g.face(a, b, edge, rgb(0xe3d1ae));
-        g.face(b, tip, edge, rgb(0xeeddb7));
-        g.face(edge, tip, tip - Vec3::Z * 0.011, rgb(0xbca583));
     }
 }
