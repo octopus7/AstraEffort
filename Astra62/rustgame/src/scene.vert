@@ -11,6 +11,7 @@ varying mediump vec2 uv;
 varying mediump float depth;
 varying mediump vec3 sunCoord;
 varying mediump float grain;
+varying mediump float turf;
 void main() {
     vec3 p = position;
     float phase = Seconds * 1.55 - p.x * 0.92 - p.z * 0.44;
@@ -23,7 +24,8 @@ void main() {
     uv = texcoord;
     depth = normal.y;
     grain=normal.x;
-    p.y+=normal.z*(0.007*sin(texcoord.x*4.7-Seconds*3.2+texcoord.y*2.1)
+    turf=grain>=1.0 ? normal.z : 0.0;
+    p.y+=(grain>=1.0 ? 0.0 : normal.z)*(0.007*sin(texcoord.x*4.7-Seconds*3.2+texcoord.y*2.1)
                   +0.003*sin(texcoord.x*8.0-Seconds*4.7));
     sunCoord = vec3((position.xz+vec2(0.64,-0.38)*position.y)/32.0+0.5,(position.y+1.0)*28.0/255.0);
     gl_Position = Projection * Model * vec4(p, 1.0);

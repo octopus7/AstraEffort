@@ -3,6 +3,7 @@
 mod bank;
 mod creepers;
 mod geometry;
+mod horizon;
 mod nature;
 mod ruin;
 mod sunlight;
@@ -15,7 +16,6 @@ use macroquad::{
     prelude::*,
     window::miniquad::{BlendFactor, BlendState, BlendValue, Comparison, Equation},
 };
-use std::f32::consts::TAU;
 
 fn window_config() -> macroquad::conf::Conf {
     macroquad::conf::Conf {
@@ -56,6 +56,7 @@ fn material(fragment: &str, transparent: bool) -> Material {
                 vec![
                     UniformDesc::new("Seconds", UniformType::Float1),
                     UniformDesc::new("Viewport", UniformType::Float2),
+                    UniformDesc::new("Eye", UniformType::Float3),
                     UniformDesc::new("StreamRock", UniformType::Float2),
                 ]
             } else {
@@ -65,7 +66,7 @@ fn material(fragment: &str, transparent: bool) -> Material {
                 ]
             },
             textures: if transparent {
-                vec!["Reflection".into()]
+                vec!["Reflection".into(), "CanopyShadow".into()]
             } else {
                 vec![
                     "CanopyShadow".into(),
@@ -73,6 +74,7 @@ fn material(fragment: &str, transparent: bool) -> Material {
                     "Oak".into(),
                     "Flakes".into(),
                     "Fieldstone".into(),
+                    "Loam".into(),
                 ]
             },
         },
@@ -108,7 +110,11 @@ impl View {
         Self {
             target: vec3(
                 site.x,
-                terrain::height(site.x, site.y) + if shed { 1.06 } else { 1.42 },
+                if shed {
+                    1.010_134 + 1.06
+                } else {
+                    1.042_780_9 + 1.42
+                },
                 site.y + if shed { 0.68 } else { 1.10 },
             ),
             distance: if shed { 4.2 } else { 5.15 },
@@ -118,7 +124,7 @@ impl View {
     }
     fn ruin() -> Self {
         Self {
-            target: vec3(-7.0, terrain::height(-7.0, 1.2) + 0.62, 1.2),
+            target: vec3(-7.0, 0.957_110_1 + 0.62, 1.2),
             distance: 4.65,
             yaw: 0.58,
             elevation: 0.40,
@@ -172,63 +178,6 @@ impl View {
     }
 }
 
-// Distant painted ridgelines serve as scenery beyond the 20 m playable tile.
-fn horizon() -> Geometry {
-    let mut g = Geometry::default();
-    let mut rng = Rng::new(319);
-    for (radius, base, c, phase) in [
-        (77., 7.4, 0xabc9c0, 1.3),
-        (55., 4.2, 0x9abb9d, 2.7),
-        (36., 2.5, 0x9fb783, 0.7),
-    ] {
-        let point = |i: usize| {
-            let a = (i % 640) as f32 / 640. * TAU;
-            let h = base
-                + 1.5 * (a * 5. + phase).sin()
-                + 0.9 * (a * 11. - phase).cos()
-                + 0.28 * (a * 23.).sin()
-                + if radius == 36. {
-                    0.46 * (a * 39.).sin().abs() + 0.18 * (a * 71.).cos()
-                } else {
-                    0.
-                };
-            vec3(a.cos() * radius, h, a.sin() * radius)
-        };
-        for i in 0..640 {
-            let a = point(i);
-            let b = point(i + 1);
-            let low = |p: Vec3| vec3(p.x, -15., p.z);
-            g.quad(
-                low(a),
-                low(b),
-                b,
-                a,
-                tint(rgb(c), 0.98 + 0.025 * (i as f32 * 0.045).sin()),
-            );
-        }
-    }
-    for i in 0..14 {
-        let a = i as f32 * 0.45;
-        let p = vec3(72. * a.cos(), rng.range(10., 15.), 72. * a.sin());
-        for j in 0..4 {
-            let r = rng.range(1.7, 3.3);
-            g.ellipsoid(
-                p + vec3(
-                    a.sin() * j as f32 * 2.2,
-                    rng.unit(),
-                    -a.cos() * j as f32 * 2.2,
-                ),
-                vec3(r * 1.4, r * 0.53, r),
-                rgb(0xf7f2dd),
-                a + j as f32,
-                0.,
-                8,
-            );
-        }
-    }
-    g
-}
-
 fn bind_finish(material: &Material, name: &str, png: &[u8]) -> Texture2D {
     let texture = Texture2D::from_file_with_format(png, Some(ImageFormat::Png));
     let id = texture.raw_miniquad_id();
@@ -258,6 +207,7 @@ async fn main() {
     // Macroquad materials retain the raw GPU ID; keep a texture owner alive.
     let shadows = sunlight::bake(&land);
     solid.set_texture("CanopyShadow", shadows.clone());
+    stream.set_texture("CanopyShadow", shadows.clone());
     let _surface_textures = [
         bind_finish(
             &solid,
@@ -275,9 +225,14 @@ async fn main() {
             "Fieldstone",
             include_bytes!("../assets/materials/fieldstone.png"),
         ),
+        bind_finish(
+            &solid,
+            "Loam",
+            include_bytes!("../assets/materials/creek-loam.png"),
+        ),
     ];
     let water = water::build();
-    let hills = horizon();
+    let hills = horizon::build();
     // Cache a modest reflection buffer and refresh its rippling sample every frame.
     let reflection = render_target_ex(
         480,
@@ -351,6 +306,7 @@ async fn main() {
         water::wind_leaves(seconds).draw();
         stream.set_uniform("Seconds", seconds);
         stream.set_uniform("Viewport", viewport);
+        stream.set_uniform("Eye", camera.position);
         gl_use_material(&stream);
         water.draw();
         gl_use_default_material();

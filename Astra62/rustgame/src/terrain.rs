@@ -1,227 +1,249 @@
 use crate::geometry::*;
 use macroquad::prelude::*;
+use std::sync::OnceLock;
 
 pub const EDGE: f32 = 10.;
-const CELL: f32 = 0.2;
 pub const BRIDGE_X: f32 = -4.4;
-pub fn stream_rock() -> Vec2 {
-    vec2(3.4, creek(3.4) + 0.65)
-}
-pub fn slope(x: f32, z: f32) -> f32 {
-    vec2(
-        height(x + 0.10, z) - height(x - 0.10, z),
-        height(x, z + 0.10) - height(x, z - 0.10),
-    )
-    .length()
-        / 0.20
-}
 pub const HOUSE: Vec2 = vec2(2.8, -4.9);
 pub const SHED: Vec2 = vec2(-4.0, -7.65);
-pub const BANK_TREE: Vec2 = vec2(5.72, 0.05);
+pub const BANK_TREE: Vec2 = vec2(6.23, 0.30);
 pub const TREES: [(f32, f32, f32); 7] = [
     (BANK_TREE.x, BANK_TREE.y, 1.06),
-    (-8.2, -3.8, 0.92),
-    (-7.3, 5.5, 0.79),
-    (7.7, -8.0, 0.82),
-    (-8.3, -8.7, 0.72),
-    (0.3, -9., 0.78),
-    (9.0, 7.4, 0.63),
+    (-8.85, -4.72, 0.92),
+    (-8.14, 5.83, 0.75),
+    (8.42, -7.35, 0.87),
+    (-8.55, -8.93, 0.67),
+    (0.16, -9.36, 0.74),
+    (9.30, 8.32, 0.63),
 ];
+const N: usize = 160;
+const STEP: f32 = 2. * EDGE / N as f32;
+static LEVELS: OnceLock<Vec<f32>> = OnceLock::new();
 
-pub fn creek(x: f32) -> f32 {
-    0.31 * x + 0.74 * (x * 0.45).sin() + 0.35
-}
-pub fn bank_width(x: f32, near: bool) -> f32 {
-    let original = 1.04 + 0.16 * (x * 0.53).cos() + 0.07 * (x * 1.37).sin();
-    let opening = smooth(-5.6, -1.0, x);
-    let scallop = 0.13 * (1.42 * x).sin() + 0.07 * (2.51 * x + 0.4).cos();
-    original
-        + opening
-            * (if near {
-                1.22 + 0.37 * (x * 0.61).cos()
-            } else {
-                0.52
-            })
-        + scallop
-}
-pub fn smooth(a: f32, b: f32, x: f32) -> f32 {
-    let t = ((x - a) / (b - a)).clamp(0., 1.);
+pub fn smooth(lo: f32, hi: f32, x: f32) -> f32 {
+    let t = ((x - lo) / (hi - lo)).clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
-fn noise(x: f32, z: f32) -> f32 {
-    0.55 * (x * 1.8 + z * 0.67).sin() * (z * 1.29 - x * 0.32).cos()
-        + 0.23 * (x * 3.23 - z * 2.4).sin()
-        + 0.14 * (z * 5.41 + x * 4.13).cos()
+fn lattice(x: i32, z: i32) -> f32 {
+    let mut n = (x as u32).wrapping_mul(0x45d9f3b) ^ (z as u32).wrapping_mul(0x119de1f3);
+    n ^= n >> 16;
+    n = n.wrapping_mul(0x27d4eb2d);
+    ((n ^ (n >> 15)) >> 8) as f32 / 16777216.
 }
-// Width of the pockets cut into the toe. Only the far face retreats.
-pub fn scour(x: f32) -> f32 {
-    [
-        (-2.22, 0.91, 0.29),
-        (-0.42, 0.72, 0.19),
-        (1.75, 1.3, 0.33),
-        (4.25, 1.04, 0.26),
-    ]
-    .into_iter()
-    .map(|(center, span, cut)| cut * (1. - smooth(0., span, (x - center).abs())))
-    .sum()
+pub fn mottling(p: Vec2) -> f32 {
+    let i = p.floor().as_ivec2();
+    let u = p - p.floor();
+    let s = u * u * (Vec2::splat(3.) - u * 2.);
+    let a = lattice(i.x, i.y);
+    let b = lattice(i.x + 1, i.y);
+    let c = lattice(i.x, i.y + 1);
+    let d = lattice(i.x + 1, i.y + 1);
+    (a + (b - a) * s.x) * (1. - s.y) + (c + (d - c) * s.x) * s.y
 }
-fn profile(x: f32, z: f32) -> f32 {
+
+// Hermite tangents keep the bank continuous at the spring, bridge and outer bend.
+pub fn creek(x: f32) -> f32 {
+    const COURSE: [(f32, f32, f32); 7] = [
+        (-10., -2.65, -0.13),
+        (-7.5, -2.68, 0.14),
+        (-4.5, -1.89, 0.26),
+        (-1.4, -0.98, 0.48),
+        (2.65, 1.81, 0.59),
+        (6.0, 2.69, 0.10),
+        (10., 2.97, 0.11),
+    ];
+    let end = COURSE
+        .partition_point(|(at, _, _)| *at < x)
+        .clamp(1, COURSE.len() - 1);
+    let (xa, a, ma) = COURSE[end - 1];
+    let (xb, b, mb) = COURSE[end];
+    let width = xb - xa;
+    let t = ((x - xa) / width).clamp(0., 1.);
+    let u = 1. - t;
+    a * u * u * (1. + 2. * t) + b * t * t * (3. - 2. * t) + width * t * u * (ma * u - mb * t)
+}
+pub fn bank_width(x: f32, near: bool) -> f32 {
+    let braid = mottling(vec2(x * 0.56, if near { 1.7 } else { 7.2 })) - 0.5;
+    let widening = smooth(-4.15, 1.65, x);
+    if near {
+        1.02 + widening * 1.47 + 0.26 * braid + 0.57 * (-((x - 1.3) / 2.65).powi(2)).exp()
+    } else {
+        1.00 + widening * 0.61 + 0.31 * braid + 0.20 * (-((x - 4.8) / 1.48).powi(2)).exp()
+    }
+}
+pub fn stream_rock() -> Vec2 {
+    vec2(3.57, creek(3.57) + 0.74)
+}
+pub fn shore_distance(x: f32, z: f32) -> f32 {
     let lateral = z - creek(x);
-    let near = lateral > 0.;
+    lateral.abs() - bank_width(x, lateral >= 0.)
+}
+fn surveyed(x: f32, z: f32) -> f32 {
+    let p = vec2(x, z);
+    let near = z > creek(x);
     let width = bank_width(x, near);
-    let from_edge = lateral.abs() - width;
-    if from_edge < 0. {
-        let inward = (-from_edge / width).clamp(0., 1.);
-        let deep = if near {
-            0.17 * inward + 0.83 * smooth(0.30, 0.94, inward)
+    let edge = (z - creek(x)).abs() - width;
+    let broad = mottling(p * 0.32 + vec2(2.3, -1.6)) - 0.5;
+    let fine = mottling(p * 2.85) - 0.5;
+    let hills = 0.95 + 0.35 * broad + 0.09 * (z * 0.48 + x * 0.12).cos();
+    if edge < 0. {
+        let t = (-edge / width).clamp(0., 1.);
+        let thalweg = if near {
+            t * t * (1.73 - 0.73 * t)
         } else {
-            smooth(0., 0.75, inward)
+            smooth(0., 0.82, t)
         };
-        return -0.43 * deep;
+        return -0.43 * thalweg - 0.12 * thalweg * smooth(-4.1, 0., x)
+            + fine * 0.06 * smooth(0., 0.35, t);
     }
-    let hill = 0.88 + 0.12 * (x * 0.65 + z * 0.19).sin() + 0.13 * (z * 0.55).cos();
-    let bank = if lateral < 0. {
-        0.62 + 0.19 * (x * 0.93).sin()
+    let h = if near {
+        let fan = 2.00 + 1.60 * (-((x - 1.3) / 2.90).powi(2)).exp() + 0.38 * broad;
+        0.095 * smooth(0., 0.68, edge) + hills * smooth(0.32, fan, edge)
     } else {
-        2.1 + 0.5 * (x * 0.6).sin()
+        let notches = 0.21 * (-((x + 1.55) / 0.64).powi(2)).exp()
+            + 0.24 * (-((x - 4.95) / 0.92).powi(2)).exp();
+        let sill = 0.12 + 0.30 * mottling(vec2(x * 0.93, 2.4)) + notches;
+        let upper = sill + 0.54 + 0.14 * (x * 0.95).sin();
+        0.12 * smooth(0., sill, edge) + hills * smooth(sill - 0.04, upper, edge)
     };
-    let inset = if near {
-        0.
-    } else {
-        scour(x) * (1. - smooth(0.28, 0.78, from_edge))
-    };
-    let rise = smooth(0., bank, from_edge - inset);
-    hill * rise + 0.06 * noise(x, z) * rise + 0.35 * smooth(3., 8., from_edge)
+    let ripple = (0.055 * broad + 0.048 * fine) * smooth(0., 0.41, edge);
+    let elevation = (0.42 + 0.28 * mottling(p * 0.19)) * smooth(2.1, 8.4, edge);
+    let zbase = h + ripple + elevation;
+    // Small graded pads where cottage foundations and barn feet meet the meadow.
+    let pad =
+        |site: Vec2, half: Vec2| 1. - smooth(0., 0.64, ((p - site).abs() - half).max_element());
+    let house = pad(HOUSE, vec2(1.91, 1.38));
+    let barn = pad(SHED, vec2(1.08, 0.86));
+    zbase + (1.04 - zbase) * house + (1.08 - zbase) * barn
 }
-// Match the diagonal of the rendered ground triangles for every placed object.
+fn levels() -> &'static [f32] {
+    LEVELS.get_or_init(|| {
+        (0..=(N + 1) * (N + 1) - 1)
+            .map(|i| {
+                surveyed(
+                    (i % (N + 1)) as f32 * STEP - EDGE,
+                    (i / (N + 1)) as f32 * STEP - EDGE,
+                )
+            })
+            .collect()
+    })
+}
 pub fn height(x: f32, z: f32) -> f32 {
-    let gx = (x + EDGE) / CELL;
-    let gz = (z + EDGE) / CELL;
-    let u = gx.fract();
-    let v = gz.fract();
-    let x0 = gx.floor() * CELL - EDGE;
-    let z0 = gz.floor() * CELL - EDGE;
-    let a = profile(x0, z0);
-    let c = profile(x0 + CELL, z0 + CELL);
-    if u > v {
-        a * (1. - u) + profile(x0 + CELL, z0) * (u - v) + c * v
+    let p = (vec2(x, z) + EDGE) / STEP;
+    if p.min_element() < 0. || p.max_element() > N as f32 {
+        return surveyed(x, z);
+    }
+    let i = p.floor().as_uvec2().min(UVec2::splat(N as u32 - 1));
+    let uv = p - i.as_vec2();
+    let idx = i.y as usize * (N + 1) + i.x as usize;
+    let grid = levels();
+    let a = grid[idx];
+    let c = grid[idx + N + 2];
+    if uv.x > uv.y {
+        a * (1. - uv.x) + grid[idx + 1] * (uv.x - uv.y) + c * uv.y
     } else {
-        a * (1. - v) + profile(x0, z0 + CELL) * (v - u) + c * u
+        a * (1. - uv.y) + grid[idx + N + 1] * (uv.y - uv.x) + c * uv.x
     }
 }
-fn segment_dist(p: Vec2, a: Vec2, b: Vec2) -> f32 {
+fn gradient(x: f32, z: f32) -> Vec2 {
+    vec2(
+        height(x + STEP, z) - height(x - STEP, z),
+        height(x, z + STEP) - height(x, z - STEP),
+    ) / (2. * STEP)
+}
+pub fn slope(x: f32, z: f32) -> f32 {
+    gradient(x, z).length()
+}
+fn segment(p: Vec2, a: Vec2, b: Vec2) -> f32 {
     let d = b - a;
     (p - a - d * ((p - a).dot(d) / d.length_squared()).clamp(0., 1.)).length()
 }
 pub fn path_dist(x: f32, z: f32) -> f32 {
     let p = vec2(x, z);
-    let end = vec2(BRIDGE_X, creek(BRIDGE_X) - 2.0);
-    let fork = vec2(-1.8, -3.45);
-    segment_dist(p, end, fork)
-        .min(segment_dist(p, fork, HOUSE + vec2(-0.65, 1.5)))
-        .min(segment_dist(p, fork, SHED + vec2(0., 0.95)))
-        .min(segment_dist(
-            p,
-            vec2(BRIDGE_X, creek(BRIDGE_X) + 2.),
-            vec2(-8.8, 5.8),
-        ))
+    const SEGMENTS: [(Vec2, Vec2); 7] = [
+        (vec2(-9.87, 7.0), vec2(-6.48, 3.46)),
+        (vec2(-6.48, 3.46), vec2(-4.48, 0.08)),
+        (vec2(-4.4, -3.85), vec2(-2.52, -4.12)),
+        (vec2(-2.52, -4.12), vec2(-0.57, -3.33)),
+        (vec2(-0.57, -3.33), vec2(2.09, -3.16)),
+        (vec2(-2.52, -4.12), vec2(-3.26, -5.41)),
+        (vec2(-3.26, -5.41), vec2(-4.01, -6.77)),
+    ];
+    SEGMENTS
+        .iter()
+        .map(|&(a, b)| segment(p, a, b))
+        .fold(f32::MAX, f32::min)
 }
 pub fn grass_cover(x: f32, z: f32) -> f32 {
+    let p = vec2(x, z);
     let near = z > creek(x);
-    let d = (z - creek(x)).abs() - bank_width(x, near);
-    let start = if near {
-        0.43 + 0.44 * (x * 0.94).cos()
+    let fleck = mottling(p * 2.7) * 0.23 + mottling(p * 0.83 + 3.4) * 0.65 - 0.43;
+    let threshold = if near {
+        0.72 + 0.34 * (x * 0.81).cos()
     } else {
-        0.47
+        0.69 + 0.15 * (x * 0.94).sin()
     };
-    smooth(start, start + 0.50, d + noise(x, z) * 0.71)
-        * smooth(0.35, 0.72, path_dist(x, z) + 0.11 * noise(x, z))
+    let margin = shore_distance(x, z) - threshold + fleck;
+    smooth(-0.13, 0.29, margin) * smooth(0.36, 0.69, path_dist(x, z) + 0.44 * fleck)
 }
 pub fn under_building(x: f32, z: f32) -> bool {
-    (x - HOUSE.x).abs() < 2.05 && (z - HOUSE.y).abs() < 1.62
-        || (x - SHED.x).abs() < 1.21 && (z - SHED.y).abs() < 1.02
-}
-fn shade(x: f32, z: f32) -> f32 {
-    let mut s = 0.0_f32;
-    for (tx, tz, size) in TREES {
-        let dx = (x - tx - 0.83 * size) / (1.9 * size);
-        let dz = (z - tz + 0.62 * size) / (1.45 * size);
-        s = s.max(1. - smooth(0.25, 1., dx * dx + dz * dz));
-    }
-    let bridge = (1. - smooth(0.45, 0.85, (x - BRIDGE_X - 0.18).abs()))
-        * (1. - smooth(1.5, 2.15, (z - creek(BRIDGE_X)).abs()));
-    s.max(bridge * 0.85)
+    let p = vec2(x, z);
+    (p - HOUSE).abs().cmple(vec2(2.07, 1.65)).all()
+        || (p - SHED).abs().cmple(vec2(1.24, 1.00)).all()
 }
 pub fn build() -> Geometry {
-    let mut mesh = Geometry::default();
-    let vertex = |i: usize, j: usize| {
-        let x = i as f32 * CELL - EDGE;
-        let z = j as f32 * CELL - EDGE;
-        let h = profile(x, z);
-        let n = noise(x, z);
-        let grass = mix(
-            rgb(0x8da653),
-            rgb(0xc1cc69),
-            0.48 + 0.35 * n + 0.16 * (x * 0.53 + z * 0.64).sin(),
-        );
-        let soil = mix(rgb(0xc58e63), rgb(0xffcf92), 0.52 + 0.42 * n);
-        let damp = mix(rgb(0xb49b74), soil, smooth(-0.13, 0.21, h + 0.04 * n));
-        let scarp = if z < creek(x) {
-            smooth(0.05, 0.5, h) * (1. - smooth(0.6, 1.05, h))
-        } else {
-            0.
-        };
-        let color = mix(
-            mix(damp, rgb(0xa47c5c), 0.48 * scarp),
-            grass,
-            grass_cover(x, z),
-        );
-        let normal = vec3(
-            profile(x - CELL, z) - profile(x + CELL, z),
-            2. * CELL,
-            profile(x, z - CELL) - profile(x, z + CELL),
-        );
-        let c = mix(lit(color, normal), rgb(0x697558), shade(x, z) * 0.46);
-        let mut ground = vert(vec3(x, h, z), c, 0.);
-        ground.uv = vec2(x, z);
-        ground.normal.y = if z < creek(x) {
-            scarp * (1. - grass_cover(x, z))
-        } else {
-            0.
-        };
-        // Encode gravel coverage with the ground flag for the surface shader.
-        let deposits = smooth(0.69, 0.98, normal.normalize().y);
-        ground.normal.x =
-            1. + deposits * (1. - smooth(0.035, 0.43, h + 0.10 * n)) * (1. - grass_cover(x, z));
-        ground
-    };
-    for j in 0..100 {
-        for i in 0..100 {
-            let a = vertex(i, j);
-            let b = vertex(i + 1, j);
-            let c = vertex(i + 1, j + 1);
-            let d = vertex(i, j + 1);
-            mesh.tri([a, c, b]);
-            mesh.tri([a, d, c]);
+    let mut land = Geometry::default();
+    let mut grid = Vec::with_capacity((N + 1) * (N + 1));
+    for iz in 0..=N {
+        for ix in 0..=N {
+            let p = vec2(ix as f32 * STEP - EDGE, iz as f32 * STEP - EDGE);
+            let h = levels()[iz * (N + 1) + ix];
+            let turf = grass_cover(p.x, p.y);
+            let grad = gradient(p.x, p.y);
+            let normal = vec3(-grad.x, 1., -grad.y).normalize();
+            let stain = mottling(p * 1.71) * 0.33 + mottling(p * 0.43) * 0.67;
+            let grass = mix(rgb(0x759849), rgb(0xc4ca65), stain);
+            let humid = 1. - smooth(-0.06, 0.26, h + 0.05 * (stain - 0.5));
+            let sand = mix(rgb(0xc59870), rgb(0xeac491), stain);
+            let mut soil = mix(sand, rgb(0x997e60), humid * (0.25 + 0.48 * stain));
+            let scarp = smooth(0.28, 1.1, grad.length()) * (1. - turf);
+            soil = mix(soil, mix(rgb(0x92644b), rgb(0xbe9167), stain), scarp * 0.82);
+            let color = lit(mix(soil, grass, turf), normal);
+            let mut v = vert(vec3(p.x, h, p.y), color, 0.);
+            let gravel = (1. - smooth(-0.12, 0.38, h + 0.13 * (stain - 0.5))) * (1. - scarp);
+            v.normal.x = 1. + gravel;
+            v.normal.y = scarp;
+            v.normal.z = turf;
+            v.uv = p;
+            grid.push(v);
         }
     }
-    for i in 0..100 {
-        let a = -EDGE + i as f32 * CELL;
-        let b = a + CELL;
-        for (p, q) in [
-            (vec2(a, EDGE), vec2(b, EDGE)),
-            (vec2(a, -EDGE), vec2(b, -EDGE)),
-            (vec2(EDGE, a), vec2(EDGE, b)),
-            (vec2(-EDGE, a), vec2(-EDGE, b)),
+    for iz in 0..N {
+        for ix in 0..N {
+            let i = iz * (N + 1) + ix;
+            let [a, b, c, d] = [grid[i], grid[i + 1], grid[i + N + 2], grid[i + N + 1]];
+            land.tri([a, c, b]);
+            land.tri([a, d, c]);
+        }
+    }
+    for n in 0..N {
+        let i = n * (N + 1);
+        for (a, b) in [
+            (n, n + 1),
+            (N * (N + 1) + n + 1, N * (N + 1) + n),
+            (i + N + 1, i),
+            (i + N, i + 2 * N + 1),
         ] {
-            mesh.quad(
-                vec3(p.x, profile(p.x, p.y), p.y),
-                vec3(q.x, profile(q.x, q.y), q.y),
-                vec3(q.x, -0.85, q.y),
-                vec3(p.x, -0.85, p.y),
-                rgb(0x967e65),
+            let a = grid[a].position;
+            let b = grid[b].position;
+            land.quad(
+                a,
+                b,
+                vec3(b.x, -1.25, b.z),
+                vec3(a.x, -1.25, a.z),
+                rgb(0x967251),
             );
         }
     }
-    mesh
+    land
 }
