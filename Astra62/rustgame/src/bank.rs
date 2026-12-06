@@ -427,7 +427,7 @@ fn root_strand(
                 local + span + radius * lift * (1. - t) / bed_normal.y.max(0.48) - 0.030 * t * t;
             vec3(
                 p.x,
-                surface
+                surface - radius * 0.60 * smooth(0.78, 1., t)
                     + (start_y - base - radius * (0.19 + 0.26 * seed.sin()))
                         * (1. - smooth(0., 0.32, t)),
                 p.y,
@@ -513,14 +513,15 @@ fn roots(g: &mut Geometry) {
         let x = tree.x + dx;
         let target = vec2(x, shore(x) + 0.24 + 0.19 * phase.cos());
         let dir = (target - tree).normalize();
-        let start = tree + dir * 0.045;
+        // Start inside the bole and turn outward gradually below the collar.
+        let start = tree + dir * 0.025;
         let path = [
             start,
-            tree + dir * 0.57 + dir.perp() * bow,
+            tree + dir * 0.39 + dir.perp() * (bow * 0.70),
             vec2(x - bow + 0.17 * (2.2 * phase).cos(), shore(x) - 0.60),
             target,
         ];
-        let spine = root_strand(g, path, base + high * 0.80, radius, phase);
+        let spine = root_strand(g, path, base + high * 0.63, radius, phase);
         for (idx, spread) in [(8, -0.65), (14, 0.39)] {
             let p = spine[idx];
             let q = vec2(p.x, p.z);

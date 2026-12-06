@@ -145,6 +145,17 @@ impl Geometry {
         });
     }
     pub fn branch(&mut self, a: Vec3, b: Vec3, r0: f32, r1: f32, color: Color) {
+        self.branch_surface(a, b, r0, r1, color, None);
+    }
+    pub fn branch_surface(
+        &mut self,
+        a: Vec3,
+        b: Vec3,
+        r0: f32,
+        r1: f32,
+        color: Color,
+        bark_uv: Option<Vec2>,
+    ) {
         let axis = (b - a).normalize();
         let u = axis
             .cross(if axis.z.abs() < 0.9 { Vec3::Z } else { Vec3::X })
@@ -157,13 +168,28 @@ impl Geometry {
         for i in 0..8 {
             let n = radial(i);
             let m = radial(i + 1);
-            self.quad(
-                a + n * r0,
-                a + m * r0,
-                b + m * r1,
-                b + n * r1,
-                lit(color, n + m),
-            );
+            let shade = lit(color, n + m);
+            let corners = [a + n * r0, a + m * r0, b + m * r1, b + n * r1];
+            if let Some(offset) = bark_uv {
+                let u = i as f32 * 0.25;
+                let h = (b - a).length() / 1.25;
+                let coords = [
+                    vec2(u, 0.),
+                    vec2(u + 0.25, 0.),
+                    vec2(u + 0.25, h),
+                    vec2(u, h),
+                ];
+                let [p, q, r, s] = std::array::from_fn(|j| {
+                    let mut v = vert(corners[j], shade, 0.);
+                    v.normal.x = -8.;
+                    v.uv = coords[j] + offset;
+                    v
+                });
+                self.tri([p, q, r]);
+                self.tri([p, r, s]);
+            } else {
+                self.quad(corners[0], corners[1], corners[2], corners[3], shade);
+            }
             self.face(b, b + n * r1, b + m * r1, lit(color, axis));
         }
     }

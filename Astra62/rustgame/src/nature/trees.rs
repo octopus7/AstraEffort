@@ -53,6 +53,7 @@ fn limb(g: &mut Geometry, knots: &[Knot], phase: f32, bark: Color, wood: Wood) {
     let seat = knots[0].p;
     let level = height(seat.x, seat.z);
     let grain_phase = phase * 0.21;
+    let wraps = 2. * (TAU * knots[0].r / 2.5).round().max(1.);
     let mut length = 0.;
     for (j, k) in knots.iter().enumerate() {
         if j > 0 {
@@ -87,7 +88,10 @@ fn limb(g: &mut Geometry, knots: &[Knot], phase: f32, bark: Color, wood: Wood) {
             }
             *v = vert(p, tint(warm, 1. + 0.054 * flute), 0.);
             v.normal.x = -8.;
-            v.uv = vec2(i as f32 / count as f32 + grain_phase, length * 0.25);
+            v.uv = vec2(
+                i as f32 / count as f32 * wraps + grain_phase,
+                length / 1.25 + phase,
+            );
         }
         if j > 0 {
             for i in 0..count {
@@ -95,8 +99,8 @@ fn limb(g: &mut Geometry, knots: &[Knot], phase: f32, bark: Color, wood: Wood) {
                 let mut old_edge = previous[next];
                 let mut new_edge = ring[next];
                 if next == 0 {
-                    old_edge.uv.x += 1.;
-                    new_edge.uv.x += 1.;
+                    old_edge.uv.x += wraps;
+                    new_edge.uv.x += wraps;
                 }
                 g.tri([previous[i], old_edge, new_edge]);
                 g.tri([previous[i], new_edge, ring[i]]);
@@ -106,7 +110,7 @@ fn limb(g: &mut Geometry, knots: &[Knot], phase: f32, bark: Color, wood: Wood) {
             for i in 0..count {
                 let mut edge = ring[(i + 1) % count];
                 if i + 1 == count {
-                    edge.uv.x += 1.;
+                    edge.uv.x += wraps;
                 }
                 let mut cap = vert(k.p, bark, 0.);
                 cap.normal.x = -8.;

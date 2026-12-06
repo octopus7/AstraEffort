@@ -65,6 +65,9 @@ fn material(fragment: &str, transparent: bool) -> Material {
                 vec![
                     UniformDesc::new("Seconds", UniformType::Float1),
                     UniformDesc::new("Reflecting", UniformType::Float1),
+                    UniformDesc::new("RootProjector", UniformType::Mat4),
+                    UniformDesc::new("RootPaintWeight", UniformType::Float1),
+                    UniformDesc::new("BankTreeBase", UniformType::Float3),
                     UniformDesc::new("ShadowSize", UniformType::Float1),
                 ]
             },
@@ -78,6 +81,8 @@ fn material(fragment: &str, transparent: bool) -> Material {
                     "Flakes".into(),
                     "Fieldstone".into(),
                     "Loam".into(),
+                    "RootPaint".into(),
+                    "LivingBark".into(),
                 ]
             },
         },
@@ -282,6 +287,10 @@ fn bind_finish(material: &Material, name: &str, png: &[u8]) -> Texture2D {
     // Single-threaded startup, before submitting draws. Macroquad's public
     // filter setter disables mip filtering, so configure the Windows GL backend.
     let backend = unsafe { get_internal_gl().quad_context };
+    if name == "LivingBark" {
+        use macroquad::miniquad::TextureWrap;
+        backend.texture_set_wrap(id, TextureWrap::Mirror, TextureWrap::Mirror);
+    }
     backend.texture_generate_mipmaps(id);
     backend.texture_set_filter(
         id,
@@ -322,6 +331,16 @@ async fn main() {
     let _surface_textures = [
         bind_finish(
             &solid,
+            "LivingBark",
+            include_bytes!("../assets/materials/living-oak-bark.png"),
+        ),
+        bind_finish(
+            &solid,
+            "RootPaint",
+            include_bytes!("../assets/materials/root-bank-projection.png"),
+        ),
+        bind_finish(
+            &solid,
             "Limewash",
             include_bytes!("../assets/materials/limewash.png"),
         ),
@@ -342,6 +361,15 @@ async fn main() {
             include_bytes!("../assets/materials/creek-loam.png"),
         ),
     ];
+    let root_camera = View::roots().camera();
+    let oak = terrain::BANK_TREE;
+    solid.set_uniform(
+        "BankTreeBase",
+        vec3(oak.x, terrain::height(oak.x, oak.y), oak.y),
+    );
+    let root_projection = Mat4::perspective_rh_gl(root_camera.fovy, 1.5, 0.09, 115.)
+        * Mat4::look_at_rh(root_camera.position, root_camera.target, Vec3::Y);
+    solid.set_uniform("RootProjector", root_projection);
     let water = water::build();
     let hills = StaticModel::new(horizon::build(), 10.);
     let land = StaticModel::new(land, 3.8);
@@ -405,6 +433,10 @@ async fn main() {
         let camera = view.camera();
         let viewport = vec2(screen_width(), screen_height());
         let view_key = (camera.position, camera.target, viewport);
+        let alignment = (camera.position - root_camera.target)
+            .normalize_or_zero()
+            .dot((root_camera.position - root_camera.target).normalize());
+        solid.set_uniform("RootPaintWeight", terrain::smooth(0.82, 0.98, alignment));
         if reflected_view != Some(view_key) || seconds - last_reflection >= 0.16 {
             let mut mirror = view.camera();
             mirror.position.y = 0.012 - mirror.position.y;

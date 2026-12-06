@@ -14,6 +14,11 @@ uniform sampler2D Oak;
 uniform sampler2D Flakes;
 uniform sampler2D Fieldstone;
 uniform sampler2D Loam;
+uniform sampler2D RootPaint;
+uniform sampler2D LivingBark;
+uniform mat4 RootProjector;
+uniform float RootPaintWeight;
+uniform vec3 BankTreeBase;
 uniform float Reflecting;
 float hash(vec2 p) {
     return fract(sin(dot(p,vec2(43.81,119.73)))*9273.9);
@@ -152,10 +157,10 @@ void main() {
         color*=0.98+0.055*patchNoise(uv*vec2(3.1,8.6));
         color+=vec3(0.060,0.049,0.010)*(rib*0.80+0.42*vein);
     } else if(grain< -7.5) {
-        float drift=patchNoise(uv*vec2(8.7,3.1));
-        float furrow=patchNoise(vec2(uv.x*62.+1.8*drift+0.4*sin(uv.y*8.),uv.y*3.6));
-        float scute=smoothstep(0.59,0.91,furrow)*(0.34+0.66*patchNoise(uv*vec2(26.,6.7)));
-        color*=1.012-0.15*scute+0.055*(drift-0.5);
+        vec3 bark=texture2D(LivingBark,uv).rgb;
+        float plate=dot(bark,vec3(0.30,0.55,0.15))-0.51;
+        color*=1.0+1.62*plate;
+        color=mix(color, bark*dot(color,vec3(0.30,0.55,0.15))/max(0.15,plate+0.51),0.38);
     } else if(grain< -6.5) {
         vec2 rockUV=1.0-abs(mod(uv*1.75,2.0)-1.0);
         vec3 mineral=texture2D(Fieldstone,rockUV).rgb;
@@ -219,5 +224,38 @@ void main() {
     vec2 site=abs((local-0.5)*32.);
     float aerial=smoothstep(14.,57.,max(site.x,site.y));
     color=mix(color,vec3(0.63,0.76,0.78),0.65*aerial);
+    bool root = grain < -10.5;
+    bool soil = grain >= 1.0 && turf < 0.85;
+    vec2 ground = (local-0.5)*32.;
+    vec2 fromOak = ground-BankTreeBase.xz;
+    float radius = length(fromOak);
+    float rise = elevation-BankTreeBase.y;
+    bool trunk = abs(grain+8.)<0.1 && radius<1.55;
+    // Both meshes traverse this collar. Sample the same grain and light field
+    // across their intersection, then recover their individual finishes.
+    float collar = (1.-smoothstep(0.48,1.48,radius))*(1.-smoothstep(0.68,1.65,rise));
+    if ((root || trunk) && collar>0.) {
+        vec2 outward = fromOak/max(radius,0.001);
+        vec2 barkUV = vec2(atan(outward.y,outward.x)/3.141593, (rise-radius*0.65)/1.25);
+        vec3 oak = texture2D(LivingBark,barkUV).rgb;
+        float sideLight = 0.88 + 0.14*dot(outward,vec2(-0.85,0.53));
+        vec3 common = oak*vec3(1.13,0.95,0.79)*sideLight*(0.83+0.17*visibility);
+        color = mix(color,common,collar);
+    }
+    vec2 extent = abs(ground-vec2(6.48,0.25));
+    if ((root || soil || trunk) && RootPaintWeight > 0.0 && extent.x<4.1 && extent.y<1.95) {
+        vec4 clip = RootProjector*vec4(ground.x,elevation,ground.y,1.);
+        if (clip.w > 0.0) {
+            vec2 st = vec2(0.5) + vec2(0.5,-0.5)*clip.xy/clip.w;
+            vec2 edge = min(st,1.-st);
+            float mask = smoothstep(0.,0.055,min(edge.x,edge.y));
+            mask *= (1.-smoothstep(3.6,4.1,extent.x))*(1.-smoothstep(1.55,1.95,extent.y));
+            float bank = smoothstep(0.29,0.43,st.y)*(1.-smoothstep(0.65,0.76,st.y));
+            float weight = (root || trunk) ? 0.96 : 0.82*bank*(1.-smoothstep(0.12,0.85,turf));
+            if (trunk) weight *= 1.-smoothstep(0.55,1.40,rise);
+            if (root || trunk) weight *= 1.-collar;
+            color = mix(color,texture2D(RootPaint,clamp(st,0.,1.)).rgb,RootPaintWeight*mask*weight);
+        }
+    }
     gl_FragColor=vec4(color,1);
 }

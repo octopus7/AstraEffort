@@ -187,8 +187,12 @@ fn grove(g: &mut Geometry, q: Vec2, size: f32, rng: &mut Rng) {
     let lean = vec3(phase.cos(), 0., phase.sin()) * size * rng.range(0.09, 0.27);
     let crotch = base + Vec3::Y * (size * 0.57) + lean * 0.28;
     let shoulder = base + Vec3::Y * (size * 1.12) + lean;
-    g.branch(base, crotch, size * 0.09, size * 0.064, bark);
-    g.branch(crotch, shoulder, size * 0.066, size * 0.036, bark);
+    let limb = |g: &mut Geometry, a: Vec3, b: Vec3, r0, r1| {
+        let uv = vec2(phase, (a.y - base.y) / 1.25 + q.x * 0.37);
+        g.branch_surface(a, b, r0, r1, bark, Some(uv));
+    };
+    limb(g, base, crotch, size * 0.09, size * 0.064);
+    limb(g, crotch, shoulder, size * 0.066, size * 0.036);
     let flat = rng.range(0.78, 1.35);
     for j in 0..7 {
         let a = phase + j as f32 * 2.40 + rng.range(-0.32, 0.32);
@@ -200,8 +204,8 @@ fn grove(g: &mut Geometry, q: Vec2, size: f32, rng: &mut Rng) {
             + lateral
             + Vec3::Y * size * (if leader { 0.86 } else { rng.range(0.03, 0.68) });
         let joint = fork.lerp(tip, 0.57) + lateral * 0.13 - Vec3::Y * (size * 0.14);
-        g.branch(fork, joint, size * 0.052, size * 0.030, bark);
-        g.branch(joint, tip, size * 0.032, size * 0.012, bark);
+        limb(g, fork, joint, size * 0.052, size * 0.030);
+        limb(g, joint, tip, size * 0.032, size * 0.012);
         let r = size * rng.range(0.42, 0.70);
         let color = mix(
             low,

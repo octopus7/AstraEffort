@@ -2,6 +2,22 @@
 
 [English](REPORT.md) · [한국어](REPORT_ko.md) · [日本語](REPORT_ja.md)
 
+## Joining the bank oak to its roots
+
+The five main roots now emerge lower and turn outward from inside the trunk. Around their junction, both meshes sample the same bark coordinates and shading. The painted bank texture returns gradually farther down each root. [Same-camera crop, before on the left and after on the right](root-collar-comparison.png)
+
+## Bark on trunks and branches
+
+Using the village render as the painting reference, we redrew the bark with broad gray-brown washes, a few shallow fissures and traces of lichen. The village trees and background groves share the texture. Its length follows each branch, and the bank oak’s projected root color fades up the lower trunk. [Original village](05-brookside/village.png) · [Updated Windows render](village-bark.png) · [Bark texture](../../assets/materials/living-oak-bark.png)
+
+## Root texture refinement
+
+The long parallel bands on the exposed oak roots were especially visible from camera 0. We used its original capture to paint a single reference image for bark and eroded soil, then projected it onto the roots, lower trunk and exposed bank using the fixed camera. The bark now breaks into short plates and knots. Root tips sink farther into the soil. Grass, loose river stones and water retain their own materials and motion. The projection fades at its edges and at oblique viewing angles. Both frames below are Windows game captures at 1200 × 800 and simulation time 3.000 s. [Projection texture](../../assets/materials/root-bank-projection.png)
+
+| Before | After |
+|---|---|
+| ![Before](05-brookside/roots.png) | ![After](roots-projected.png) |
+
 Work began on 6 December 2026 at 20:58:22 KST. We rebuilt the cottage, shed, footbridge, ruined washhouse, vegetation, channel and banks of the 20 × 20 m village. The approved illustration guided the palette and composition. All comparison stills are 1200 × 800 Windows game renders. [Target illustration](../reference/creek-village-target.png) · [Final game view](05-brookside/brookside.png) · [12-second film](05-brookside/creek-motion.mp4)
 
 [Production prompts in Korean, English and Japanese](PROMPTS.md) · [UE5 porting guide in Korean](UE5_PORTING.md)
