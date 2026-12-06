@@ -184,10 +184,22 @@ async fn main() {
     let mut view = View::village();
     let mut mouse = Vec2::from(mouse_position());
     let mut seconds = 0.;
+    // Reuse the interactive presets, renderer and original preview timestamps.
+    let capture = std::env::var_os("RUSTGAME_CAPTURE_DIR").map(std::path::PathBuf::from);
+    let mut closeup = false;
     loop {
-        seconds += get_frame_time().min(0.1);
         let now = Vec2::from(mouse_position());
-        view.input(mouse, now);
+        if capture.is_some() {
+            view = if closeup {
+                View::bank()
+            } else {
+                View::village()
+            };
+            seconds = if closeup { 3. } else { 16. / 12. };
+        } else {
+            seconds += get_frame_time().min(0.1);
+            view.input(mouse, now);
+        }
         mouse = now;
         clear_background(rgb(0xb8dce2));
         set_camera(&view.camera());
@@ -201,6 +213,19 @@ async fn main() {
         water.draw();
         gl_use_default_material();
         set_default_camera();
+        if let Some(dir) = &capture {
+            std::fs::create_dir_all(dir).expect("create screenshot directory");
+            let name = if closeup {
+                "shallows.png"
+            } else {
+                "village.png"
+            };
+            get_screen_data().export_png(dir.join(name).to_str().expect("UTF-8 screenshot path"));
+            if closeup {
+                break;
+            }
+            closeup = true;
+        }
         next_frame().await;
     }
 }

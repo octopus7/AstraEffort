@@ -19,8 +19,18 @@ pub const TREES: [(f32, f32, f32); 7] = [
 pub fn creek(x: f32) -> f32 {
     0.31 * x + 0.74 * (x * 0.45).sin() + 0.35
 }
-pub fn half_width(x: f32) -> f32 {
-    1.04 + 0.16 * (x * 0.53).cos() + 0.07 * (x * 1.37).sin()
+pub fn bank_width(x: f32, near: bool) -> f32 {
+    let original = 1.04 + 0.16 * (x * 0.53).cos() + 0.07 * (x * 1.37).sin();
+    let opening = smooth(-5.6, -1.0, x);
+    let scallop = 0.13 * (1.42 * x).sin() + 0.07 * (2.51 * x + 0.4).cos();
+    original
+        + opening
+            * (if near {
+                1.22 + 0.37 * (x * 0.61).cos()
+            } else {
+                0.52
+            })
+        + scallop
 }
 pub fn smooth(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0., 1.);
@@ -33,15 +43,23 @@ fn noise(x: f32, z: f32) -> f32 {
 }
 fn profile(x: f32, z: f32) -> f32 {
     let lateral = z - creek(x);
-    let from_edge = lateral.abs() - half_width(x);
+    let near = lateral > 0.;
+    let width = bank_width(x, near);
+    let from_edge = lateral.abs() - width;
     if from_edge < 0. {
-        return -0.42 * smooth(0., 0.95, -from_edge);
+        let inward = (-from_edge / width).clamp(0., 1.);
+        let deep = if near {
+            0.17 * inward + 0.83 * smooth(0.30, 0.94, inward)
+        } else {
+            smooth(0., 0.75, inward)
+        };
+        return -0.43 * deep;
     }
     let hill = 0.88 + 0.12 * (x * 0.65 + z * 0.19).sin() + 0.13 * (z * 0.55).cos();
     let bank = if lateral < 0. {
-        0.95
+        0.62 + 0.19 * (x * 0.93).sin()
     } else {
-        2.65 + 0.4 * (x * 0.6).sin()
+        2.1 + 0.5 * (x * 0.6).sin()
     };
     let rise = smooth(0., bank, from_edge);
     hill * rise + 0.06 * noise(x, z) * rise + 0.35 * smooth(3., 8., from_edge)
@@ -80,9 +98,14 @@ pub fn path_dist(x: f32, z: f32) -> f32 {
         ))
 }
 pub fn grass_cover(x: f32, z: f32) -> f32 {
-    let d = (z - creek(x)).abs() - half_width(x);
-    let start = if z > creek(x) { 0.72 } else { 0.65 };
-    smooth(start, start + 0.85, d + noise(x, z) * 0.53)
+    let near = z > creek(x);
+    let d = (z - creek(x)).abs() - bank_width(x, near);
+    let start = if near {
+        0.43 + 0.44 * (x * 0.94).cos()
+    } else {
+        0.47
+    };
+    smooth(start, start + 0.50, d + noise(x, z) * 0.71)
         * smooth(0.35, 0.72, path_dist(x, z) + 0.11 * noise(x, z))
 }
 pub fn under_building(x: f32, z: f32) -> bool {
@@ -112,8 +135,8 @@ pub fn build() -> Geometry {
             rgb(0xc1cc69),
             0.48 + 0.35 * n + 0.16 * (x * 0.53 + z * 0.64).sin(),
         );
-        let soil = mix(rgb(0xc59a6d), rgb(0xe9c592), 0.52 + 0.42 * n);
-        let damp = mix(rgb(0x927f63), soil, smooth(-0.27, 0.22, h));
+        let soil = mix(rgb(0xc58e63), rgb(0xffcf92), 0.52 + 0.42 * n);
+        let damp = mix(rgb(0xb49b74), soil, smooth(-0.13, 0.21, h + 0.04 * n));
         let scarp = if z < creek(x) {
             smooth(0.05, 0.5, h) * (1. - smooth(0.6, 1.05, h))
         } else {

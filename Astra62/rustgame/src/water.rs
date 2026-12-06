@@ -9,7 +9,8 @@ pub fn build() -> Geometry {
         let right = left + 0.125;
         let length = vec2(right - left, creek(right) - creek(left)).length();
         let vertex = |x: f32, along: f32, j: usize| {
-            let lateral = (j as f32 / 12. - 1.) * (half_width(x) + 0.18);
+            let side = j as f32 / 12. - 1.;
+            let lateral = side * (bank_width(x, side > 0.) + 0.25);
             let z = creek(x) + lateral;
             let y = 0.006;
             let bridge = 1. - smooth(0.1, 1., (x - BRIDGE_X - 0.25).abs());
