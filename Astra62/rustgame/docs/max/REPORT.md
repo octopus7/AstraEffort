@@ -15,6 +15,7 @@
 | xhigh 보존본 | ![xhigh 마을](../../../rustgame_xhigh/docs/buildings/ruin/village.png) | [여울](baseline/shallows.png) · [집](../../../rustgame_xhigh/docs/buildings/ruin/cottage.png) · [헛간](../../../rustgame_xhigh/docs/buildings/ruin/shed.png) · [폐가 내부](../../../rustgame_xhigh/docs/buildings/ruin/ruin.png) · [개울 쪽 외벽](../../../rustgame_xhigh/docs/buildings/ruin/ruin-creek.png) |
 | 물길과 지형 | ![마을 전경](01-channel/village.png) | [여울](01-channel/shallows.png) · [집](01-channel/cottage.png) · [헛간](01-channel/shed.png) · [폐가 내부](01-channel/ruin.png) · [개울 쪽 외벽](01-channel/ruin-creek.png) |
 | 새 건물·폐가·수목 결합 | ![마을 전경](02-models/village.png) | [여울](02-models/shallows.png) · [집](02-models/cottage.png) · [헛간](02-models/shed.png) · [폐가 내부](02-models/ruin.png) · [개울 쪽 외벽](02-models/ruin-creek.png) |
+| 자갈턱·흙둑·건축 노후화 | ![마을 전경](03-banks-and-patina/village.png) | [여울](03-banks-and-patina/shallows.png) · [집](03-banks-and-patina/cottage.png) · [헛간](03-banks-and-patina/shed.png) · [폐가 내부](03-banks-and-patina/ruin.png) · [개울 쪽 외벽](03-banks-and-patina/ruin-creek.png) |
 
 ## 물길과 지형
 
@@ -41,3 +42,13 @@
 집 창의 풍경은 정적인 채색으로 표현했다. 근접 카메라는 창과 기단 비교를 위해 이전 위치를 유지하므로 지붕 꼭대기가 일부 잘린다. 들판에서 본 물빛은 목표보다 탁하고, 전경에 노출된 모래턱과 긴 물결 반사가 아직 좁다. 다음 비교는 이 부분을 기준으로 삼는다.
 
 그림자는 1536 × 1536 해상도에서 높이를 두 바이트로 보존하고, 가림 여부를 비교한 뒤 주변 샘플을 섞었다. 조립한 정적 메시에서는 위치·색·재질 좌표·바람 값이 모두 같은 정점만 합치고, 카메라 밖 구역은 그리지 않는다. 지붕 끝처럼 면적이 0인 삼각형은 재질 좌표 계산 전에 제외했다. 장면 전체의 유한한 정점과 재질·바람 경계 보존을 검사하는 테스트 두 개를 통과했다. 결합 단계 중간 빌드에서 네 카메라를 각각 18초씩 정지·이동하며 측정한 프레임 시간 중앙값은 모두 16.67ms였고, 이동할 때의 95백분위는 16.76~16.86ms였다.
+
+## 모래턱과 흙둑, 건축의 노후화
+
+[이전 여울과 마을](02-models/meadow.png)에서 가느다랗던 모래턱을 안쪽 굽이까지 넓혔다. 둥글납작한 강돌은 여러 크기로 모이고, 물이 얕아지면 돌빛이 비치다가 같은 바닥이 마른 모래로 드러난다. 물 위 바위의 양 어깨에 닿은 흐름은 하류에서 두 가닥의 거품으로 갈라진다. 굽이 맞은편은 뿌리가 잔디 단면을 지나 침식 홈 사이로 내려온다. 떨어진 흙덩이는 홈 바로 아래에 기울여 놓고 일부에 잔디를 남겼다.
+
+![노출된 모래턱과 침식 둑, 대각선으로 건너는 목교](03-banks-and-patina/meadow.png)
+
+집을 15도 돌려 기단, 앞벽과 장작간이 함께 보이도록 했다. 지면에 가까운 접촉 그림자에는 실제 주변 표면 높이를 사용한다. 헛간과 목교의 접근로를 지형에 이었고, 다리 끝과 폐가 파편의 틈을 열었다. 폐가의 깨진 회벽은 두께가 있는 단면으로 마무리했고 부서진 창턱, 균열과 드문 잎이 남는다. 고사리 사이에는 명도와 크기가 다른 사초·광엽·꽃 포기를 섞었다. [집 벽](03-banks-and-patina/cottage.png) · [물가 쪽 폐가](03-banks-and-patina/ruin-creek.png)
+
+이 화면에서 전경의 모래는 잘 드러난다. 목표 이미지와 나란히 보면 상류가 어디서 들어오는지와 마을 뒤 수목의 깊이가 약하다. 다음 단계에서 상류 지형과 물의 합류, 원경 수목 실루엣을 다룬다.

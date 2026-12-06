@@ -3,20 +3,47 @@ use crate::terrain::height;
 use macroquad::prelude::*;
 
 #[derive(Clone, Copy)]
-pub(super) struct Site(pub Vec3);
+pub(super) struct Site(pub Vec3, Mat2);
 
 impl Site {
-    pub fn seated(at: Vec2, w: f32, d: f32) -> Self {
+    pub fn seated(at: Vec2, w: f32, d: f32, yaw: f32) -> Self {
+        let orientation = Mat2::from_angle(yaw);
         let mut level = f32::NEG_INFINITY;
         for x in [-w, 0., w] {
             for z in [-d, 0., d] {
-                level = level.max(height(at.x + x, at.y + z));
+                let place = at + orientation * vec2(x, z);
+                level = level.max(height(place.x, place.y));
             }
         }
-        Self(vec3(at.x, level + 0.085, at.y))
+        Self(vec3(at.x, level + 0.085, at.y), orientation)
     }
     pub fn p(self, x: f32, y: f32, z: f32) -> Vec3 {
         self.0 + vec3(x, y, z)
+    }
+    fn world(self, authored: Vec3) -> Vec3 {
+        let local = authored - self.0;
+        let xz = self.1 * vec2(local.x, local.z);
+        vec3(self.0.x + xz.x, authored.y, self.0.z + xz.y)
+    }
+    pub fn ground(self, authored: Vec3) -> f32 {
+        let p = self.world(authored);
+        height(p.x, p.z)
+    }
+    // Block tools author in the joiner's axes. Turn both the baked surface and
+    // its timber grain together, retaining ground-relative damp at the final site.
+    pub fn place(self, model: &Geometry, scene: &mut Geometry) {
+        for mesh in model.meshes() {
+            for tri in mesh.indices.as_chunks::<3>().0 {
+                scene.tri(tri.map(|index| {
+                    let mut v = mesh.vertices[index as usize];
+                    v.position = self.world(v.position);
+                    if v.normal.x < -0.5 {
+                        v.normal.y = v.position.y - height(v.position.x, v.position.z);
+                    }
+                    v
+                }));
+            }
+        }
     }
 }
 

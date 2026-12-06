@@ -154,5 +154,21 @@ void main() {
         }
     }
     vec3 bounce=color*vec3(0.71,0.755,0.82)+vec3(0.029,0.029,0.032);
-    gl_FragColor=vec4(mix(bounce,color,visibility),1);
+    color=mix(bounce,color,visibility);
+    float elevation=sunCoord.z*255.0/28.0-1.;
+    vec2 local=sunCoord.xy-vec2(0.64,-0.38)*elevation/32.;
+    if(all(greaterThan(local,vec2(0.18))) && all(lessThan(local,vec2(0.82)))) {
+        vec2 contact=texture2D(CanopyShadow,local).ba;
+        float clearance=elevation-(contact.y*5.-1.5);
+        float occlusion=contact.x*(1.-smoothstep(0.015,0.69,clearance));
+        color*=1.-occlusion*vec3(0.51,0.49,0.46);
+    }
+    // Restrain colour in contact shadows and give sunlit chalk, foliage and
+    // sand the warm high values of the painted reference.
+    float lightness=dot(color,vec3(0.213,0.715,0.072));
+    float daylight=smoothstep(0.31,0.82,lightness);
+    float exposed=0.43+0.57*visibility;
+    color=mix(vec3(lightness),color,0.98+0.19*daylight*exposed);
+    color+=vec3(0.124,0.111,0.081)*daylight*exposed;
+    gl_FragColor=vec4(color,1);
 }

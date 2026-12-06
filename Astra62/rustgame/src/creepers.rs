@@ -1,5 +1,4 @@
 use crate::geometry::{Geometry, Rng, lit, mix, rgb, tint, vert};
-use crate::terrain::height;
 use macroquad::prelude::*;
 
 // Ivy blades grow away from a petiole, with two basal ears, a pointed tip
@@ -89,11 +88,11 @@ fn tendril(g: &mut Geometry, front: Vec3, knots: &[(f32, f32)], scale: f32, rng:
     }
 }
 
-pub fn facade(g: &mut Geometry, front: Vec3, shed: bool) {
+pub fn facade(g: &mut Geometry, front: Vec3, shed: bool, ground: impl Fn(Vec3) -> f32) {
     let mut rng = Rng::new(if shed { 7251 } else { 81213 });
     let (left, scale) = if shed { (-0.93, 0.76) } else { (-1.72, 1.) };
     let mut origin = front + Vec3::X * left;
-    let low = height(origin.x, origin.z) - origin.y;
+    let low = ground(origin) - origin.y;
     origin.z += 0.018;
     let knots = [
         (0., low),
@@ -140,41 +139,5 @@ pub fn moss_lip(g: &mut Geometry, front_edge: Vec3, width: f32, rng: &mut Rng) {
             g.quad(b, fold, dip, e, lit(c, Vec3::Z));
         }
         prev = Some((rear, fold, dip));
-    }
-}
-
-pub fn wall_fern(g: &mut Geometry, root: Vec3, facing: f32, scale: f32, rng: &mut Rng) {
-    let forward = vec3(facing.sin(), 0., facing.cos());
-    let right = vec3(facing.cos(), 0., -facing.sin());
-    for i in 0..7 {
-        let turn = (i as f32 - 3.) * 0.39 + rng.range(-0.095, 0.095);
-        let away = forward * turn.cos() + right * turn.sin();
-        let spread = Vec3::Y.cross(away);
-        let size = scale * rng.range(0.25, 0.45);
-        let at = |t: f32| {
-            root + away * size * (0.16 * t + 0.84 * t * t)
-                + Vec3::Y * size * (1.38 * t - 0.75 * t * t)
-        };
-        for j in 0..6 {
-            let t = j as f32 / 6.;
-            g.branch(
-                at(t),
-                at(t + 1. / 6.),
-                0.006 * scale * (1. - 0.65 * t),
-                0.004 * scale * (1. - 0.65 * t),
-                rgb(0x879554),
-            );
-            for sign in [-1., 1.] {
-                let base = at(t + 0.061);
-                let reach = 0.060 * scale * (std::f32::consts::PI * (t + 0.10)).sin().max(0.17);
-                let tip =
-                    base + spread * sign * reach + away * reach * 0.58 + Vec3::Y * reach * 0.31;
-                let mid = base.lerp(tip, 0.42) + Vec3::Y * 0.009 * scale;
-                let q = away * (reach * 0.19);
-                let c = mix(rgb(0x779257), rgb(0xa0ac68), rng.unit());
-                g.face(base, mid + q, tip, c);
-                g.face(tip, mid - q, base, tint(c, 0.90));
-            }
-        }
     }
 }

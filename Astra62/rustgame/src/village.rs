@@ -5,15 +5,17 @@ mod props;
 mod roof;
 
 use crate::geometry::{Finish, Geometry, Rng, lit, mix, rgb};
-use crate::terrain::{HOUSE, SHED, height};
+use crate::terrain::{HOUSE, HOUSE_YAW, SHED};
 use craft::{Site, glass, hewn, iron, oval_ring, vertical};
 use macroquad::prelude::*;
 use roof::Roof;
 
 pub fn build(g: &mut Geometry, rng: &mut Rng) {
-    let house = Site::seated(HOUSE, 1.90, 1.32);
-    cottage(g, house, rng);
-    let shed = Site::seated(SHED, 1.15, 0.91);
+    let house = Site::seated(HOUSE, 1.90, 1.32, HOUSE_YAW);
+    let mut cottage_model = Geometry::default();
+    cottage(&mut cottage_model, house, rng);
+    house.place(&cottage_model, g);
+    let shed = Site::seated(SHED, 1.15, 0.91, 0.);
     outbuildings::shed(g, shed, rng);
     crossing::bridge(g, rng);
     crossing::fences(g, rng);
@@ -32,7 +34,7 @@ fn foundation(g: &mut Geometry, site: Site, w: f32, d: f32, small: bool, rng: &m
     for x in [-w, 0., w] {
         for z in [-d, 0., d] {
             let p = site.p(x, 0., z);
-            lowest = lowest.min(height(p.x, p.z));
+            lowest = lowest.min(site.ground(p));
         }
     }
     let bottom = (lowest - site.0.y - 0.22).min(top - courses as f32 * joint);
@@ -107,6 +109,17 @@ fn foundation(g: &mut Geometry, site: Site, w: f32, d: f32, small: bool, rng: &m
                 course += 1;
             }
         }
+    }
+}
+
+fn cottage_roof(s: Site) -> Roof {
+    Roof {
+        base: s.p(-0.039, 2.12, 0.),
+        along: Vec3::X,
+        across: Vec3::Z,
+        half_length: 2.139,
+        run: 1.69,
+        rise: 1.31,
     }
 }
 
@@ -187,14 +200,7 @@ fn cottage(g: &mut Geometry, s: Site, rng: &mut Rng) {
         wash,
         Finish::Limewash,
     );
-    let roof = Roof {
-        base: s.p(0., 2.12, 0.),
-        along: Vec3::X,
-        across: Vec3::Z,
-        half_length: 2.19,
-        run: 1.69,
-        rise: 1.31,
-    };
+    let roof = cottage_roof(s);
     roof::lay(g, roof, false, rng);
     for x in [-1.77, -1.11, -0.45, 0.22, 0.89, 1.58] {
         hewn(
@@ -217,9 +223,9 @@ fn cottage(g: &mut Geometry, s: Site, rng: &mut Rng) {
         flaking_plaster(g, s.p(x, y, d + 0.005), sx, sy, seed);
     }
     let front = s.p(0., 0., d + 0.024);
-    crate::creepers::facade(g, front, false);
+    crate::creepers::facade(g, front, false, |p| s.ground(p));
     props::chimney(g, s, rng);
-    props::barrel(g, s.p(-1.48, 0., d + 0.39), rng);
+    props::barrel(g, s, s.p(-1.48, 0., d + 0.39), rng);
     props::wood_store(g, s, rng);
 }
 
@@ -264,7 +270,24 @@ fn door(g: &mut Geometry, s: Site, z: f32) {
                 lit(rgb(0xc69866), vec3(toward, 0., 0.33)),
             )
         });
+        hewn(
+            g,
+            a + vec3(0., 0.002, -0.012),
+            b - Vec3::Z * 0.012,
+            0.019,
+            0.024,
+            rgb(0xcda375),
+        );
     }
+    let inner_head = s.p(x, 1.729, z + 0.029);
+    hewn(
+        g,
+        inner_head - Vec3::X * 0.435,
+        inner_head + Vec3::X * 0.435,
+        0.063,
+        0.041,
+        rgb(0xa88259),
+    );
     hewn(
         g,
         s.p(x - 0.577, 1.81, z + 0.022),
@@ -360,7 +383,7 @@ fn door(g: &mut Geometry, s: Site, z: f32) {
         0.010,
         0x514c3e,
     );
-    let ground = height(s.0.x + x, s.0.z + z + 0.51);
+    let ground = s.ground(s.p(x, 0., z + 0.51));
     let drop = s.0.y - ground;
     let ht = (drop + 0.13).max(0.13);
     g.masonry(

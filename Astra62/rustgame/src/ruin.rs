@@ -4,6 +4,7 @@ use crate::{geometry::*, terrain::height};
 use macroquad::prelude::*;
 
 mod fittings;
+mod greenery;
 mod pump;
 mod wall;
 
@@ -177,4 +178,5 @@ pub fn build(g: &mut Geometry) {
     fittings::build(g, site, &mut rng);
     pump::build(g, site);
     pump::outfall(g, site, &mut rng);
+    greenery::build(g, site, &mut rng);
 }

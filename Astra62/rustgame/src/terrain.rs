@@ -5,6 +5,10 @@ use std::sync::OnceLock;
 pub const EDGE: f32 = 10.;
 pub const BRIDGE_X: f32 = -4.4;
 pub const HOUSE: Vec2 = vec2(2.8, -4.9);
+pub const HOUSE_YAW: f32 = 15_f32.to_radians();
+pub fn house_local(p: Vec2) -> Vec2 {
+    Mat2::from_angle(-HOUSE_YAW) * (p - HOUSE)
+}
 pub const SHED: Vec2 = vec2(-4.0, -7.65);
 pub const BANK_TREE: Vec2 = vec2(6.48, -0.49);
 pub const TREES: [(f32, f32, f32); 7] = [
@@ -66,7 +70,10 @@ pub fn bank_width(x: f32, near: bool) -> f32 {
     let braid = mottling(vec2(x * 0.56, if near { 1.7 } else { 7.2 })) - 0.5;
     let widening = smooth(-4.15, 1.65, x);
     if near {
-        1.02 + widening * 1.47 + 0.26 * braid + 0.57 * (-((x - 1.3) / 2.65).powi(2)).exp()
+        1.02 + widening * 1.47
+            + 0.26 * braid
+            + 0.57 * (-((x - 1.3) / 2.65).powi(2)).exp()
+            + 0.67 * smooth(-3.85, 1.80, x)
     } else {
         1.00 + widening * 0.61 + 0.31 * braid + 0.20 * (-((x - 4.8) / 1.48).powi(2)).exp()
     }
@@ -77,6 +84,11 @@ pub fn stream_rock() -> Vec2 {
 pub fn shore_distance(x: f32, z: f32) -> f32 {
     let lateral = z - creek(x);
     lateral.abs() - bank_width(x, lateral >= 0.)
+}
+// A point bar grows from the inner bend. The same footprint controls its
+// submerged shelf, dry sand terrace and the irregular return of the sward.
+pub fn point_bar(x: f32) -> f32 {
+    smooth(-5.85, -0.15, x) * (1. - smooth(5.0, 9.3, x))
 }
 fn surveyed(x: f32, z: f32) -> f32 {
     let p = vec2(x, z);
@@ -89,7 +101,9 @@ fn surveyed(x: f32, z: f32) -> f32 {
     if edge < 0. {
         let t = (-edge / width).clamp(0., 1.);
         let thalweg = if near {
-            t * t * (1.73 - 0.73 * t)
+            let inset = 0.16 * point_bar(x);
+            let y = ((t - inset) / (1. - inset)).max(0.);
+            0.19 * t + 0.81 * y * y * (1.82 - 0.82 * y)
         } else {
             smooth(0., 0.82, t)
         };
@@ -97,8 +111,11 @@ fn surveyed(x: f32, z: f32) -> f32 {
             + fine * 0.06 * smooth(0., 0.35, t);
     }
     let h = if near {
-        let fan = 2.00 + 1.60 * (-((x - 1.3) / 2.90).powi(2)).exp() + 0.38 * broad;
-        0.095 * smooth(0., 0.68, edge) + hills * smooth(0.32, fan, edge)
+        let bar = point_bar(x);
+        let fan = 2.05 + 2.04 * bar + 0.38 * broad;
+        0.086 * smooth(0., 0.72, edge)
+            + 0.14 * bar * smooth(0.48, 1.72, edge)
+            + (hills - 0.12 * bar) * smooth(0.30 + 0.96 * bar, fan, edge)
     } else {
         let notches = 0.21 * (-((x + 1.55) / 0.64).powi(2)).exp()
             + 0.24 * (-((x - 4.95) / 0.92).powi(2)).exp();
@@ -112,7 +129,12 @@ fn surveyed(x: f32, z: f32) -> f32 {
     // Small graded pads where cottage foundations and barn feet meet the meadow.
     let pad =
         |site: Vec2, half: Vec2| 1. - smooth(0., 0.64, ((p - site).abs() - half).max_element());
-    let house = pad(HOUSE, vec2(1.91, 1.38));
+    let house = 1.
+        - smooth(
+            0.,
+            0.64,
+            (house_local(p).abs() - vec2(1.91, 1.38)).max_element(),
+        );
     let barn = pad(SHED, vec2(1.08, 0.86));
     zbase + (1.04 - zbase) * house + (1.08 - zbase) * barn
 }
@@ -162,10 +184,10 @@ pub fn path_dist(x: f32, z: f32) -> f32 {
     let p = vec2(x, z);
     const SEGMENTS: [(Vec2, Vec2); 7] = [
         (vec2(-9.87, 7.0), vec2(-6.48, 3.46)),
-        (vec2(-6.48, 3.46), vec2(-4.48, 0.08)),
-        (vec2(-4.4, -3.85), vec2(-2.52, -4.12)),
+        (vec2(-6.48, 3.46), vec2(-4.797, 1.251)),
+        (vec2(-3.393, -4.034), vec2(-2.52, -4.12)),
         (vec2(-2.52, -4.12), vec2(-0.57, -3.33)),
-        (vec2(-0.57, -3.33), vec2(2.09, -3.16)),
+        (vec2(-0.57, -3.33), vec2(1.74, -3.49)),
         (vec2(-2.52, -4.12), vec2(-3.26, -5.41)),
         (vec2(-3.26, -5.41), vec2(-4.01, -6.77)),
     ];
@@ -179,7 +201,7 @@ pub fn grass_cover(x: f32, z: f32) -> f32 {
     let near = z > creek(x);
     let fleck = mottling(p * 2.7) * 0.23 + mottling(p * 0.83 + 3.4) * 0.65 - 0.43;
     let threshold = if near {
-        0.72 + 0.34 * (x * 0.81).cos()
+        0.82 + 0.34 * (x * 0.81).cos() + 1.24 * point_bar(x)
     } else {
         0.69 + 0.15 * (x * 0.94).sin()
     };
@@ -188,7 +210,7 @@ pub fn grass_cover(x: f32, z: f32) -> f32 {
 }
 pub fn under_building(x: f32, z: f32) -> bool {
     let p = vec2(x, z);
-    (p - HOUSE).abs().cmple(vec2(2.07, 1.65)).all()
+    house_local(p).abs().cmple(vec2(2.07, 1.65)).all()
         || (p - SHED).abs().cmple(vec2(1.24, 1.00)).all()
 }
 pub fn build() -> Geometry {
@@ -204,13 +226,20 @@ pub fn build() -> Geometry {
             let stain = mottling(p * 1.71) * 0.33 + mottling(p * 0.43) * 0.67;
             let grass = mix(rgb(0x759849), rgb(0xc4ca65), stain);
             let humid = 1. - smooth(-0.06, 0.26, h + 0.05 * (stain - 0.5));
-            let sand = mix(rgb(0xc59870), rgb(0xeac491), stain);
-            let mut soil = mix(sand, rgb(0x997e60), humid * (0.25 + 0.48 * stain));
+            let sand = mix(rgb(0xc88e60), rgb(0xf7cf90), stain);
+            let mut soil = mix(sand, rgb(0xab875d), humid * (0.22 + 0.40 * stain));
             let scarp = smooth(0.28, 1.1, grad.length()) * (1. - turf);
             soil = mix(soil, mix(rgb(0x92644b), rgb(0xbe9167), stain), scarp * 0.82);
             let color = lit(mix(soil, grass, turf), normal);
             let mut v = vert(vec3(p.x, h, p.y), color, 0.);
-            let gravel = (1. - smooth(-0.12, 0.38, h + 0.13 * (stain - 0.5))) * (1. - scarp);
+            let lens = 0.36
+                + 0.64
+                    * smooth(
+                        0.28,
+                        0.73,
+                        mottling(vec2(p.x * 0.79 - p.y * 0.23, p.y * 1.76)),
+                    );
+            let gravel = (1. - smooth(-0.13, 0.28, h + 0.13 * (stain - 0.5))) * (1. - scarp) * lens;
             v.normal.x = 1. + gravel;
             v.normal.y = scarp;
             v.normal.z = turf;

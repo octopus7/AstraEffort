@@ -1,5 +1,5 @@
 use super::craft::{hewn, iron};
-use crate::geometry::{Geometry, Rng, lit, mix, rgb};
+use crate::geometry::{Finish, Geometry, Rng, lit, mix, rgb};
 use crate::terrain::{BRIDGE_X, bank_width, creek, height};
 use macroquad::prelude::*;
 
@@ -18,13 +18,13 @@ fn bridge_end(x: f32, side: f32) -> Vec3 {
 }
 
 pub(super) fn bridge(g: &mut Geometry, rng: &mut Rng) {
-    let far = bridge_end(BRIDGE_X + 0.14, -1.);
-    let near = bridge_end(BRIDGE_X - 0.12, 1.);
+    let far = bridge_end(BRIDGE_X + 0.85, -1.);
+    let near = bridge_end(BRIDGE_X - 0.24, 1.);
     let course = near - far;
     let direction = vec3(course.x, 0., course.z).normalize();
     let transverse = Vec3::Y.cross(direction);
     let deck = |t: f32, side: f32| {
-        far.lerp(near, t) + transverse * side + Vec3::Y * (0.17 * (std::f32::consts::PI * t).sin())
+        far.lerp(near, t) + transverse * side + Vec3::Y * (0.215 * (std::f32::consts::PI * t).sin())
     };
     let length = vec2(course.x, course.z).length();
     let segments = (length / 0.213).round() as usize;
@@ -73,6 +73,10 @@ pub(super) fn bridge(g: &mut Geometry, rng: &mut Rng) {
                 0.022,
                 0x89785c,
             );
+            for (drop, size) in [(0.245, 0.013), (0.706, 0.019)] {
+                let peg = outside - Vec3::Y * drop;
+                iron(g, peg, peg + transverse * side * 0.012, size, 0x917650);
+            }
             if let Some(a) = previous {
                 let inset = transverse * side * 0.032;
                 let top = Vec3::Y * 0.125 + inset;
@@ -124,18 +128,84 @@ pub(super) fn bridge(g: &mut Geometry, rng: &mut Rng) {
         );
     }
     for (t, sign) in [(0., -1.), (1., 1.)] {
-        for (index, offset) in [0.11, 0.42].into_iter().enumerate() {
-            let mut center = deck(t, 0.) + direction * (sign * offset);
-            let y = height(center.x, center.z);
-            center.y = y - 0.022;
-            g.masonry(
-                center,
-                vec3(if index == 0 { 1.38 } else { 1.19 }, 0.135, 0.36),
-                rgb(if index == 0 { 0xc7b397 } else { 0xc9b89c }),
-                0.062,
-            );
-        }
+        let mouth = deck(t, 0.);
+        let out = direction * sign;
+        landing_stone(
+            g,
+            mouth,
+            out,
+            transverse,
+            [-0.67, 0.67, -0.044, 0.262],
+            rgb(0xc5b397),
+        );
+        landing_stone(
+            g,
+            mouth,
+            out,
+            transverse,
+            [-0.61, 0.083, 0.264, 0.61],
+            rgb(0xc4b097),
+        );
+        landing_stone(
+            g,
+            mouth,
+            out,
+            transverse,
+            [0.084, 0.57, 0.268, 0.52],
+            rgb(0xd2bda0),
+        );
     }
+}
+
+fn landing_stone(
+    g: &mut Geometry,
+    mouth: Vec3,
+    out: Vec3,
+    across: Vec3,
+    extents: [f32; 4],
+    color: Color,
+) {
+    let [x0, x1, z0, z1] = extents;
+    let cut = 0.057;
+    let outline = [
+        (x0 + cut, z0),
+        (x1 - cut, z0),
+        (x1, z0 + cut),
+        (x1, z1 - cut),
+        (x1 - cut, z1),
+        (x0 + cut, z1),
+        (x0, z1 - cut),
+        (x0, z0 + cut),
+    ];
+    let levels = |x: f32, z: f32| {
+        let p = mouth + across * x + out * z;
+        let soil = height(p.x, p.z);
+        let t = (z / 0.61).clamp(0., 1.);
+        let top = (mouth.y + 0.016) * (1. - t) + (soil + 0.027) * t;
+        [vec3(p.x, top, p.z), vec3(p.x, soil.min(top) - 0.11, p.z)]
+    };
+    let center = levels((x0 + x1) * 0.5, (z0 + z1) * 0.5)[0] + Vec3::Y * 0.012;
+    g.surfaced(Finish::Stone, |g| {
+        for i in 0..outline.len() {
+            let (x, z) = outline[i];
+            let (xx, zz) = outline[(i + 1) % outline.len()];
+            let [a, al] = levels(x, z);
+            let [b, bl] = levels(xx, zz);
+            let normal = (a + b) * 0.5 - center;
+            let lip = Vec3::Y * 0.015;
+            let inner_a = a.lerp(center, 0.058);
+            let inner_b = b.lerp(center, 0.058);
+            g.face(center, inner_a, inner_b, lit(color, Vec3::Y));
+            g.quad(
+                inner_a,
+                inner_b,
+                b - lip,
+                a - lip,
+                lit(color, normal + Vec3::Y * 0.66),
+            );
+            g.quad(a - lip, b - lip, bl, al, lit(color, normal));
+        }
+    });
 }
 
 fn handrail(g: &mut Geometry, a: Vec3, b: Vec3, c: Color) {

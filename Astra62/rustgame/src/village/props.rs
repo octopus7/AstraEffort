@@ -1,68 +1,131 @@
 use super::craft::{Site, hewn, vertical};
 use super::roof::{self, Roof};
 use crate::geometry::{Finish, Geometry, Rng, lit, mix, rgb, tint};
-use crate::terrain::height;
 use macroquad::prelude::*;
 use std::f32::consts::TAU;
 
 pub(super) fn chimney(g: &mut Geometry, s: Site, rng: &mut Rng) {
-    let x = 1.35;
-    let z = -0.29;
-    let low = 2.83;
-    let course = 0.236;
-    let cream = rgb(0xcbbb9f);
-    g.faced_block(
-        s.p(x, low + 0.69, z),
-        vec3(0.535, 1.39, 0.48),
-        rgb(0xab9a86),
-        Finish::Stone,
-    );
-    for row in 0..6 {
-        let y = low + (row as f32 + 0.5) * course;
-        let cx = x + 0.036 * row as f32 / 6.;
-        let cut = if row % 2 == 0 { 0.09 } else { -0.09 };
-        let color = |r: &mut Rng| mix(cream, rgb(0xe0cfb1), r.unit());
-        for (a, b) in [(-0.289, cut), (cut + 0.008, 0.289)] {
-            g.masonry(
-                s.p(cx + (a + b) * 0.5, y, z + 0.134),
-                vec3(b - a, course - 0.006, 0.248),
-                color(rng),
-                0.044,
-            );
+    // The hearth is bedded into the gable. Through-stones tie the two leaves
+    // together; shallow offsets in the shoulder gather the flue above the stove.
+    let palette: [Color; 24] = std::array::from_fn(|i| {
+        let base = mix(rgb(0xd4ad81), rgb(0xffdeb0), rng.unit());
+        mix(
+            base,
+            rgb(0xd0baaa),
+            0.08 + 0.12 * (i as f32 * 2.2).sin().max(0.),
+        )
+    });
+    let z = -0.49;
+    let mut y = s.ground(s.p(2.14, 0., z)) - s.0.y - 0.115;
+    let breaks = [
+        0.16, 0.44, 0.70, 0.98, 1.24, 1.53, 1.82, 2.10, 2.33, 2.61, 2.89, 3.16, 3.46, 3.73, 3.99,
+        4.164,
+    ];
+    let shape = |level: f32| {
+        let shoulder = ((level - 1.67) / 0.94).clamp(0., 1.);
+        let eased = shoulder * shoulder * (3. - 2. * shoulder);
+        let inside = 1.746 + 0.164 * eased;
+        let outside = 2.435 - 0.062 * eased;
+        let depth = 1.17 - 0.652 * eased;
+        (inside, outside, depth)
+    };
+    for (course, &top) in breaks.iter().enumerate() {
+        let (left, right, depth) = shape((top + y) * 0.5);
+        let lower_z = z - depth * 0.52;
+        let upper_z = z + depth * 0.48;
+        let h = top - y;
+        let ccenter = s.p((left + right) * 0.5, (y + top) * 0.5, z);
+        g.faced_block(
+            ccenter,
+            vec3(right - left - 0.025, h, depth - 0.034),
+            rgb(0xc8b49a),
+            Finish::Stone,
+        );
+        let through = course % 4 == 1;
+        let joint = left + (right - left) * (0.46 + 0.16 * (course as f32 * 2.45).sin());
+        let leaves = if through {
+            [Some((left, right)), None]
+        } else {
+            [Some((left, joint)), Some((joint + 0.005, right))]
+        };
+        for (leaf, (a, b)) in leaves.into_iter().flatten().enumerate() {
+            let count = if depth > 0.89 && (leaf + course) % 3 != 0 {
+                3
+            } else if depth > 0.67 || (leaf + course) % 4 != 0 {
+                2
+            } else {
+                1
+            };
+            let mut from = lower_z;
+            for k in 0..count {
+                let to = if k + 1 == count {
+                    upper_z
+                } else {
+                    lower_z
+                        + depth * (k + 1) as f32 / count as f32
+                        + 0.067 * (course as f32 * 2.07 + leaf as f32 * 2.35 + k as f32 * 3.6).sin()
+                };
+                let stone = palette[(course * 7 + leaf * 11 + k * 3) % palette.len()];
+                let face = 0.009 * (course as f32 * 3.17 + k as f32 * 2.6).sin();
+                g.masonry(
+                    s.p((a + b) * 0.5 + face, (y + top) * 0.5, (from + to) * 0.5),
+                    vec3(b - a, h - 0.005, to - from - 0.004),
+                    stone,
+                    0.041 + 0.007 * (k + leaf) as f32,
+                );
+                from = to;
+            }
         }
-        for (a, b) in [(-0.289, -cut), (-cut + 0.008, 0.289)] {
-            g.masonry(
-                s.p(cx + (a + b) * 0.5, y, z - 0.123),
-                vec3(b - a, course - 0.004, 0.258),
-                color(rng),
-                0.042,
-            );
-        }
+        y = top;
     }
-    let rim = s.p(x + 0.036, low + course * 6. + 0.061, z);
+    let (left, right, depth) = shape(4.);
+    let cx = (left + right) * 0.5;
+    let w = right - left + 0.108;
+    let d = depth + 0.119;
+    let cap = s.p(cx, y + 0.071, z);
     for side in [-1., 1.] {
+        let c = mix(rgb(0xd2b28d), rgb(0xf3d7ab), 0.55 + 0.25 * side);
         g.masonry(
-            rim + Vec3::X * side * 0.229,
-            vec3(0.186, 0.153, 0.603),
-            rgb(0xc6ad8e),
-            0.043,
+            cap + Vec3::X * side * (w * 0.5 - 0.083),
+            vec3(0.166, 0.154, d),
+            c,
+            0.039,
         );
         g.masonry(
-            rim + Vec3::Z * side * 0.224,
-            vec3(0.276, 0.153, 0.154),
-            rgb(0xd4be9e),
-            0.035,
+            cap + Vec3::Z * side * (d * 0.5 - 0.089),
+            vec3(w - 0.326, 0.155, 0.178),
+            c,
+            0.039,
         );
     }
+    // A dark throat is visible between the coping stones from above.
     g.block(
-        rim - Vec3::Y * 0.035,
-        vec3(0.34, 0.023, 0.36),
-        rgb(0x6c6357),
+        cap - Vec3::Y * 0.032,
+        vec3(w - 0.219, 0.021, d - 0.234),
+        rgb(0x746857),
     );
+    // Dressed lead turns up at the chimney and covers the last clay tile.
+    let main_roof = super::cottage_roof(s);
+    for side in [-1., 1.] {
+        let end = z + side * (depth * 0.5 + 0.011);
+        let a = left - 0.057;
+        let b = main_roof.half_length - 0.002;
+        let inner0 = main_roof.point(a, end) + Vec3::Y * 0.102;
+        let inner1 = main_roof.point(b, end) + Vec3::Y * 0.102;
+        let outer0 = main_roof.point(a, end + side * 0.064) + Vec3::Y * 0.095;
+        let outer1 = main_roof.point(b, end + side * 0.064) + Vec3::Y * 0.095;
+        g.quad(inner0, inner1, outer1, outer0, rgb(0xb5a592));
+        g.quad(
+            inner0,
+            inner1,
+            inner1 + Vec3::Y * 0.061,
+            inner0 + Vec3::Y * 0.061,
+            rgb(0xa69886),
+        );
+    }
 }
-
-pub(super) fn barrel(g: &mut Geometry, near: Vec3, rng: &mut Rng) {
-    let o = vec3(near.x, height(near.x, near.z) - 0.015, near.z);
+pub(super) fn barrel(g: &mut Geometry, s: Site, near: Vec3, rng: &mut Rng) {
+    let o = vec3(near.x, s.ground(near) - 0.015, near.z);
     let levels = [
         (0., 0.222),
         (0.075, 0.244),
@@ -206,7 +269,7 @@ pub(super) fn wood_store(g: &mut Geometry, s: Site, rng: &mut Rng) {
     let outer = 3.08;
     for z in [back + 0.04, front - 0.04] {
         let foot = s.p(outer - 0.10, 0., z);
-        let base = height(foot.x, foot.z) - 0.04;
+        let base = s.ground(foot) - 0.04;
         vertical(
             g,
             vec3(foot.x, base, foot.z),
@@ -249,18 +312,18 @@ pub(super) fn wood_store(g: &mut Geometry, s: Site, rng: &mut Rng) {
         rise: 0.69,
     };
     roof::single_slope(g, lean, rng);
-    let bearings = [back + 0.17, front - 0.19];
+    let bearings = [back + 0.17, 0.47, front - 0.19];
     let mut bed = f32::NEG_INFINITY;
     for z in bearings {
         for x in [2.06, 2.80] {
             let at = s.p(x, 0., z);
-            bed = bed.max(height(at.x, at.z) - s.0.y + 0.025);
+            bed = bed.max(s.ground(at) - s.0.y + 0.025);
         }
     }
     for z in bearings {
         for x in [2.08, 2.82] {
             let at = s.p(x, 0., z);
-            let low = height(at.x, at.z) - s.0.y - 0.056;
+            let low = s.ground(at) - s.0.y - 0.056;
             g.masonry(
                 s.p(x, (low + bed) * 0.5, z),
                 vec3(0.255, bed - low + 0.016, 0.239),
@@ -285,7 +348,11 @@ pub(super) fn wood_store(g: &mut Geometry, s: Site, rng: &mut Rng) {
             let a = s.p(
                 x + rng.range(-0.033, 0.032),
                 y + rng.range(-0.019, 0.018),
-                back + rng.range(0.08, 0.25),
+                if x < 2.54 {
+                    0.39 + rng.range(0.01, 0.12)
+                } else {
+                    back + rng.range(0.08, 0.25)
+                },
             );
             let b = s.p(x, y, front - rng.range(-0.008, 0.18));
             billet(g, a, b, r, row == 2, rng);

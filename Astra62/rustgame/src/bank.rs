@@ -77,39 +77,76 @@ fn stones(g: &mut Geometry, rng: &mut Rng) {
         3.4,
         rgb(0xb8a48e),
     );
-    // Three deposits graded outward from the boulder/slope. Large stones are
-    // separated; silt reappears between gravel bars.
-    for (cx, side, band, count) in [
-        (-6.2, 0.87, 1.7, 72),
-        (-1.0, 0.89, 2.65, 138),
-        (3.32, 0.96, 2.9, 225),
-        (7.9, 0.82, 1.6, 83),
-        (-0.52, -0.99, 1.5, 59),
+    // Cobbles settle in diagonal lenses through the bar. Test each stone's
+    // bed against its neighbours so larger stones do not stack or form a rim.
+    let mut placed: Vec<(Vec2, f32)> = vec![(anchor, 0.45)];
+    let palette = [
+        0xd3b998, 0xbcaba4, 0xc9aa89, 0xd5bd97, 0xb0a59b, 0xa99da0, 0xcba087,
+    ];
+    for (cx, side, span, cross_span, count) in [
+        (-6.2, 0.84, 1.67, 0.62, 112),
+        (-1.55, 0.92, 2.2, 0.97, 184),
+        (1.36, 0.98, 2.65, 1.43, 281),
+        (3.68, 0.78, 2.12, 1.19, 236),
+        (5.67, 1.05, 2.47, 1.18, 213),
+        (8.0, 0.85, 1.57, 0.56, 96),
+        (-0.45, -0.99, 1.56, 0.38, 78),
     ] {
         for _ in 0..count {
-            let x = cx + (rng.unit() + rng.unit() - 1.) * band;
-            let z = creek(x) + side * bank_width(x, side > 0.) + rng.range(-0.64, 0.72);
+            let along = rng.unit() + rng.unit() - 1.;
+            let x = cx + along * span;
+            let transverse =
+                (rng.unit() + rng.unit() - 1.) * cross_span + along * cross_span * 0.59;
+            let z = creek(x) + side * bank_width(x, side > 0.) + transverse;
+            let center = vec2(x, z);
             let level = height(x, z);
-            if slope(x, z) > 1.15 || level > 0.50 {
+            if slope(x, z) > 1.12 || level > 0.44 || grass_cover(x, z) > 0.38 {
                 continue;
             }
-            let r = 0.031 + 0.17 * rng.unit().powi(3);
-            let angle = rng.range(-0.48, 0.87);
+            let r = 0.040 + 0.20 * rng.unit().powf(2.4);
             let size = vec3(
-                r * rng.range(0.98, 1.44),
-                r * rng.range(0.39, 0.77),
-                r * rng.range(0.69, 1.0),
+                r * rng.range(1.09, 1.56),
+                r * rng.range(0.36, 0.70),
+                r * rng.range(0.70, 1.01),
             );
-            let rock = mix(rgb(0x958678), rgb(0xd8bd96), rng.unit());
+            let spacing = (size.x * size.z).sqrt() * 0.88;
+            if placed
+                .iter()
+                .any(|(p, s)| p.distance_squared(center) < (spacing + s).powi(2))
+            {
+                continue;
+            }
+            placed.push((center, spacing));
+            let tone = palette[(rng.unit() * palette.len() as f32) as usize];
+            let c = tint(rgb(tone), rng.range(0.92, 1.08));
             riverstone(
                 g,
-                vec3(x, level - size.y * 0.20, z),
+                vec3(x, level - size.y * 0.13, z),
                 size,
-                angle,
+                rng.range(-0.50, 0.81),
                 rng.range(0., TAU),
-                rock,
+                c,
             );
         }
+    }
+    // Palm-sized slabs left on the dry sand; their buried edge is turned
+    // into the current. Small pebbles feather out into uninterrupted sand.
+    for (x, offset, r, seed) in [
+        (-2.52, 0.75, 0.23, 1.2),
+        (0.14, 1.18, 0.32, 4.4),
+        (1.17, 1.08, 0.22, 2.0),
+        (2.83, 1.64, 0.29, 2.8),
+        (5.27, 0.95, 0.26, 0.3),
+    ] {
+        let z = creek(x) + bank_width(x, true) + offset;
+        riverstone(
+            g,
+            vec3(x, height(x, z) - 0.023, z),
+            vec3(r * 1.22, r * 0.58, r * 0.84),
+            0.47,
+            seed,
+            rgb(0xc6ad99),
+        );
     }
     for (x, o, r) in [
         (-6.8, -0.06, 0.36),
@@ -192,6 +229,88 @@ fn cut(g: &mut Geometry, x0: f32, span: f32, phase: f32) {
     }
 }
 
+fn clod(g: &mut Geometry, ground: Vec3, r: Vec3, yaw: f32, sod: bool, rng: &mut Rng) {
+    let across = vec3(yaw.cos(), 0., yaw.sin());
+    let along = vec3(-yaw.sin(), 0., yaw.cos());
+    let tone = mix(rgb(0x9a7051), rgb(0xc19a72), rng.unit());
+    let rings: [(Vec3, Vec3); 7] = std::array::from_fn(|i| {
+        let a = i as f32 * TAU / 7. + rng.range(-0.085, 0.085);
+        let radius = rng.range(0.82, 1.08);
+        let offset = (across * r.x * a.cos() + along * r.z * a.sin()) * radius;
+        let y = (0.66 + 0.19 * a.cos() + rng.range(-0.12, 0.12)) * r.y;
+        (
+            ground + offset * rng.range(0.75, 0.94) - Vec3::Y * 0.027,
+            ground + offset + across * (0.065 * r.x) + Vec3::Y * y,
+        )
+    });
+    let center = ground + Vec3::Y * (r.y * 0.97) - across * r.x * 0.18;
+    let v = |p: Vec3, tone: Color, grass: f32| {
+        let mut out = vert(p, tone, 0.);
+        out.uv = vec2(p.x + 0.17 * p.z, p.z + 0.58 * p.y);
+        out.normal.x = 1.;
+        out.normal.y = 0.55;
+        out.normal.z = grass;
+        out
+    };
+    for i in 0..7 {
+        let (a, b) = rings[i];
+        let (c, d) = rings[(i + 1) % 7];
+        let normal = (b - a).cross(c - a).normalize_or_zero();
+        let n = if normal.dot(b - ground) > 0. {
+            normal
+        } else {
+            -normal
+        };
+        let face = lit(tone, n);
+        let lo = tint(face, 0.83);
+        g.tri([v(a, lo, 0.), v(c, lo, 0.), v(b, face, 0.)]);
+        g.tri([v(b, face, 0.), v(c, lo, 0.), v(d, face, 0.)]);
+        let cover = if sod {
+            0.55 + 0.27 * (i as f32 * 2.41 + yaw).cos()
+        } else {
+            0.
+        };
+        let top = mix(tint(tone, 1.09), rgb(0x91a350), cover);
+        g.tri([
+            v(center, top, cover),
+            v(b, mix(top, tone, 0.23), cover),
+            v(d, mix(top, tone, 0.41), cover),
+        ]);
+    }
+}
+fn slumps(g: &mut Geometry) {
+    let mut rng = Rng::new(0x52b773);
+    // A few cohesive slabs carry scraps of sod down the face. Angular crumbs
+    // collect immediately below their scar and grade out into the wet gravel.
+    for (scar, turn, width) in [
+        (-2.13, -0.44, 0.72),
+        (-0.33, 0.33, 0.46),
+        (1.55, 0.62, 0.55),
+        (3.34, -0.26, 0.60),
+        (5.71, -0.55, 0.54),
+        (7.92, 0.19, 0.42),
+    ] {
+        for j in 0..15 {
+            let t = j as f32 / 14.;
+            let x = scar + (rng.unit() - 0.5) * (0.32 + 0.65 * t) * width;
+            let z = shore(x) - 0.24 + 0.48 * t + rng.range(-0.055, 0.06);
+            let r = if j == 0 {
+                width * 0.48
+            } else {
+                rng.range(0.027, 0.13) * (1. - 0.43 * t)
+            };
+            let y = height(x, z) - r * (0.18 + 0.15 * slope(x, z).min(1.2));
+            clod(
+                g,
+                vec3(x, y, z),
+                vec3(r * 1.23, r * rng.range(0.65, 1.08), r * 0.82),
+                turn + rng.range(-0.53, 0.53),
+                j == 0 && scar > 0.,
+                &mut rng,
+            );
+        }
+    }
+}
 fn root_path(a: Vec2, b: Vec2, c: Vec2, d: Vec2, t: f32) -> Vec2 {
     let s = 1. - t;
     a * (s * s * s) + b * (3. * s * s * t) + c * (3. * s * t * t) + d * (t * t * t)
@@ -353,5 +472,6 @@ pub fn build(g: &mut Geometry) {
         cut(g, x, span, p);
     }
     stones(g, &mut Rng::new(0xc0401));
+    slumps(g);
     roots(g);
 }

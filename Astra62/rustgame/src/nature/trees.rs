@@ -19,10 +19,35 @@ enum Wood {
     Trunk,
 }
 
+// The surveyed branch junctions lie on this curve. Interpolating their
+// tangents rounds shoulders without moving the fork away from its parent.
+fn round_bends(knots: &[Knot], steps: usize) -> Vec<Knot> {
+    let mut result = Vec::with_capacity((knots.len() - 1) * steps + 1);
+    for i in 0..knots.len() - 1 {
+        let a = knots[i];
+        let b = knots[i + 1];
+        let len = (b.p - a.p).length();
+        let ma = ((b.p - knots[i.saturating_sub(1)].p) * 0.5).clamp_length_max(len * 1.1);
+        let mb = ((knots[(i + 2).min(knots.len() - 1)].p - a.p) * 0.5).clamp_length_max(len * 1.1);
+        for j in 0..steps {
+            let t = j as f32 / steps as f32;
+            let u = 1. - t;
+            let p = a.p * (u * u * (1. + 2. * t))
+                + b.p * (t * t * (3. - 2. * t))
+                + (ma * u - mb * t) * u * t;
+            result.push(Knot::new(p, a.r + (b.r - a.r) * t));
+        }
+    }
+    result.push(*knots.last().unwrap());
+    result
+}
+
 // Successive rings transport the same frame through each bend. At the root
 // collar, downhill flutes reach farther than uphill flutes to meet the soil.
 fn limb(g: &mut Geometry, knots: &[Knot], phase: f32, bark: Color, wood: Wood) {
     let count = if wood == Wood::Twig { 8 } else { 16 };
+    let steps = if wood == Wood::Twig { 2 } else { 3 };
+    let knots = round_bends(knots, steps);
     let mut previous = [vert(Vec3::ZERO, bark, 0.); 16];
     let mut side = horizontal(phase);
     let seat = knots[0].p;
@@ -38,6 +63,7 @@ fn limb(g: &mut Geometry, knots: &[Knot], phase: f32, bark: Color, wood: Wood) {
         side = (side - axis * side.dot(axis)).normalize_or_zero();
         let tangent = axis.cross(side);
         let t = j as f32 / (knots.len() - 1) as f32;
+        let station = j as f32 / steps as f32;
         let mut ring = previous;
         for (i, v) in ring[..count].iter_mut().enumerate() {
             let angle = TAU * i as f32 / count as f32;
@@ -51,12 +77,12 @@ fn limb(g: &mut Geometry, knots: &[Knot], phase: f32, bark: Color, wood: Wood) {
             let face = mix(tint(bark, 0.73), tint(bark, 1.20), sun.powf(0.91));
             let warm = mix(face, rgb(0xb5955e), 0.065 * (1. - t) * sun);
             let mut p = k.p + n * k.r * swell;
-            if wood == Wood::Trunk && j < 3 {
+            if wood == Wood::Trunk && station < 2.8 {
                 let soil_y = height(p.x, p.z);
                 if j == 0 {
                     p.y = soil_y - 0.085;
                 } else {
-                    p.y += (soil_y - level).clamp(-1.1, 0.62) * if j == 1 { 0.67 } else { 0.19 };
+                    p.y += (soil_y - level).clamp(-1.1, 0.62) * (1. - smooth(0., 2.78, station));
                 }
             }
             *v = vert(p, tint(warm, 1. + 0.054 * flute), 0.);
@@ -85,11 +111,75 @@ fn limb(g: &mut Geometry, knots: &[Knot], phase: f32, bark: Color, wood: Wood) {
     }
 }
 
+// A few secondary twigs grow out past the large crown pads. Alternating
+// small leaflets and one terminal leaf interrupt the outline at another scale.
+fn canopy_sprig(g: &mut Geometry, p: Vec3, heading: f32, span: f32, greens: Greens, rng: &mut Rng) {
+    let dir = horizontal(heading);
+    let side = horizontal(heading + PI * 0.5);
+    let tip = p + (dir + Vec3::Y * rng.range(-0.40, 0.31)) * span;
+    let elbow = p.lerp(tip, 0.54) + Vec3::Y * span * 0.15;
+    let twig = mix(greens.deep, rgb(0x79764b), 0.46);
+    stem(
+        g,
+        p,
+        elbow,
+        vec2(0.020, 0.013) * span,
+        twig,
+        vec2(0.082, 0.108),
+    );
+    stem(
+        g,
+        elbow,
+        tip,
+        vec2(0.013, 0.006) * span,
+        twig,
+        vec2(0.108, 0.133),
+    );
+    let k = 0.39 + 0.21 * dir.dot(horizontal(2.63));
+    for i in 0..5 {
+        let t = 0.14 + i as f32 * 0.155;
+        let start = if t < 0.54 {
+            p.lerp(elbow, t / 0.54)
+        } else {
+            elbow.lerp(tip, (t - 0.54) / 0.46)
+        };
+        let flip = if i % 2 == 0 { 1. } else { -1. };
+        let aim = (dir * rng.range(0.39, 0.91) + side * flip).normalize();
+        let len = span * (0.62 - 0.17 * t) * rng.range(0.87, 1.07);
+        let end = start + (aim - Vec3::Y * rng.range(0.17, 0.53)) * len;
+        leaf(
+            g,
+            start,
+            end,
+            LeafShape {
+                arch: len * 0.14,
+                half_width: len * 0.23,
+                roll: rng.range(-0.60, 0.60),
+            },
+            greens.tone(k + 0.14 * t + rng.range(-0.06, 0.06)),
+            vec2(0.086 + 0.045 * t, 0.156),
+        );
+    }
+    leaf(
+        g,
+        tip,
+        tip + (dir - Vec3::Y * 0.36) * span * 0.41,
+        LeafShape {
+            arch: span * 0.06,
+            half_width: span * 0.10,
+            roll: rng.range(-0.37, 0.37),
+        },
+        greens.tone(k + 0.11),
+        vec2(0.132, 0.162),
+    );
+}
+
 #[derive(Clone, Copy)]
 struct Greens {
     deep: Color,
     middle: Color,
     sun: Color,
+    lobed: bool,
 }
 
 impl Greens {
@@ -106,6 +196,7 @@ impl Greens {
             deep: mix(self.deep, rgb(0x477654), shade * 0.33),
             middle: mix(self.middle, self.deep, shade * 0.35),
             sun: mix(self.sun, self.middle, shade * 0.49),
+            lobed: self.lobed,
         }
     }
 }
@@ -169,7 +260,7 @@ fn spray(g: &mut Geometry, p: Vec3, size: Vec3, greens: Greens, phase: f32, rng:
                     * size;
             let k =
                 (0.31 + 0.47 * f + 0.22 * light(a) + rng.range(-0.052, 0.052)).clamp(0.08, 0.99);
-            leaf(
+            lamina(
                 g,
                 petiole,
                 tip,
@@ -180,8 +271,18 @@ fn spray(g: &mut Geometry, p: Vec3, size: Vec3, greens: Greens, phase: f32, rng:
                 },
                 greens.tone(k),
                 vec2(sw, sw + rng.range(0.024, 0.052)),
+                greens.lobed,
             );
         }
+    }
+    // Key this separately so adding peripheral leaves does not move the main branches.
+    let code = p.x.to_bits().rotate_left(9) ^ p.y.to_bits().rotate_left(17) ^ p.z.to_bits();
+    let mut twig_rng = Rng::new(code);
+    if twig_rng.unit() > 0.24 {
+        let a = phase + twig_rng.range(-PI, PI);
+        let start = p + (horizontal(a) * 0.71 + Vec3::Y * twig_rng.range(-0.29, 0.15)) * size;
+        let span = size.x * twig_rng.range(0.44, 0.73);
+        canopy_sprig(g, start, a, span, greens, &mut twig_rng);
     }
 }
 
@@ -211,21 +312,25 @@ pub(super) fn tree(g: &mut Geometry, site: Vec2, size: f32, index: usize, rng: &
             deep: rgb(0x48774a),
             middle: rgb(0x85a847),
             sun: rgb(0xc4cc55),
+            lobed: false,
         },
         1 => Greens {
             deep: rgb(0x577c45),
             middle: rgb(0x99b34c),
             sun: rgb(0xd1ce60),
+            lobed: true,
         },
         2 => Greens {
             deep: rgb(0x427958),
             middle: rgb(0x77a555),
             sun: rgb(0xb1c66a),
+            lobed: true,
         },
         _ => Greens {
             deep: rgb(0x4f7a56),
             middle: rgb(0x8aaf59),
             sun: rgb(0xc4cc6a),
+            lobed: false,
         },
     };
     let bark = mix(rgb(0x88634a), rgb(0xa57b50), rng.range(0.24, 0.82));

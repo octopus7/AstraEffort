@@ -353,5 +353,5 @@ pub(super) fn shed(g: &mut Geometry, s: Site, rng: &mut Rng) {
         );
     }
     vertical(g, s.p(xx - 0.001, 0.85, zz), 0.61, 0.032, 0.037, 0xad926a);
-    crate::creepers::facade(g, s.p(0., 0., d + 0.045), true);
+    crate::creepers::facade(g, s.p(0., 0., d + 0.045), true, |p| s.ground(p));
 }

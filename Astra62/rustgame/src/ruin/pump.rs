@@ -215,6 +215,30 @@ pub(super) fn outfall(g: &mut Geometry, s: Site, rng: &mut Rng) {
         s.pos(x + r * a.cos(), outlet_height + y + 0.251 + r * a.sin(), z)
     };
     let c = rgb(0xa87c60);
+    let outward = -vec3(SOUTH.x, 0., SOUTH.y);
+    g.surfaced(Finish::Stone, |g| {
+        let packing = |i: usize| {
+            let a = TAU * (i % 14) as f32 / 14.;
+            let r = 0.093 + 0.016 * (a * 3. + 0.4).sin() + 0.008 * (a * 5.).cos();
+            [
+                p(i, -0.963, -0.233, r + 0.018),
+                p(i, -0.989, -0.234, r),
+                p(i, -0.994, -0.238, 0.059),
+            ]
+        };
+        for i in 0..14 {
+            let a = packing(i);
+            let b = packing(i + 1);
+            g.quad(
+                a[0],
+                b[0],
+                b[1],
+                a[1],
+                lit(rgb(0xaca087), outward + Vec3::Y * 0.24),
+            );
+            g.quad(a[1], b[1], b[2], a[2], lit(rgb(0xb8aa8e), outward));
+        }
+    });
     g.surfaced(Finish::Tile, |g| {
         for i in 0..14 {
             let a = TAU * (i as f32 + 0.5) / 14.;
@@ -265,13 +289,24 @@ pub(super) fn outfall(g: &mut Geometry, s: Site, rng: &mut Rng) {
         let b = (row + 1) as f32 * reach / segments as f32;
         let bank =
             |t: f32| 0.085 + 0.035 * (6.4 * t + 0.8).sin() + 0.014 * (19.5 * t).sin() + 0.029 * t;
-        let tone = mix(rgb(0x8c8065), rgb(0xab9b79), rng.unit() * 0.72);
         for side in [-1., 1.] {
             let c = |d: f32, off: f32, h: f32| {
                 let p = point(d, off, h);
+                let uv = vec2(p.x, p.z);
+                let grit = crate::terrain::mottling(uv * 7.2);
+                let native = crate::terrain::grass_cover(p.x, p.z);
+                let margin = crate::terrain::smooth(0.43, 1.26, off.abs() / bank(d)) * native;
+                let earth = mix(rgb(0x8e8069), rgb(0xb6a380), grit);
+                let grass = mix(
+                    rgb(0x829c52),
+                    rgb(0xb5bb65),
+                    crate::terrain::mottling(uv * 1.3),
+                );
+                let tone = mix(earth, grass, margin);
                 let mut v = vert(p, tone, 0.);
-                v.uv = vec2(p.x, p.z);
-                v.normal.x = 1.23;
+                v.uv = uv;
+                v.normal.x = 1. + (1. - margin) * (0.18 + 0.46 * grit);
+                v.normal.z = margin;
                 v
             };
             let pa = c(a, 0., 0.022);
@@ -286,6 +321,42 @@ pub(super) fn outfall(g: &mut Geometry, s: Site, rng: &mut Rng) {
             g.tri([qa, eb, ea]);
         }
     }
+    // Gravel accumulates in small fans at the mouth and each broken length
+    // of edging. A worn splash stone sits directly below the clay lip.
+    g.surfaced(Finish::Stone, |g| {
+        for i in 0..63 {
+            let (distance, offset, length, width, relief) = if i == 0 {
+                (0.113, -0.010, 0.105, 0.067, 0.035)
+            } else {
+                let bay = [0.14, 0.36, 0.73, 1.06, 1.39, 1.70][i % 6];
+                let d = (bay + rng.range(-0.12, 0.12)).clamp(0.018, reach);
+                (
+                    d,
+                    rng.range(-0.092, 0.092),
+                    rng.range(0.009, 0.032),
+                    rng.range(0.008, 0.026),
+                    rng.range(0.024, 0.039),
+                )
+            };
+            let yaw = rng.range(0., TAU);
+            let rim: Vec<_> = (0..6)
+                .map(|j| {
+                    let a = TAU * (j as f32 + rng.range(-0.11, 0.11)) / 6. + yaw;
+                    point(distance + length * a.cos(), offset + width * a.sin(), 0.023)
+                })
+                .collect();
+            let stone = mix(rgb(0xa6a18c), rgb(0xc0af90), rng.unit());
+            let cap = point(distance + length * 0.08, offset, relief);
+            for (i, &v) in rim.iter().enumerate() {
+                let w = rim[(i + 1) % rim.len()];
+                let mut normal = (v - cap).cross(w - cap).normalize_or_zero();
+                if normal.y < 0. {
+                    normal = -normal;
+                }
+                g.face(cap, v, w, lit(stone, normal));
+            }
+        }
+    });
     g.surfaced(Finish::Stone, |g| {
         for side in [-1., 1.] {
             let mut start = rng.range(0.028, 0.13);

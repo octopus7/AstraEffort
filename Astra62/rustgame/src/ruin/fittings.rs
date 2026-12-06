@@ -29,6 +29,51 @@ fn fragment(g: &mut Geometry, center: Vec3, radii: Vec3, yaw: f32, color: Color,
     });
 }
 
+fn threshold_soil(g: &mut Geometry, s: Site) {
+    // The door sill once met the lane. Foot traffic kept a little bare earth
+    // between its last stones. Let the meadow reclaim its scalloped sides.
+    let vertex = |radius: f32, angle: f32| {
+        let x = 0.02 + 0.75 * radius * angle.cos() + 0.20 * radius * angle.sin();
+        let z = 0.90 + 0.57 * radius * angle.sin();
+        let ground = s.ground(x, z);
+        let p = s.pos(x, ground, z);
+        let noise = crate::terrain::mottling(vec2(p.x, p.z) * 4.5);
+        let edge = radius + (noise - 0.5) * 0.31 + 0.071 * (3. * angle + 0.5).sin();
+        let blend = crate::terrain::smooth(0.56, 0.98, edge);
+        let cover = crate::terrain::grass_cover(p.x, p.z) * blend;
+        let dx = height(p.x - 0.08, p.z) - height(p.x + 0.08, p.z);
+        let dz = height(p.x, p.z - 0.08) - height(p.x, p.z + 0.08);
+        let n = vec3(dx, 0.16, dz);
+        let field = crate::terrain::mottling(vec2(p.x, p.z) * 0.43) * 0.67
+            + crate::terrain::mottling(vec2(p.x, p.z) * 1.71) * 0.33;
+        let soil = mix(rgb(0xb19d76), rgb(0xcfb48c), field);
+        let green = mix(rgb(0x759849), rgb(0xc4ca65), field);
+        let native = mix(rgb(0xc59870), rgb(0xeac491), field);
+        let c = lit(mix(mix(soil, native, blend), green, cover), n);
+        let lift = 0.010 - 0.032 * crate::terrain::smooth(0.96, 1.12, edge);
+        let mut v = vert(p + Vec3::Y * lift, c, 0.);
+        v.uv = vec2(p.x, p.z);
+        v.normal.x = 1.;
+        v.normal.z = cover;
+        v
+    };
+    for i in 0..26 {
+        let a = TAU * i as f32 / 26.;
+        let b = TAU * (i + 1) as f32 / 26.;
+        g.tri([vertex(0., 0.), vertex(0.25, a), vertex(0.25, b)]);
+        for radii in [0.25, 0.49, 0.70, 0.84, 0.97, 1.14].windows(2) {
+            let [a, b, c, d] = [
+                vertex(radii[0], a),
+                vertex(radii[0], b),
+                vertex(radii[1], b),
+                vertex(radii[1], a),
+            ];
+            g.tri([a, b, c]);
+            g.tri([a, c, d]);
+        }
+    }
+}
+
 fn paving(g: &mut Geometry, s: Site, rng: &mut Rng) {
     // A loose apron of large river flags. Soil shows through missing stones
     // and the threshold meets the grade without a plinth around the building.
@@ -52,6 +97,7 @@ fn paving(g: &mut Geometry, s: Site, rng: &mut Rng) {
             + 0.16 * (point.x * 4.2 + point.z * 3.4).sin();
         v
     };
+    threshold_soil(g, s);
     for row in 0..5 {
         for col in 0..9 {
             let x = -1.39 + col as f32 * 0.302;
@@ -221,15 +267,15 @@ fn basin(g: &mut Geometry, s: Site) {
     let face = |x: f32, t: f32, r: f32| {
         s.pos(
             cx + 0.214 + x + 0.022 * t,
-            floor + 0.183 + t * 0.337 + r,
-            cz + 0.105 - t * 0.36,
+            floor + 0.183 + t * 0.277 + r,
+            cz + 0.112 - t * 0.425,
         )
     };
     g.surfaced(Finish::Stone, |g| {
         let mut last = [face(-0.166, 0., 0.), face(0.166, 0., 0.)];
         for i in 1..=32 {
             let t = i as f32 / 32.;
-            let ridge = 0.010 * (TAU * (t * 8. + 0.25)).cos();
+            let ridge = 0.0075 * (TAU * (t * 8. + 0.25)).cos();
             let w = 0.176 - 0.010 * (2. * t - 1.).abs().powi(6);
             let next = [face(-w, t, ridge), face(w, t, ridge)];
             let n = (last[1] - last[0])
@@ -419,10 +465,69 @@ fn broken_tie(g: &mut Geometry, a: Vec3, b: Vec3, rng: &mut Rng) {
     });
 }
 
+fn tile_fall(g: &mut Geometry, s: Site) {
+    // A broken lath and the pieces of two pans remain where the east bay
+    // folded. A fragment under the torn tie holds that end off the wet bed.
+    let contact = |x, z| s.pos(x, s.floor(x, z) + 0.047, z);
+    timber(
+        g,
+        contact(0.69, -0.27) + Vec3::Y * 0.031,
+        contact(0.96, 0.36),
+        0.036,
+        0.032,
+        0x907b60,
+    );
+    for (x, z, r, yaw, lift, roll, shade) in [
+        (0.691, -0.09, 0.14, 0.44, 0.009, 0.18, 0xa97657),
+        (0.64, 0.03, 0.105, -0.85, 0.016, -0.10, 0xb18164),
+        (0.744, 0.20, 0.080, 0.31, 0.008, 0.10, 0xb7866b),
+        (0.39, 0.385, 0.092, -0.17, 0.005, 0.16, 0xb48262),
+        (0.20, 0.61, 0.088, 0.63, 0.007, 0.07, 0xb18469),
+    ] {
+        let (sn, cs) = f32::sin_cos(yaw);
+        let outline = [
+            (-0.81, -0.52),
+            (-0.41, -0.94),
+            (0.37, -0.87),
+            (0.68, -0.23),
+            (0.49, 0.25),
+            (0.64, 0.47),
+            (0.05, 0.68),
+            (-0.74, 0.59),
+        ];
+        let p = |u: f32, v: f32| {
+            let xx = x + r * (cs * u - sn * v);
+            let zz = z + r * (sn * u + cs * v);
+            s.pos(
+                xx,
+                s.floor(xx, zz) + 0.036 + lift + r * (roll * v - 0.07 * u * u),
+                zz,
+            )
+        };
+        let center = p(-0.03, -0.12) + Vec3::Y * 0.005;
+        g.surfaced(Finish::Tile, |g| {
+            for (i, &(u, v)) in outline.iter().enumerate() {
+                let (uu, vv) = outline[(i + 1) % outline.len()];
+                let a = p(u, v);
+                let b = p(uu, vv);
+                g.face(center, a, b, lit(rgb(shade), Vec3::Y));
+                g.quad(
+                    a,
+                    b,
+                    b - Vec3::Y * 0.014,
+                    a - Vec3::Y * 0.014,
+                    tint(rgb(shade), if (3..=5).contains(&i) { 1.09 } else { 0.77 }),
+                );
+            }
+        });
+    }
+}
+
 pub(super) fn build(g: &mut Geometry, s: Site, rng: &mut Rng) {
     paving(g, s, rng);
     basin(g, s);
     roof(g, s, rng);
+    tile_fall(g, s);
     broken_tie(
         g,
         s.pos(0.52, 0.87, -0.73),
@@ -454,14 +559,5 @@ pub(super) fn build(g: &mut Geometry, s: Site, rng: &mut Rng) {
             color,
             rng,
         );
-    }
-    for (x, z, a, scale) in [
-        (-1.09, -0.43, 0.55, 0.26),
-        (-1.18, 0.57, 1.48, 0.24),
-        (0.91, -0.29, 2.1, 0.23),
-        (1.29, 0.39, 0.7, 0.18),
-        (-0.88, 0.75, 2.2, 0.18),
-    ] {
-        crate::creepers::wall_fern(g, s.pos(x, s.floor(x, z) + 0.031, z), a, scale, rng);
     }
 }

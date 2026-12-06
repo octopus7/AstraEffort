@@ -270,6 +270,31 @@ impl<'a> Wall<'a> {
     ) {
         let min = polygon.iter().map(|v| v.x).fold(f32::MAX, f32::min);
         let max = polygon.iter().map(|v| v.x).fold(f32::MIN, f32::max);
+        let low = polygon.iter().map(|v| v.y).fold(f32::MAX, f32::min);
+        let high = polygon.iter().map(|v| v.y).fold(f32::MIN, f32::max);
+        let mut until = min;
+        for s in strips {
+            if s.left > until + 0.00001 {
+                break;
+            }
+            if s.right > until && low >= s.lower.max_element() && high <= s.upper.min_element() {
+                until = s.right;
+            }
+            if until >= max {
+                // Unbroken wall area. Only the crown and the opening need
+                // to cut an individual stone into vertical strips.
+                let a = self.surface(polygon[0], side);
+                for pair in polygon[1..].windows(2) {
+                    g.face(
+                        a,
+                        self.surface(pair[0], side),
+                        self.surface(pair[1], side),
+                        color,
+                    );
+                }
+                return;
+            }
+        }
         for &s in strips {
             if min >= s.right || max <= s.left {
                 continue;
@@ -342,6 +367,11 @@ impl<'a> Wall<'a> {
                 }
                 let index = (rng.unit() * shades.len() as f32) as usize;
                 let stone = tint(rgb(shades[index]), rng.range(0.94, 1.04));
+                if self.coat_field(p.x, cy, side) > 0.16
+                    && ring.iter().all(|v| self.coat_field(v.x, v.y, side) > 0.13)
+                {
+                    continue;
+                }
                 for (i, &v) in ring.iter().enumerate() {
                     let w = ring[(i + 1) % ring.len()];
                     let a = v.lerp(center, 0.144) + Vec3::Z * 0.012;
@@ -393,6 +423,19 @@ impl<'a> Wall<'a> {
         let top = self.crown(t) - y - 0.20 + rough * 0.53;
         let toe = y + 0.16 + rough * 0.77;
         let mut field = (surviving + rough).min(top).min(toe);
+        // Salt lift removes the outer coat beneath the sill and in the
+        // interrupted bed joint on the room side of the gable.
+        let missing = if self.window && side < 0. {
+            let width = 0.42 - 0.23 * y + 0.064 * (13. * y).sin();
+            ((t - 1.24 - 0.074 * (y * 8.2).sin()).abs() - width)
+                .max(y - 0.32 - 0.063 * (t * 13.).sin())
+        } else if self.gable() && side < 0. {
+            let spine = 0.73 + 0.10 * (y * 5.1).sin() + 0.035 * (y * 16.).cos();
+            ((t - spine).abs() - (0.062 + 0.077 * y + 0.045 * (y * 9.1).cos())).max(0.47 - y)
+        } else {
+            2.
+        };
+        field = field.min(missing * 0.77 + rough * 0.62);
         if self.window && y > SILL - 0.027 && y < SPRING + RISE + 0.18 {
             let d = if y < SPRING {
                 (t - WINDOW).abs() - RADIUS
@@ -404,68 +447,165 @@ impl<'a> Wall<'a> {
         field
     }
     fn coats(&self, g: &mut Geometry, strips: &[Strip], side: f32) {
-        for (level, depth, shade) in [(-0.024, 0.043, 0xc9b99a), (0.012, 0.053, 0xe2d0af)] {
-            let surface_color = lit(rgb(shade), self.normal(side));
-            g.surfaced(Finish::Limewash, |g| {
-                for &s in strips {
-                    let nx = ((s.right - s.left) / 0.045).ceil() as usize;
-                    let ny = ((s.upper - s.lower).max_element() / 0.046).ceil() as usize;
-                    let vertex = |i: usize, j: usize| {
-                        let t = s.left + (s.right - s.left) * i as f32 / nx as f32;
-                        let y = s.at(s.lower, t)
-                            + (s.at(s.upper, t) - s.at(s.lower, t)) * j as f32 / ny as f32;
-                        vec3(t, y, self.coat_field(t, y, side) - level)
+        let normal = self.normal(side);
+        // Preserve the fine contour mesh at the breaks. Uninterrupted plaster
+        // needs just two triangles per panel; only the exposed brown coat is drawn.
+        let panel = |g: &mut Geometry, quad: [Vec3; 4], fine: bool| {
+            for (threshold, depth, thickness, tone, backing) in [
+                (-0.036, 0.045, 0.034, 0xbca885, true),
+                (0.015, 0.064, 0.023, 0xe1cfaf, false),
+            ] {
+                let color = lit(rgb(tone), normal);
+                let skin = |p: Vec3| {
+                    let curl = if backing {
+                        0.
+                    } else {
+                        0.004 * (1. - crate::terrain::smooth(0., 0.065, p.z - threshold))
                     };
-                    for j in 0..ny {
-                        for i in 0..nx {
-                            let a = vertex(i, j);
-                            let b = vertex(i + 1, j);
-                            let c = vertex(i + 1, j + 1);
-                            let d = vertex(i, j + 1);
-                            for tri in [[a, b, c], [a, c, d]] {
-                                let poly = clip(&tri, |p| p.z);
-                                if poly.len() < 3 {
-                                    continue;
-                                }
-                                let skin = |v: Vec3| {
-                                    self.surface(
-                                        vec3(
-                                            v.x,
-                                            v.y,
-                                            depth + 0.005 * sample_noise(v.x * 4.3, v.y * 4.3),
-                                        ),
-                                        side,
-                                    )
-                                };
-                                for pair in poly[1..].windows(2) {
-                                    g.face(
-                                        skin(poly[0]),
-                                        skin(pair[0]),
-                                        skin(pair[1]),
-                                        surface_color,
-                                    );
-                                }
-                                if tri.iter().any(|p| p.z < 0.) {
-                                    for k in 0..poly.len() {
-                                        let v = poly[k];
-                                        let w = poly[(k + 1) % poly.len()];
-                                        if v.z.abs() < 0.0001 && w.z.abs() < 0.0001 {
-                                            let n = self.normal(side) * 0.014;
-                                            g.quad(
-                                                skin(v),
-                                                skin(w),
-                                                skin(w) - n,
-                                                skin(v) - n,
-                                                tint(surface_color, 0.83),
-                                            );
-                                        }
-                                    }
-                                }
-                            }
+                    self.surface(
+                        vec3(
+                            p.x,
+                            p.y,
+                            depth + curl + 0.005 * sample_noise(p.x * 4.3, p.y * 4.3),
+                        ),
+                        side,
+                    )
+                };
+                if !fine {
+                    if !backing {
+                        g.quad(
+                            skin(quad[0]),
+                            skin(quad[1]),
+                            skin(quad[2]),
+                            skin(quad[3]),
+                            color,
+                        );
+                    }
+                    continue;
+                }
+                for triangle in [[quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]] {
+                    let mut poly = clip(&triangle, |p| p.z - threshold);
+                    if backing {
+                        poly = clip(&poly, |p| 0.030 - p.z);
+                    }
+                    if poly.len() < 3 {
+                        continue;
+                    }
+                    let p = skin(poly[0]);
+                    for pair in poly[1..].windows(2) {
+                        g.face(p, skin(pair[0]), skin(pair[1]), color);
+                    }
+                    for i in 0..poly.len() {
+                        let a = poly[i];
+                        let b = poly[(i + 1) % poly.len()];
+                        if (a.z - threshold).abs() > 0.0001 || (b.z - threshold).abs() > 0.0001 {
+                            continue;
+                        }
+                        let pa = skin(a);
+                        let pb = skin(b);
+                        let edge = (pb - pa).cross(normal).normalize_or_zero();
+                        let lip = lit(
+                            rgb(if backing { 0xa79576 } else { 0xd3be98 }),
+                            normal * 0.35 + edge * side,
+                        );
+                        g.quad(
+                            pa,
+                            pb,
+                            pb - normal * thickness,
+                            pa - normal * thickness,
+                            lip,
+                        );
+                    }
+                }
+            }
+        };
+        g.surfaced(Finish::Limewash, |g| {
+            for &s in strips {
+                let rows = ((s.upper - s.lower).max_element() / 0.136).ceil().max(1.) as usize;
+                let vertex = |u: f32, v: f32| {
+                    let t = s.left + (s.right - s.left) * u;
+                    let y = s.at(s.lower, t) + (s.at(s.upper, t) - s.at(s.lower, t)) * v;
+                    vec3(t, y, self.coat_field(t, y, side))
+                };
+                for row in 0..rows {
+                    let quad = |u0, u1, v0: f32, v1: f32| {
+                        let top = (row as f32 + v0) / rows as f32;
+                        let bottom = (row as f32 + v1) / rows as f32;
+                        [
+                            vertex(u0, top),
+                            vertex(u1, top),
+                            vertex(u1, bottom),
+                            vertex(u0, bottom),
+                        ]
+                    };
+                    let q = quad(0., 1., 0., 1.);
+                    let center = vertex(0.5, (row as f32 + 0.5) / rows as f32).z;
+                    if center > 0.11 && q.iter().all(|p| p.z > 0.11) {
+                        panel(g, q, false);
+                        continue;
+                    }
+                    if center < -0.13 && q.iter().all(|p| p.z < -0.13) {
+                        continue;
+                    }
+                    let columns = if s.right - s.left > 0.057 { 2 } else { 1 };
+                    for iy in 0..3 {
+                        for ix in 0..columns {
+                            panel(
+                                g,
+                                quad(
+                                    ix as f32 / columns as f32,
+                                    (ix + 1) as f32 / columns as f32,
+                                    iy as f32 / 3.,
+                                    (iy + 1) as f32 / 3.,
+                                ),
+                                true,
+                            );
                         }
                     }
                 }
-            });
+            }
+        });
+    }
+    fn cracked_coat(&self, g: &mut Geometry, side: f32, knots: &[(f32, f32)]) {
+        // Narrow shrinkage cracks originate at the window spring and purlin
+        // pocket. They stop where the lime coat has already fallen away.
+        for (i, pair) in knots.windows(2).enumerate() {
+            let a = vec2(pair[0].0, pair[0].1);
+            let b = vec2(pair[1].0, pair[1].1);
+            let tangent = (b - a).normalize();
+            let cross = vec2(-tangent.y, tangent.x);
+            let count = ((b - a).length() / 0.022).ceil() as usize;
+            let line = |t: f32| {
+                let v = a.lerp(b, t);
+                let jitter = sample_noise(v.x * 68. + 0.24, v.y * 68.)
+                    * 0.003
+                    * (t * std::f32::consts::PI).sin();
+                v + cross * jitter
+            };
+            let surface = |v: Vec2| {
+                self.surface(
+                    vec3(v.x, v.y, 0.070 + 0.005 * sample_noise(v.x * 4.3, v.y * 4.3)),
+                    side,
+                )
+            };
+            for j in 0..count {
+                let p = line(j as f32 / count as f32);
+                let q = line((j + 1) as f32 / count as f32);
+                let middle = (p + q) * 0.5;
+                if self.coat_field(middle.x, middle.y, side) < 0.024 {
+                    continue;
+                }
+                let fade = 1. - (i as f32 + (j as f32 + 0.5) / count as f32) / knots.len() as f32;
+                let width = cross * (0.00075 + 0.0027 * fade);
+                let color = lit(rgb(0xa59a85), self.normal(side));
+                g.quad(
+                    surface(p - width),
+                    surface(q - width),
+                    surface(q + width),
+                    surface(p + width),
+                    color,
+                );
+            }
         }
     }
     fn crest(&self, g: &mut Geometry, rng: &mut Rng) {
@@ -544,6 +684,9 @@ impl<'a> Wall<'a> {
                         g.face(summit, a[2], b[2], lit(c, normal));
                     }
                 });
+                if self.window && start <= 1.64 && end > 1.64 && lo < -half * 0.65 {
+                    super::greenery::stonecrop(g, summit);
+                }
             }
             start = end;
         }
@@ -599,13 +742,18 @@ impl<'a> Wall<'a> {
                     )
                 };
                 let chip = 0.010 * (13.4 * i as f32).sin();
+                let inner = p(a, -0.008, -0.007);
+                let next = p(b, -0.007, -0.009);
+                let outside = p(a, 0.118, 0.126 + chip);
+                let loss = if matches!(i, 2 | 7 | 11) { 0.23 } else { 0.045 };
                 self.wedge(
                     g,
                     &[
-                        p(a, -0.008, -0.007),
-                        p(b, -0.007, -0.009),
+                        inner.lerp(next, loss),
+                        next,
                         p(b, 0.111, 0.124 + chip),
-                        p(a, 0.118, 0.126 + chip),
+                        outside,
+                        inner.lerp(outside, loss * 0.70),
                     ],
                     color(),
                     0.059 + chip * 0.5,
@@ -617,12 +765,15 @@ impl<'a> Wall<'a> {
                     let low = SILL + (SPRING - SILL) * row as f32 / 4. + 0.002;
                     let high = low + (SPRING - SILL) / 4. - 0.004;
                     let outer = x + sign * (if row % 2 == 0 { 0.135 } else { 0.102 });
+                    let settle = |i: i32| 0.0058 * (i as f32 * 2.03 + sign).sin();
+                    let bite = if row == 2 && sign < 0. { 0.027 } else { 0.009 };
                     self.wedge(
                         g,
                         &[
                             vec2(x, low),
-                            vec2(outer, low - 0.002),
-                            vec2(outer, high),
+                            vec2(outer - sign * bite, low + settle(row)),
+                            vec2(outer, low + settle(row) + bite * 0.6),
+                            vec2(outer, high + settle(row + 1)),
                             vec2(x, high),
                         ],
                         color(),
@@ -657,6 +808,45 @@ impl<'a> Wall<'a> {
         self.crest(g, rng);
         if self.window {
             self.surround(g, rng);
+            self.cracked_coat(
+                g,
+                1.,
+                &[
+                    (0.66, 0.73),
+                    (0.61, 0.65),
+                    (0.64, 0.55),
+                    (0.57, 0.47),
+                    (0.58, 0.39),
+                    (0.53, 0.33),
+                ],
+            );
+            self.cracked_coat(g, 1., &[(0.64, 0.55), (0.53, 0.53), (0.48, 0.49)]);
+            self.cracked_coat(
+                g,
+                -1.,
+                &[
+                    (0.65, 0.83),
+                    (0.59, 0.91),
+                    (0.61, 0.98),
+                    (0.54, 1.055),
+                    (0.55, 1.13),
+                ],
+            );
+        }
+        if self.gable() {
+            self.cracked_coat(
+                g,
+                -1.,
+                &[
+                    (0.465, 1.245),
+                    (0.417, 1.173),
+                    (0.425, 1.098),
+                    (0.367, 1.023),
+                    (0.374, 0.939),
+                    (0.325, 0.86),
+                ],
+            );
+            self.cracked_coat(g, -1., &[(0.425, 1.098), (0.323, 1.076), (0.282, 1.032)]);
         }
     }
 }

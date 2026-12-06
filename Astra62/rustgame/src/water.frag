@@ -18,7 +18,24 @@ float noise(vec2 p) {
     vec2 i=floor(p),t=fract(p); t=t*t*(3.0-2.0*t);
     return mix(mix(hash(i),hash(i+vec2(1.,0.)),t.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),t.x),t.y);
 }
+// A lens of reflected sky has tapered ends and a shallow transverse arc.
+// Leave gaps and different lengths so parallel highlights do not read as hatching.
+float skyThread(vec2 p) {
+    vec2 cell=vec2(p.x/1.57,p.y/0.25);
+    cell.x+=0.41*floor(cell.y);
+    vec2 id=floor(cell), f=fract(cell);
+    float seed=hash(id+2.7);
+    float halfLength=0.12+0.34*hash(id+7.1);
+    float t=(f.x-0.50)/halfLength;
+    float cap=1.-smoothstep(0.65,1.,abs(t));
+    float line=0.20+0.53*seed+(0.04+0.12*seed)*t*t+0.045*sin(t*3.7+seed*6.);
+    float thick=0.023+0.027*hash(id-1.3);
+    float stroke=1.-smoothstep(thick*0.30,thick+0.024,abs(f.y-line));
+    return cap*stroke*smoothstep(0.39,0.78,seed);
+}
 void main() {
+    // fragment colour is composed from the opaque bed, the mirrored scene
+    // and narrow sky glints carried downstream past the emergent stones.
     vec2 world=(sunCoord.xy-0.5)*32.0-vec2(0.64,-0.38)*0.006;
     vec2 screen=gl_FragCoord.xy/Viewport;
     vec2 p=uv;
@@ -46,17 +63,27 @@ void main() {
     float caustic=smoothstep(0.73,0.96,1.-abs(netA+0.67*netB))*smoothstep(0.035,0.18,depth)*(1.-0.74*d);
     float shelter=1.-sunVisibility(sunCoord.xy,0.006);
     bed+=vec3(0.13,0.14,0.075)*caustic*(1.-0.79*shelter);
-    vec3 transmitted=bed*exp(-max(depth,0.)*vec3(3.58,1.62,1.63));
-    vec3 color=transmitted+vec3(0.024,0.198,0.183)*(1.-exp(-depth*2.8))*(1.-0.35*shelter);
+    vec3 transmitted=bed*exp(-max(depth,0.)*vec3(4.65,1.60,1.69));
+    vec3 color=transmitted+vec3(0.013,0.183,0.178)*(1.-exp(-depth*2.8))*(1.-0.35*shelter);
     vec3 reflected=texture2D(Reflection,clamp(vec2(screen.x,1.-screen.y)+slopes*vec2(0.12,0.20),0.002,0.998)).rgb;
-    color=mix(color,reflected*vec3(0.81,0.94,0.92),0.08+0.46*grazing);
+    color=mix(color,reflected*vec3(0.69,0.96,0.91),0.062+0.54*grazing);
     float highlight=smoothstep(0.82,0.99,sin(phase))*smoothstep(0.52,0.89,curl+0.28*sin(crosswave));
     color+=vec3(0.11,0.145,0.13)*highlight*(0.2+0.8*d)*(1.-0.70*shelter);
+    float threads=mix(skyThread(q),skyThread(q2),fade);
+    color=mix(color,vec3(0.71,0.91,0.84),threads*(0.20+0.32*d)*(1.-0.73*shelter));
     vec2 delta=world-StreamRock;
-    float wake=length((delta-vec2(0.17,0.025))*vec2(0.76,1.02));
-    float crest=0.5+0.5*cos(wake*68.-3.7*life+1.1*sin(delta.y*14.));
-    float ripple=smoothstep(0.78,0.98,crest)*exp(-4.8*abs(wake-0.40))
-        *smoothstep(-0.22,0.25,delta.x)*(0.63+0.37*sin(0.6*phase));
-    color=mix(color,vec3(0.79,0.91,0.83),ripple*0.79);
+    vec2 current=normalize(vec2(1.,paint.g/0.58-0.5));
+    float dx=dot(delta,current);
+    float dz=dot(delta,vec2(-current.y,current.x));
+    float shoulder=length(vec2((dx+0.02)/0.42,dz/0.30));
+    float bow=exp(-22.*abs(shoulder-1.0))*(1.-smoothstep(-0.35,0.22,dx));
+    float distanceDown=max(0.,dx);
+    float flank=0.245+0.115*distanceDown+0.040*sin(dx*9.-life*2.1)+0.026*sin(dx*15.+life);
+    float width=0.017+0.033*distanceDown;
+    float strandDistance=(abs(dz)-flank)/width;
+    float vein=exp(-strandDistance*strandDistance)*smoothstep(-0.11,0.34,dx)*(1.-smoothstep(0.6,1.55,dx));
+    float lacing=noise(vec2(dx*15.-life*3.7,dz*30.));
+    float foam=bow*(0.4+0.6*lacing)+vein*smoothstep(0.18,0.74,lacing);
+    color=mix(color,vec3(0.85,0.95,0.86),min(foam,1.)*0.86);
     gl_FragColor=vec4(color,smoothstep(-0.008,0.028,depth));
 }

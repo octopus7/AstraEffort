@@ -227,7 +227,10 @@ fn patch(
                 local.x * angle.cos() - local.y * angle.sin(),
                 local.x * angle.sin() + local.y * angle.cos(),
             );
-        if !open_ground(p, 0.08) || height(p.x, p.y) < 0.19 {
+        if !open_ground(p, 0.08)
+            || height(p.x, p.y) < 0.19
+            || (p.y > creek(p.x) && grass_cover(p.x, p.y) < 0.26)
+        {
             continue;
         }
         let root = soil(p) - Vec3::Y * 0.025;
@@ -245,28 +248,32 @@ fn patch(
 
 pub(super) fn build(g: &mut Geometry, rng: &mut Rng) {
     use Bloom::*;
-    let shore = |x: f32, near: bool, offset: f32| {
-        vec2(
-            x,
-            creek(x) + (bank_width(x, near) + offset) * if near { 1. } else { -1. },
-        )
-    };
+    for (x, near, setback, species, count, width, depth, h) in [
+        (-3.12, true, 0.15, Lupine, 7, 0.40, 0.22, 0.59),
+        (-3.56, true, 0.22, Daisy, 8, 0.48, 0.28, 0.33),
+        (0.40, true, 0.16, Daisy, 10, 0.48, 0.29, 0.35),
+        (1.73, true, 0.28, Lupine, 8, 0.54, 0.29, 0.64),
+        (2.26, true, 0.35, Daisy, 8, 0.55, 0.36, 0.39),
+        (4.29, true, 0.12, Buttercup, 6, 0.47, 0.25, 0.32),
+        (6.76, true, 0.33, Daisy, 8, 0.53, 0.37, 0.38),
+        (-2.23, false, 0.19, Buttercup, 8, 0.50, 0.30, 0.28),
+        (1.84, false, 0.20, Daisy, 10, 0.49, 0.28, 0.33),
+        (4.83, false, 0.13, Daisy, 8, 0.40, 0.28, 0.35),
+    ] {
+        if let Some(edge) = grass_margin(x, near, 0.57) {
+            let center = edge + Vec2::Y * setback * if near { 1. } else { -1. };
+            patch(g, center, species, count, vec2(width, depth), h, rng);
+        }
+    }
     for (center, species, count, x, z, h) in [
-        (shore(-3.12, true, 0.94), Lupine, 7, 0.40, 0.22, 0.59),
-        (shore(-3.56, true, 1.05), Daisy, 8, 0.48, 0.28, 0.33),
-        (shore(0.40, true, 1.04), Daisy, 11, 0.48, 0.29, 0.35),
-        (shore(1.73, true, 1.19), Lupine, 9, 0.54, 0.29, 0.67),
-        (shore(2.26, true, 1.30), Daisy, 8, 0.55, 0.36, 0.39),
-        (shore(4.29, true, 1.00), Buttercup, 6, 0.47, 0.25, 0.32),
-        (shore(6.76, true, 1.48), Daisy, 8, 0.53, 0.37, 0.38),
-        (shore(-2.23, false, 0.94), Buttercup, 8, 0.50, 0.30, 0.28),
-        (shore(1.84, false, 0.96), Daisy, 10, 0.49, 0.28, 0.33),
-        (shore(4.83, false, 0.88), Daisy, 8, 0.40, 0.28, 0.35),
         (SHED + vec2(-1.58, 1.09), Daisy, 11, 0.60, 0.34, 0.32),
-        (HOUSE + vec2(0.83, 1.94), Daisy, 11, 0.56, 0.30, 0.35),
-        (HOUSE + vec2(-2.19, 0.96), Lupine, 5, 0.27, 0.21, 0.53),
+        (by_house(vec2(0.83, 1.94)), Daisy, 11, 0.56, 0.30, 0.35),
+        (by_house(vec2(-2.19, 0.96)), Lupine, 5, 0.27, 0.21, 0.53),
         (vec2(-7.68, 2.76), Buttercup, 6, 0.43, 0.30, 0.31),
         (vec2(-7.34, -4.48), Daisy, 7, 0.44, 0.34, 0.28),
+        (vec2(-0.54, 7.23), Lupine, 6, 0.34, 0.24, 0.61),
+        (vec2(-0.12, 7.53), Daisy, 9, 0.49, 0.28, 0.39),
+        (vec2(-2.39, 4.36), Daisy, 6, 0.35, 0.22, 0.28),
     ] {
         patch(g, center, species, count, vec2(x, z), h, rng);
     }
