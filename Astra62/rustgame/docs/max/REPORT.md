@@ -1,153 +1,155 @@
-# 개울 마을 모델링 재제작
+# Rebuilding the creek village
 
-20 × 20m 마을의 집·헛간·목교·폐가·식생·물길·흙둑을 다시 모델링했다. 2026년 12월 6일 20:58:22 KST에 시작했으며, 색과 구도는 승인한 그림을 기준으로 삼았다. 비교 화면은 1200 × 800 Windows 게임 렌더다. [목표 이미지](../reference/creek-village-target.png) · [최종 게임 화면](05-brookside/brookside.png) · [12초 영상](05-brookside/creek-motion.mp4)
+[English](REPORT.md) · [한국어](REPORT_ko.md) · [日本語](REPORT_ja.md)
 
-[제작 프롬프트 · 한국어 / English / 日本語](PROMPTS.md) · [UE5 이식 가이드 · 한국어](UE5_PORTING.md)
+Work began on 6 December 2026 at 20:58:22 KST. We rebuilt the cottage, shed, footbridge, ruined washhouse, vegetation, channel and banks of the 20 × 20 m village. The approved illustration guided the palette and composition. All comparison stills are 1200 × 800 Windows game renders. [Target illustration](../reference/creek-village-target.png) · [Final game view](05-brookside/brookside.png) · [12-second film](05-brookside/creek-motion.mp4)
 
-## 원본 보존
+[Production prompts in Korean, English and Japanese](PROMPTS.md) · [UE5 porting guide in Korean](UE5_PORTING.md)
 
-기준 커밋 `c154753`의 프로젝트를 [rustgame_xhigh](../../../rustgame_xhigh/)에 복원했다. 보존 전용 커밋은 `1e376dd`다. 두 프로젝트의 원본 트리 해시는 모두 `2a77ddf747b7b790fdb671a29ed027dc5c9bfd93`이며 추적 파일 50개의 Git 객체가 일치한다. 보존본을 따로 빌드해 기존 최종 스크린샷 다섯 장과 SHA-256까지 동일하게 재촬영했다. [여울 기준 화면](baseline/shallows.png)도 같은 실행에서 캡처했다.
+## Preserving the original
 
-## 고정 카메라 비교
+We restored revision `c154753` to [rustgame_xhigh](../../../rustgame_xhigh/) in a dedicated commit, `1e376dd`. Both source trees had the hash `2a77ddf747b7b790fdb671a29ed027dc5c9bfd93`, with matching Git objects for all 50 tracked files. A separate build reproduced five final screenshots with identical SHA-256 hashes. The same run produced the [baseline shallows view](baseline/shallows.png).
 
-[최초 xhigh 마을부터 최종본까지 · 22초 비교 영상](xhigh-to-final.mp4)은 11개 구도를 2초씩 보여 준다. 한 구도 안에서는 중간 제작 단계를 거쳐 최종 장면으로 페이드하고, 다음 구도로 넘어갈 때는 바로 컷한다. 마을 전경과 여울의 시작 화면은 최초 xhigh 마을의 보존 캡처다. 나머지 아홉 구도는 당시 장면에 최종 카메라 위치·화각·촬영 시각을 적용해 다시 렌더했다. 출력은 1200 × 800, 30fps다.
+## Fixed-camera comparisons
 
-| 시작 | 구도 | 시작 | 구도 |
+The [22-second comparison film](xhigh-to-final.mp4) follows the first xhigh village through to the final build. Each of the 11 views lasts two seconds and dissolves through intermediate stages before a hard cut to the next angle. The village and shallows open with their original captures. For the other nine, we rendered the earliest scene at the final camera position, field of view and simulation time. Output is 1200 × 800 at 30 fps.
+
+| Start | View | Start | View |
 |---|---|---|---|
-| 0초 | 마을 전경 | 12초 | 초원 |
-| 2초 | 여울 | 14초 | 상류 |
-| 4초 | 집 | 16초 | 물가 눈높이 |
-| 6초 | 헛간 | 18초 | 맞은편 뿌리 |
-| 8초 | 폐가 안쪽 | 20초 | 참나무 수관 |
-| 10초 | 개울 쪽 폐벽 | | |
+| 0 s | Village overview | 12 s | Meadow |
+| 2 s | Shallows | 14 s | Headwaters |
+| 4 s | Cottage | 16 s | Bank at eye level |
+| 6 s | Shed | 18 s | Roots on the far bank |
+| 8 s | Inside the ruin | 20 s | Oak canopy |
+| 10 s | Ruined wall facing the creek | | |
 
-![같은 시점의 보존본과 다섯 번의 개선](iterations.jpg)
+![Archived scene and five iterations from the same viewpoint](iterations.jpg)
 
-기존 여섯 카메라의 세계좌표, 화각과 촬영 시각을 고정했다. 홀수 키(1·3·5)는 1.333초, 짝수 키(2·4·6)는 3.000초다. 표의 작은 전경과 시점 이름을 누르면 원본 크기로 볼 수 있다.
+We fixed the world coordinates, field of view and capture time for the six original cameras. Odd keys (1, 3, 5) use 1.333 seconds and even keys (2, 4, 6) use 3.000 seconds. Open a thumbnail or view name for the full-resolution capture.
 
-| 단계 | 마을 전경 | 나머지 다섯 시점 |
+| Stage | Village overview | Five other views |
 |---|---|---|
-| xhigh 보존본 | ![xhigh 마을](../../../rustgame_xhigh/docs/buildings/ruin/village.png) | [여울](baseline/shallows.png) · [집](../../../rustgame_xhigh/docs/buildings/ruin/cottage.png) · [헛간](../../../rustgame_xhigh/docs/buildings/ruin/shed.png) · [폐가 내부](../../../rustgame_xhigh/docs/buildings/ruin/ruin.png) · [개울 쪽 외벽](../../../rustgame_xhigh/docs/buildings/ruin/ruin-creek.png) |
-| 물길과 지형 | ![마을 전경](01-channel/village.png) | [여울](01-channel/shallows.png) · [집](01-channel/cottage.png) · [헛간](01-channel/shed.png) · [폐가 내부](01-channel/ruin.png) · [개울 쪽 외벽](01-channel/ruin-creek.png) |
-| 새 건물·폐가·수목 결합 | ![마을 전경](02-models/village.png) | [여울](02-models/shallows.png) · [집](02-models/cottage.png) · [헛간](02-models/shed.png) · [폐가 내부](02-models/ruin.png) · [개울 쪽 외벽](02-models/ruin-creek.png) |
-| 자갈턱·흙둑·건축 노후화 | ![마을 전경](03-banks-and-patina/village.png) | [여울](03-banks-and-patina/shallows.png) · [집](03-banks-and-patina/cottage.png) · [헛간](03-banks-and-patina/shed.png) · [폐가 내부](03-banks-and-patina/ruin.png) · [개울 쪽 외벽](03-banks-and-patina/ruin-creek.png) |
-| 상류의 세 여울·건축 표면·원경 수목 | ![마을 전경](04-spring/village.png) | [여울](04-spring/shallows.png) · [집](04-spring/cottage.png) · [헛간](04-spring/shed.png) · [폐가 내부](04-spring/ruin.png) · [개울 쪽 외벽](04-spring/ruin-creek.png) |
-| 최종 물가·뿌리·바람 | ![마을 전경](05-brookside/village.png) | [여울](05-brookside/shallows.png) · [집](05-brookside/cottage.png) · [헛간](05-brookside/shed.png) · [폐가 내부](05-brookside/ruin.png) · [개울 쪽 외벽](05-brookside/ruin-creek.png) |
+| Archived xhigh build | ![xhigh village](../../../rustgame_xhigh/docs/buildings/ruin/village.png) | [Shallows](baseline/shallows.png) · [Cottage](../../../rustgame_xhigh/docs/buildings/ruin/cottage.png) · [Shed](../../../rustgame_xhigh/docs/buildings/ruin/shed.png) · [Inside the ruin](../../../rustgame_xhigh/docs/buildings/ruin/ruin.png) · [Creek-facing wall](../../../rustgame_xhigh/docs/buildings/ruin/ruin-creek.png) |
+| Channel and terrain | ![Village overview](01-channel/village.png) | [Shallows](01-channel/shallows.png) · [Cottage](01-channel/cottage.png) · [Shed](01-channel/shed.png) · [Inside the ruin](01-channel/ruin.png) · [Creek-facing wall](01-channel/ruin-creek.png) |
+| New buildings, ruin and trees | ![Village overview](02-models/village.png) | [Shallows](02-models/shallows.png) · [Cottage](02-models/cottage.png) · [Shed](02-models/shed.png) · [Inside the ruin](02-models/ruin.png) · [Creek-facing wall](02-models/ruin-creek.png) |
+| Gravel bar, cut bank and weathering | ![Village overview](03-banks-and-patina/village.png) | [Shallows](03-banks-and-patina/shallows.png) · [Cottage](03-banks-and-patina/cottage.png) · [Shed](03-banks-and-patina/shed.png) · [Inside the ruin](03-banks-and-patina/ruin.png) · [Creek-facing wall](03-banks-and-patina/ruin-creek.png) |
+| Three cascades, building surfaces and distant trees | ![Village overview](04-spring/village.png) | [Shallows](04-spring/shallows.png) · [Cottage](04-spring/cottage.png) · [Shed](04-spring/shed.png) · [Inside the ruin](04-spring/ruin.png) · [Creek-facing wall](04-spring/ruin-creek.png) |
+| Final bank, roots and wind | ![Village overview](05-brookside/village.png) | [Shallows](05-brookside/shallows.png) · [Cottage](05-brookside/cottage.png) · [Shed](05-brookside/shed.png) · [Inside the ruin](05-brookside/ruin.png) · [Creek-facing wall](05-brookside/ruin-creek.png) |
 
-## 물길과 지형
+## Channel and terrain
 
-첫 비교에서는 기존 건물을 좌표 기준으로 두고 지형·물·강돌·둑·뿌리·원경을 교체했다. 여울은 수면 아래에서부터 긴 자갈턱으로 올라오고, 반대편 둑의 단면은 짧고 가파르게 끊긴다. 지형을 12.5cm 간격으로 샘플링했으며 뿌리와 바닥 소품은 같은 삼각형 높이를 조회한다. 둑에는 끝이 흙 속으로 잠기는 뿌리와 아랫면이 드러나는 침식층을 넣었다. 마을 뒤로는 서로 다른 거리의 언덕과 수목 군락이 이어진다.
+For the first comparison we kept the buildings as landmarks and replaced the terrain, water, river stones, banks, roots and distant landscape. The shallows rise from the bed into a long gravel bar opposite a short, steep cut bank. Terrain samples are 12.5 cm apart. Roots and ground props query the height of the same terrain triangles. Root tips enter the soil and erosion exposes the underside of the bank. Hills and stands of trees sit at several distances behind the village.
 
-수면에는 굽이를 따라 흐르는 좌표를 새로 깔았다. 물 아래 장면의 굴절, 수심에 따른 색 흡수, 반사와 햇빛 무늬, 바위 뒤쪽에서 갈라지는 물결을 합성한다. 실제 유체 역학 대신 시간에 따라 이동하는 파형을 쓴다. 흙은 내장 이미지 생성 도구로 만든 [고운 황토 표면](../../assets/materials/creek-loam.png)을 입혔다. 생성 기준은 붓자국이 은은한 모래질 양토, 눌린 황토색과 드문 광물 조각, 균일한 조명이었다.
+Water coordinates follow the bend. The shader combines refraction of the submerged scene, depth-dependent absorption, reflections, sunlight patterns and a split wake behind the rock. Travelling waveforms approximate the flow. We used the built-in image generator for the [fine ochre soil texture](../../assets/materials/creek-loam.png), requesting sandy loam with faint brushwork, muted ochre, sparse mineral chips and even lighting.
 
-이 단계의 화면에서 모래와 젖은 자갈의 차이가 보인다. 큰 나무 수관이 집을 가리고, 헛간과 그늘의 색이 가까워지는 부분은 건축·수목을 교체한 뒤 다시 비교한다.
+Dry sand and wet gravel were distinguishable at this stage. A large canopy obscured the cottage and the shed blended into shadow. We revisited both after replacing the buildings and trees.
 
-## 건축과 식생 결합
+## Bringing buildings and vegetation together
 
-집의 둥근 기와가 처마에서 한 장씩 겹치고, 아래로 서까래 끝이 드러난다. 앞벽에는 경첩·손잡이가 달린 판문, 한쪽이 들린 덧문, 흙물이 튄 기단, 군데군데 들뜬 회벽을 만들었다. 통은 휘어진 널과 리벳 철테로, 장작은 갈라진 단면이 드러나도록 다시 만들었다. 헛간은 맞배 정면에 이중문과 경사진 환기 루버를 냈다. 목교는 양쪽 석조 교대와 보 위에 바닥널이 놓이고, 길 쪽 끝에서 흙에 닿는다.
+Rounded tiles overlap individually at the cottage eaves, with rafter ends visible underneath. The front has a plank door with hinges and a handle, a lifted shutter, a mud-spattered plinth and patches of lifting plaster. We built the barrel from curved staves and riveted hoops and exposed the split ends of the firewood. The shed has double doors and angled ventilation slats in its gable. Bridge planks rest on beams and stone abutments on both banks, meeting the dirt path at the end.
 
-다리 옆 폐가는 창 아치와 부서진 박공이 남은 작은 빨래터다. 아치 아래 석조 수조와 쇠펌프가 보이고, 깨진 벽체 위로 속돌과 일부 붙어 있는 지붕틀이 드러난다. 개울 쪽 외벽에서는 배수로와 흙 속으로 잠기는 기단을 볼 수 있다. 양쪽 실루엣은 [다리 쪽](02-models/ruin.png)과 [개울 쪽](02-models/ruin-creek.png)에서 확인할 수 있다.
+The ruin beside the bridge was a small washhouse. A window arch and broken gable survive. Beneath the arch stand a stone trough and an iron pump. The broken wall exposes its rubble core and part of the roof frame. From the creek, the drain and the footing embedded in soil are visible. [Bridge side](02-models/ruin.png) · [Creek side](02-models/ruin-creek.png)
 
-나무는 굽은 가지가 갈라진 자리마다 높이와 폭이 다른 잎 덩이를 붙였다. 풀이 자라는 자리에는 접힌 잎, 흰 꽃과 보랏빛 꽃대가 함께 흔들린다. 맞은편 큰 나무의 밑동이 비탈을 덮던 첫 결합 화면을 보고 나무를 둑 위로 옮겼다. 새 위치에서는 뿌리가 잔디 아래에서 나와 흙 사면을 따라 물가까지 분기한다.
+Leaf clusters of different heights and widths grow around the forks of curved branches. Folded blades sway among white flowers and violet flower spikes. In the first combined view, the far oak’s trunk obscured the slope. Moving the tree up the bank revealed roots branching from beneath the turf down to the water.
 
-원래 여섯 시점에 더해 키 7로 전경 여울과 마을을 함께 내려다볼 수 있다. 비교를 위해 보존본도 같은 카메라로 다시 촬영했다.
+Key 7 adds a view over the foreground shallows toward the village. We also captured the archived scene from this camera.
 
-| 같은 키 7 구도의 xhigh | 새 모델 결합 |
+| Archived xhigh view, key 7 | New models together |
 |---|---|
-| ![여울과 마을 원본](baseline/meadow.png) | ![새 모델의 여울과 마을](02-models/meadow.png) |
+| ![Original shallows and village](baseline/meadow.png) | ![Rebuilt shallows and village](02-models/meadow.png) |
 
-집 창의 풍경은 정적인 채색으로 표현했다. 근접 카메라는 창과 기단 비교를 위해 이전 위치를 유지하므로 지붕 꼭대기가 일부 잘린다. 들판에서 본 물빛은 목표보다 탁하고, 전경에 노출된 모래턱과 긴 물결 반사가 아직 좁다. 다음 비교는 이 부분을 기준으로 삼는다.
+The view in the cottage window is painted and static. The close camera retains its earlier position to compare the window and foundation, cropping part of the roof peak. From the meadow, the water looked cloudier than the target. The exposed sandbar and long reflections were still narrow, which guided the next pass.
 
-그림자는 1536 × 1536 해상도에서 높이를 두 바이트로 보존하고, 가림 여부를 비교한 뒤 주변 샘플을 섞었다. 조립한 정적 메시에서는 위치·색·재질 좌표·바람 값이 모두 같은 정점만 합치고, 카메라 밖 구역은 그리지 않는다. 지붕 끝처럼 면적이 0인 삼각형은 재질 좌표 계산 전에 제외했다. 장면 전체의 유한한 정점과 재질·바람 경계 보존을 검사하는 테스트 두 개를 통과했다. 결합 단계 중간 빌드에서 네 카메라를 각각 18초씩 정지·이동하며 측정한 프레임 시간 중앙값은 모두 16.67ms였고, 이동할 때의 95백분위는 16.76~16.86ms였다.
+The 1536 × 1536 shadow map stores height in two bytes and blends nearby samples after testing occlusion. Static meshes merge vertices only when position, color, material coordinates and wind values match. Off-camera regions are culled. Zero-area triangles, including those at roof tips, are discarded before computing material coordinates. Two tests passed for finite vertices and preservation of material and wind boundaries. In an intermediate build, four cameras were measured for 18 seconds each at rest and in motion. All median frame times were 16.67 ms. Moving 95th percentiles ranged from 16.76 to 16.86 ms.
 
-## 모래턱과 흙둑, 건축의 노후화
+## Sandbar, eroded bank and weathered buildings
 
-[이전 여울과 마을](02-models/meadow.png)에서 가느다랗던 모래턱을 안쪽 굽이까지 넓혔다. 둥글납작한 강돌은 여러 크기로 모이고, 물이 얕아지면 돌빛이 비치다가 같은 바닥이 마른 모래로 드러난다. 물 위 바위의 양 어깨에 닿은 흐름은 하류에서 두 가닥의 거품으로 갈라진다. 굽이 맞은편은 뿌리가 잔디 단면을 지나 침식 홈 사이로 내려온다. 떨어진 흙덩이는 홈 바로 아래에 기울여 놓고 일부에 잔디를 남겼다.
+We widened the narrow bar in the [previous meadow view](02-models/meadow.png) into the inside bend. Groups of flat, rounded stones vary in size. Their colors show through shallow water until the bed emerges as dry sand. Flow around the exposed rock splits into two downstream foam trails. On the outside bend, roots cross the cut turf and descend between erosion hollows. Tilted clods sit directly below, some still carrying grass.
 
-![노출된 모래턱과 침식 둑, 대각선으로 건너는 목교](03-banks-and-patina/meadow.png)
+![Exposed sandbar, eroded bank and diagonal footbridge](03-banks-and-patina/meadow.png)
 
-집을 15도 돌려 기단, 앞벽과 장작간이 함께 보이도록 했다. 지면에 가까운 접촉 그림자에는 실제 주변 표면 높이를 사용한다. 헛간과 목교의 접근로를 지형에 이었고, 다리 끝과 폐가 파편의 틈을 열었다. 폐가의 깨진 회벽은 두께가 있는 단면으로 마무리했고 부서진 창턱, 균열과 드문 잎이 남는다. 고사리 사이에는 명도와 크기가 다른 사초·광엽·꽃 포기를 섞었다. [집 벽](03-banks-and-patina/cottage.png) · [물가 쪽 폐가](03-banks-and-patina/ruin-creek.png)
+We turned the cottage 15 degrees to show its base, front wall and woodshed together. Contact shadows near the ground use actual surrounding surface heights. We joined the shed and bridge approaches to the terrain and opened a gap between the end of the bridge and the rubble. Broken plaster has visible thickness around the ruined sill, cracks and scattered leaves. Sedges, broad leaves and flowers of different sizes and values break up the ferns. [Cottage wall](03-banks-and-patina/cottage.png) · [Creek-facing ruin](03-banks-and-patina/ruin-creek.png)
 
-이 화면에서 전경의 모래는 잘 드러난다. 목표 이미지와 나란히 보면 상류가 어디서 들어오는지와 마을 뒤 수목의 깊이가 약하다. 다음 단계에서 상류 지형과 물의 합류, 원경 수목 실루엣을 다룬다.
+The foreground sand now read clearly. Beside the target, the stream’s point of entry and the depth of the trees behind the village were still indistinct. The next pass addressed the upstream terrain, its junction with the main channel and the silhouettes of distant trees.
 
-## 상류와 마을 뒤의 나무
+## Headwaters and trees behind the village
 
-다리 위쪽에 높이 차가 각각 30cm, 31cm, 13cm인 암반 여울을 냈다. 바위 사이에서 좁아진 흐름은 돌턱을 넘으며 흰 가닥으로 갈라지고 곧 아래의 웅덩이에 합류한다. 상류와 본류가 같은 수면 메시와 강바닥 높이를 쓴다. 물가의 사초는 흙과 일부 암반 윗면에 직접 뿌리를 둔다. 상류가 이전 지형에서 어디에 해당했는지 확인할 수 있도록 세 번째 커밋의 장면도 같은 8번 카메라로 촬영했다.
+Above the bridge, three rock ledges have drops of 30 cm, 31 cm and 13 cm. The flow narrows between rocks, splits into white strands over each lip and rejoins in the pool below. The headwaters share a water mesh and bed heights with the main channel. Sedges root directly in soil and on some rock shelves. We recaptured the third revision with camera 8 to show the same ground before the change.
 
-| 상류 교체 전 | 상류 교체 후 |
+| Original headwaters | Rebuilt headwaters |
 |---|---|
-| ![세 번째 단계 상류](baseline/headwater-before.png) | ![바위와 사초 사이로 흐르는 세 여울](04-spring/headwater.png) |
+| ![Headwaters at stage three](baseline/headwater-before.png) | ![Three cascades among rocks and sedges](04-spring/headwater.png) |
 
-원경 나무는 굽고 갈라지는 가지와 층마다 처지는 잎을 가진 군락으로 다시 만들었다. 가까운 숲과 먼 산의 색 차이를 두었다. [여울과 마을](04-spring/meadow.png) 전경에는 붓꽃처럼 두 줄로 펼쳐지는 넓은 잎, 모래턱에는 작은 포기, 맞은편 흙둑 끝에는 가늘게 늘어지는 풀이 보인다.
+We rebuilt the distant groves with crooked, branching limbs and layers of drooping foliage. Color separates the near woods from distant mountains. In the [shallows and village view](04-spring/meadow.png), broad iris-like leaves fan out in two ranks in the foreground. Small tufts dot the sandbar and thin grasses hang over the far bank.
 
-집에는 상아색 회벽과 빗물이 흘러내린 창턱 자국, 목교에는 판재마다 다른 끝면 나이테, 헛간에는 바깥 널 아래의 은회색 바램을 넣었다. 폐가의 낮은 돌과 벽 틈에 습기가 남고 부러진 기와와 보에서는 절단면이 드러난다. 배수로 길이는 1.735m, 바닥 낙차는 1.016m다. [집](04-spring/cottage.png) · [헛간](04-spring/shed.png) · [폐가](04-spring/ruin.png)
+The cottage gained ivory plaster and rain streaks beneath the sills, the bridge planks individual end-grain rings, and the lower shed boards a silvery gray patina. Damp remains in the ruin’s low stones and wall joints, while broken tiles and beams expose their cross sections. The drain runs 1.735 m with a 1.016 m drop. [Cottage](04-spring/cottage.png) · [Shed](04-spring/shed.png) · [Ruin](04-spring/ruin.png)
 
-수관 근접 고정 시점의 0.18초·2.49초 프레임에서 녹색 수관 픽셀의 69.3%가 4/255 이상 변했고, 비교한 아래쪽 줄기 픽셀 9,844개는 같은 값을 유지했다. 상류에서 본류까지 강바닥이 중심 수면 아래로 이어지는지, 물 렌더가 한 번에 유지되는지까지 포함해 회귀 테스트 세 개를 통과했다.
+Between 0.18 and 2.49 seconds in the fixed canopy close-up, 69.3% of green canopy pixels changed by at least 4/255. All 9,844 sampled pixels on the lower trunk stayed identical. Three regression tests passed, including checks that the bed stays below the centerline water level from the headwaters to the main stream and that the water renders in one batch.
 
-이 단계 중간 결합본의 Windows 실행에서 지형과 마을은 538,831삼각형, 배경은 291,494삼각형, 물은 단일 배치 9,912삼각형이었다. 앞서 사용한 네 시점에서 정지·이동을 각각 18초씩 측정했다. 8개 구간 모두 프레임 시간 중앙값은 16.67ms, 이동 구간의 95백분위는 16.85~16.99ms였다.
+In this intermediate Windows build the terrain and village contained 538,831 triangles, the background 291,494, and the water 9,912 in a single batch. We sampled the same four views for 18 seconds stationary and 18 moving. The median was 16.67 ms in all eight intervals. Moving 95th percentiles ranged from 16.85 to 16.99 ms.
 
-## 낮은 물가에서 본 최종 장면
+## Final scene from the water’s edge
 
-| 승인한 목표 이미지 | 같은 색과 구성을 기준으로 만든 Windows 씬 |
+| Approved target illustration | Windows scene using the target palette and composition |
 |---|---|
-| ![채색 기준](../reference/creek-village-target.png) | ![실제 기본 시점](05-brookside/brookside.png) |
+| ![Color reference](../reference/creek-village-target.png) | ![Default game view](05-brookside/brookside.png) |
 
-| 카메라 | xhigh 보존본 | 직전 단계 | 최종 |
+| Camera | Archived xhigh build | Previous stage | Final |
 |---|---|---|---|
-| 물가 눈높이 · 9 | ![원본 물가](baseline/brookside-xhigh.png) | ![직전 물가](baseline/brookside-before.png) | ![최종 물가](05-brookside/brookside.png) |
-| 맞은편 뿌리 · 0 | ![원본 뿌리](baseline/roots-xhigh.png) | ![직전 뿌리](baseline/roots-before.png) | ![최종 뿌리](05-brookside/roots.png) |
+| Bank at eye level · 9 | ![Original bank](baseline/brookside-xhigh.png) | ![Bank at the previous stage](baseline/brookside-before.png) | ![Final bank](05-brookside/brookside.png) |
+| Roots on the far bank · 0 | ![Original roots view](baseline/roots-xhigh.png) | ![Roots at the previous stage](baseline/roots-before.png) | ![Final roots](05-brookside/roots.png) |
 
-두 카메라의 위치·화각·촬영 시각은 세 열에서 같다. xhigh와 직전 버전은 임시 빌드에 카메라 좌표만 추가해 촬영했다.
+All three columns use identical camera positions, fields of view and capture times for both views. We added only camera coordinates to temporary builds of xhigh and the preceding stage to capture them.
 
-- 전경의 **붓꽃잎과 데이지** 아래로 작은 잔디 섬이 모래에 파고들고, 군락 사이로 빈 모래가 이어진다. 9번 시점에서 큰 잎은 왼쪽 화면 폭의 약 18%까지 뻗는다. 돌과 겹친 포기는 옮겨 20곳의 줄기 밑동이 흙에 닿도록 했다.
-- 참나무 밑동에서 시작한 **굵은 뿌리**는 침식된 홈을 가로지르고, 가는 곁뿌리는 드러난 흙과 자갈 층을 따라 내려간다. 젖은 뿌리 끝은 어둡게, 마른 윗면은 따뜻하게 채색했다. 토사가 떨어진 자리는 흙층 속 잔돌과 일부 잔디가 붙은 흙덩이로 연결했다.
-- **마른 모래와 물속 자갈**은 한 지형 위에 있다. 낮은 각도로 깊은 곳을 볼 때 물속에서 빛이 이동하는 거리를 반영해 더 짙은 청록색이 남는다. 수면 밖으로 나온 낮은 강돌 주변에서는 흰 거품 두 가닥이 하류로 길어진다. 상류에는 돌턱을 넘을 때 일어나는 물방울도 보인다.
-- **헛간의 터**를 46cm 높이고 흙길을 완만하게 굽혀 다리에서 두 건물의 문턱까지 이었다. 집의 기와 끝과 용마루에는 겹침이 보이고, 굴뚝 위로는 그을린 연도가 열려 있다. 회벽 하단의 흙물과 벗겨짐, 드문 덩굴, 폐가의 뒤틀린 보와 기와 조각을 고정 카메라로 비교할 수 있다.
+- Beneath the foreground **iris leaves and daisies**, small islands of turf extend into the sand, leaving open patches between clumps. The largest leaves reach about 18% across the frame from the left in view 9. We moved plants that overlapped rocks so all 20 stem bases meet soil.
+- **Thick oak roots** bridge erosion hollows. Fine lateral roots trail down exposed earth and gravel. Wet tips are dark and dry upper surfaces warm. Small stones in the exposed layers and fallen clods still bearing grass mark where the bank gave way.
+- **Dry sand and submerged gravel** share one terrain surface. Looking into deeper water from a low angle increases the optical path and deepens the teal. Two foam trails extend downstream of a low exposed rock. Upstream, droplets lift off the rock ledges.
+- We raised the **shed site** by 46 cm and curved the dirt path gently from the bridge to both doorsteps. Tiles overlap at the eaves and ridge, and the chimney opens into a soot-darkened flue. Fixed views show mud stains and peeling low on the plaster, sparse vines, twisted beams and broken roof tiles in the ruin.
 
-## 움직임과 실행
+## Movement and running the game
 
-[12초 게임 영상 · 1200 × 800, 24fps](05-brookside/creek-motion.mp4)은 물가 전경, 뿌리, 상류, 참나무 수관을 각 3초씩 같은 자리에서 보여 준다. 지면을 따라 지나가는 한 줄기의 바람이 풀, 가지 끝과 수면의 잔물결을 차례로 움직인다. 네 장면 모두 게임의 실제 프레임으로 촬영했다. 원본 288프레임의 해시가 모두 달랐다. 최종 H.264 파일도 288프레임으로 디코딩됐고, 압축 전 프레임과의 평균 SSIM은 0.9937이었다. 각 시점의 첫 프레임과 2초 뒤를 비교했을 때 RGB 중 한 채널이 4/255 이상 달라진 비율은 물가 표본에서 72.82%, 상류 표본에서 59.91%, 수관 표본에서 55.98%였다. 대표 고정 화면과 영상의 첫 원본 프레임은 960,000픽셀 중 28픽셀에서 한 채널 최대 1/255 차이가 났다.
+The [12-second game film (1200 × 800, 24 fps)](05-brookside/creek-motion.mp4) holds four fixed shots for three seconds each: the bank, roots, headwaters and oak canopy. A gust travels across the ground, moving grass, branch tips and ripples in sequence. All four shots are game frames. Each of the 288 source frames had a unique hash. The H.264 decoded to 288 frames with mean SSIM of 0.9937 against the uncompressed source. Comparing each shot’s first frame with the frame two seconds later, at least one RGB channel changed by 4/255 or more in 72.82% of bank sample pixels, 59.91% upstream and 55.98% in the canopy. The reference still and first source video frame differed in 28 of 960,000 pixels by at most 1/255 per channel.
 
-Windows에서 프로젝트 폴더를 열고 아래 명령으로 실행한다. 오른쪽 마우스 버튼을 누른 채 드래그하면 회전하고 휠로 확대·축소한다.
+On Windows, open the project directory and run the following command. Hold the right mouse button and drag to orbit. Use the wheel to zoom.
 
 ```powershell
 cargo run --release --locked
 ```
 
-| 키 | 카메라 | 키 | 카메라 |
+| Key | Camera | Key | Camera |
 |---|---|---|---|
-| 1 | 마을 전경 | 6 | 개울 쪽 폐가 외벽 |
-| 2 | 다리 아래 여울 | 7 | 초지에서 본 마을 |
-| 3 | 집 정면 | 8 | 세 단의 상류 |
-| 4 | 헛간 입구 | 9 | 물가 눈높이 · 기본 시작 화면 |
-| 5 | 폐가의 세탁소 | 0 | 맞은편 뿌리 |
+| 1 | Village overview | 6 | Creek-facing ruin exterior |
+| 2 | Shallows below the bridge | 7 | Village from the meadow |
+| 3 | Cottage front | 8 | Three upstream ledges |
+| 4 | Shed entrance | 9 | Bank at eye level · Default view |
+| 5 | Ruined washhouse | 0 | Roots on the far bank |
 
-같은 촬영을 재현하려면 `RUSTGAME_CAPTURE_DIR`에 저장 폴더를 지정하고 릴리스 실행 파일에 `--all-views`를 넘긴다. `--motion`은 고정 시간 간격으로 영상 원본 PNG 288장을 쓴다. 최종 확인에 사용한 네 가지 범위는 전경, [여울과 초지](05-brookside/meadow.png), [뿌리 가까이](05-brookside/roots.png), [상류 가까이](05-brookside/headwater.png)다.
+To reproduce the captures, set `RUSTGAME_CAPTURE_DIR` to the output directory and pass `--all-views` to the release executable. With `--motion` it writes 288 source PNGs at fixed time intervals. Final checks covered the overview, [shallows and meadow](05-brookside/meadow.png), [roots close-up](05-brookside/roots.png) and [headwaters close-up](05-brookside/headwater.png).
 
-집·헛간·목교·폐가·나무·풀·바위·둑과 물길의 모델을 Rust에서 새로 생성했다. 카메라 입력과 Macroquad 렌더 기반, 참나무·회벽·벗겨진 칠·석재 네 장의 기존 표면 이미지는 재사용했다. 본류 반사는 낮은 수면을 기준으로 한 평면 반사이며, 낙차와 포말은 절차적 표현이다. 태양의 가림과 접촉 그림자는 모델의 기본 자세에서 계산한다.
+Rust generates the rebuilt cottage, shed, bridge, ruin, trees, grass, rocks, banks and channel. We reused camera input, the Macroquad rendering base and four surface images for oak, plaster, flaking paint and stone. The main channel uses a planar reflection at the lower water level. Drops and foam are procedural. Sun occlusion and contact shadows are calculated with models in their rest pose.
 
-## 최종 검증
+## Final validation
 
-보존본과 다섯 단계의 고정 시점 PNG는 모두 원본 해상도로 열리는지 확인했다. 최종 프로그램을 새 프로세스로 실행해 열 시점을 다시 촬영했다. 여섯 장은 파일 해시까지 일치했다. 나머지 네 장에서는 96만 픽셀 중 3~78픽셀이 채널당 최대 1/255 달랐다.
+All archived and five-stage fixed-camera PNGs opened at native resolution. A fresh process recaptured the ten final views. Six files matched their hashes exactly. In the other four, 3–78 of 960,000 pixels differed by at most 1/255 per channel.
 
-4,357,120바이트의 Windows x64 실행 파일만 별도 폴더에 복사해 열 시점을 모두 재촬영했다. 캡처 옵션 없이 실행한 기본 게임 창도 응답했고 창 닫기로 종료 코드 0을 확인했다. Windows x64 MSVC 릴리스 빌드, `cargo fmt --check`, 모든 대상에 대한 Clippy 경고 엄격 검사와 릴리스 테스트 세 개를 통과했다. 최종 장면의 마을·지형은 568,342삼각형, 하늘·원경은 292,406삼각형, 물은 9,912삼각형이었다. 이 Windows 실행에서 모델 생성, 그림자 준비, 렌더 타깃과 재질 설정까지 걸린 시간은 469ms였다.
+We copied the standalone 4,357,120-byte Windows x64 executable into a separate directory and recaptured all ten views. The default interactive window responded and returned exit code 0 when closed. The Windows x64 MSVC release build, `cargo fmt --check`, Clippy with warnings treated as errors across all targets, and three release tests passed. The final village and terrain contain 568,342 triangles, sky and distant scenery 292,406, and water 9,912. On this Windows run, model generation, shadow preparation, render targets and material setup took 469 ms in total.
 
-각 카메라에서 18초 정지, 18초 회전을 실행했다. 구간마다 처음 2초를 제외한 프레임 간격을 모았다. 이 컴퓨터의 수직 동기화가 켜진 상태에서 측정한 값이다.
+At each camera we recorded 18 seconds at rest and 18 seconds orbiting. Frame intervals exclude the first two seconds of each run. Vertical sync was enabled on the test machine.
 
-| 시점 | 정지 중앙값 / 95백분위 | 이동 중앙값 / 95백분위 |
+| View | Stationary median / 95th percentile | Moving median / 95th percentile |
 |---|---:|---:|
-| 물가 전경 | 16.67 / 16.79ms | 16.67 / 16.78ms |
-| 상류 | 16.67 / 16.88ms | 16.67 / 16.74ms |
-| 뿌리 | 16.67 / 16.86ms | 16.67 / 16.78ms |
-| 참나무 수관 | 16.67 / 16.90ms | 16.67 / 16.76ms |
+| Bank overview | 16.67 / 16.79ms | 16.67 / 16.78ms |
+| Headwaters | 16.67 / 16.88ms | 16.67 / 16.74ms |
+| Roots | 16.67 / 16.86ms | 16.67 / 16.78ms |
+| Oak canopy | 16.67 / 16.90ms | 16.67 / 16.76ms |
 
-| KST | Git 기록 |
+| KST | Git history |
 |---|---|
-| 20:59:59 | `1e376dd` · xhigh 보존 전용 |
-| 21:13:34 | `93db381` · 물길과 지형 |
-| 21:27:29 | `1b7f359` · 마을·폐가·초목 재제작 |
-| 21:41:41 | `2df5713` · 자갈턱·흙둑·노후 표면 |
-| 21:56:27 | `3bf2aa9` · 상류·원경과 건축 마감 |
-| 22:18:31 | 최종 검증 종료 · 전경 초지, 뿌리, 흐름과 바람, 10개 시점 및 영상 |
+| 20:59:59 | `1e376dd` · Archive of xhigh |
+| 21:13:34 | `93db381` · Channel and terrain |
+| 21:27:29 | `1b7f359` · Rebuilt village, ruin and vegetation |
+| 21:41:41 | `2df5713` · Gravel bar, eroded bank and aged surfaces |
+| 21:56:27 | `3bf2aa9` · Headwaters, distant scenery and building finishes |
+| 22:18:31 | Final checks complete · Foreground meadow, roots, current and wind, ten views and film |
 
-작업과 실행 검증은 20:58:22부터 22:18:31 KST까지 80분 9초 진행했다. 마지막 묶음에는 이 보고서와 최종 캡처가 함께 들어간다.
+Production and runtime validation lasted 80 minutes 9 seconds, from 20:58:22 to 22:18:31 KST. The final delivery includes this report and the final captures.
