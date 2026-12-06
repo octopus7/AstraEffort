@@ -65,6 +65,8 @@ UE의 첫 수면 재질은 `SingleLayerWater`와 `Single Layer Water Material Ou
 
 ## 6. 한 줄기의 바람과 그늘 색
 
+최신 낮 장면은 물과 반사를 합성한 표시 RGB(0~1)에 33 × 33 × 33 LUT를 적용한다. 이식할 때 X·Y·Z는 각각 R·G·B이고 DDS의 저장 형식은 RGBA8 UNORM이다. 후처리에서는 입력 색공간을 이 기준에 맞추고 한 번만 조회한다. 9번 카메라의 노출을 고정한 뒤 그늘진 돌, 흰 회벽, 비취색 물길을 원본 캡처와 비교한다. 원본의 추가 차폐 범위는 175cm이며, 처마와 교대의 밝기는 차폐 전후 비교가 기준이다. [3D LUT 원본](../../assets/grading/creek-daylight.dds) · [목표 이미지](color-grade/target.png) · [Windows 결과](color-grade/after.png) · [차폐 비교](color-grade/occlusion.png)
+
 바람은 월드 좌표를 따라 지나간다. `X, Y`는 UE의 변형 전 월드 수평 위치에서 장면 원점을 뺀 뒤 **m로 환산**한 값이고 `t`는 초다. 식재마다 시작 시각을 새로 뽑으면 초원에서 나무까지 바람이 이어지는 모습이 사라진다. [원본 바람 수식](../../src/scene.vert) · [나무 수관](../../src/nature/trees.rs)
 
 ~~~text

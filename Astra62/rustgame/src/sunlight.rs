@@ -1,5 +1,7 @@
 use crate::{geometry::Geometry, terrain::height};
 use macroquad::prelude::*;
+mod sky;
+pub use sky::{SKY_VOLUME, bake_sky_occlusion};
 
 pub const SIDE: usize = 1536;
 const CONTACT: usize = 512;

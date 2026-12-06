@@ -1,5 +1,6 @@
 #version 100
 #ifdef GL_ES
+#extension GL_OES_standard_derivatives : enable
 precision highp float;
 #endif
 varying mediump vec4 paint;
@@ -16,6 +17,9 @@ uniform sampler2D Fieldstone;
 uniform sampler2D Loam;
 uniform sampler2D RootPaint;
 uniform sampler2D LivingBark;
+uniform sampler2D SkyOcclusion;
+uniform vec4 SkyVolume; // voxel count across, slice count, bottom, voxel size
+uniform float LocalAoWeight;
 uniform mat4 RootProjector;
 uniform float RootPaintWeight;
 uniform vec3 BankTreeBase;
@@ -28,6 +32,30 @@ float patchNoise(vec2 p) {
     t=t*t*(3.0-2.0*t);
     return mix(mix(hash(cell),hash(cell+vec2(1,0)),t.x),
                mix(hash(cell+vec2(0,1)),hash(cell+vec2(1,1)),t.x),t.y);
+}
+float skyOcclusion(vec3 world) {
+    float side = SkyVolume.x;
+    vec3 face = cross(dFdx(world), dFdy(world));
+    vec3 normal = face / max(length(face), 0.00000001);
+    world += normal * SkyVolume.w * 0.85;
+    vec3 cell = vec3(world.xz / SkyVolume.w + side * 0.5,
+                     (world.y - SkyVolume.z) / SkyVolume.w) - 0.5;
+    vec3 bounds = vec3(side, side, SkyVolume.y) - 1.0;
+    vec3 edge = min(cell, bounds - cell);
+    float fade = clamp(min(min(edge.x, edge.y), edge.z), 0.0, 1.0);
+    if (fade <= 0.0) return 0.0;
+    float z = floor(cell.z);
+    vec2 pos = (cell.xy + 0.5) / side;
+    vec2 grid = vec2(8.0, ceil(SkyVolume.y / 8.0));
+    vec2 a = vec2(mod(z, grid.x), floor(z / grid.x));
+    vec2 b = vec2(mod(z+1.0, grid.x), floor((z+1.0) / grid.x));
+    vec4 shelter = mix(texture2D(SkyOcclusion, (a + pos) / grid),
+                       texture2D(SkyOcclusion, (b + pos) / grid), fract(cell.z));
+    vec4 lobes = max(vec4(normal.x, -normal.x, normal.z, -normal.z), 0.0)
+        + 0.25 * abs(normal.y);
+    // A vertical face also receives diffuse bounce from the ground.
+    float skyFraction = mix(0.43, 1.0, abs(normal.y));
+    return fade * skyFraction * dot(shelter, lobes) / max(dot(lobes, vec4(1.0)), 0.0001);
 }
 // All patterns are anchored in face coordinates (metres). The damp line is
 // measured from the surrounding land rather than from the building origin.
@@ -208,12 +236,14 @@ void main() {
     color=mix(bounce,color,visibility);
     float elevation=sunCoord.z*255.0/28.0-1.;
     vec2 local=sunCoord.xy-vec2(0.64,-0.38)*elevation/32.;
+    vec3 lightLoss = vec3(0.0);
     if(all(greaterThan(local,vec2(0.18))) && all(lessThan(local,vec2(0.82)))) {
         vec2 contact=texture2D(CanopyShadow,local).ba;
         float clearance=elevation-(contact.y*5.-1.5);
         float occlusion=contact.x*(1.-smoothstep(0.015,0.69,clearance));
-        color*=1.-occlusion*vec3(0.51,0.49,0.46);
+        lightLoss = occlusion * vec3(0.51,0.49,0.46);
     }
+    color *= 1.0 - lightLoss;
     // Restrain colour in contact shadows and give sunlit chalk, foliage and
     // sand the warm high values of the painted reference.
     float lightness=dot(color,vec3(0.213,0.715,0.072));
@@ -221,6 +251,14 @@ void main() {
     float exposed=0.43+0.57*visibility;
     color=mix(vec3(lightness),color,0.98+0.19*daylight*exposed);
     color+=vec3(0.124,0.111,0.081)*daylight*exposed;
+    if (LocalAoWeight > 0.0) {
+        vec2 groundPos = (local - 0.5) * 32.0;
+        float shelter = skyOcclusion(vec3(groundPos.x, elevation, groundPos.y));
+        float skyShare = mix(0.15, 0.54, 1.0 - visibility);
+        vec3 skyLoss = shelter * skyShare * vec3(0.68, 0.61, 0.54);
+        // Only the portion of skylight not already removed by ground contact.
+        color *= (1.0 - max(lightLoss, skyLoss)) / (1.0 - lightLoss);
+    }
     vec2 site=abs((local-0.5)*32.);
     float aerial=smoothstep(14.,57.,max(site.x,site.y));
     color=mix(color,vec3(0.63,0.76,0.78),0.65*aerial);

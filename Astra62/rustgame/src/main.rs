@@ -3,6 +3,7 @@
 mod bank;
 mod creepers;
 mod geometry;
+mod grading;
 mod horizon;
 mod nature;
 mod ruin;
@@ -69,6 +70,8 @@ fn material(fragment: &str, transparent: bool) -> Material {
                     UniformDesc::new("RootPaintWeight", UniformType::Float1),
                     UniformDesc::new("BankTreeBase", UniformType::Float3),
                     UniformDesc::new("ShadowSize", UniformType::Float1),
+                    UniformDesc::new("SkyVolume", UniformType::Float4),
+                    UniformDesc::new("LocalAoWeight", UniformType::Float1),
                 ]
             },
             textures: if transparent {
@@ -83,6 +86,7 @@ fn material(fragment: &str, transparent: bool) -> Material {
                     "Loam".into(),
                     "RootPaint".into(),
                     "LivingBark".into(),
+                    "SkyOcclusion".into(),
                 ]
             },
         },
@@ -316,6 +320,7 @@ async fn main() {
     );
     let solid = material(include_str!("land.frag"), false);
     let stream = material(include_str!("water.frag"), true);
+    let grade = grading::DaylightGrade::new();
     let mut rng = Rng::new(48175);
     let mut land = terrain::build();
     village::build(&mut land, &mut rng);
@@ -324,6 +329,9 @@ async fn main() {
     bank::build(&mut land);
     // Macroquad materials retain the raw GPU ID; keep a texture owner alive.
     let shadows = sunlight::bake(&land);
+    let sky_occlusion = sunlight::bake_sky_occlusion(&land);
+    solid.set_texture("SkyOcclusion", sky_occlusion.clone());
+    solid.set_uniform("SkyVolume", sunlight::SKY_VOLUME);
     solid.set_texture("CanopyShadow", shadows.clone());
     stream.set_texture("CanopyShadow", shadows.clone());
     solid.set_uniform("ShadowSize", sunlight::SIDE as f32);
@@ -402,6 +410,8 @@ async fn main() {
     const SHOT_FRAMES: usize = MOVIE_FPS * 3;
     let shots: [fn() -> View; 4] = [View::brookside, View::roots, View::headwater, View::crown];
     let movie = flag("--motion");
+    let mut graded = !flag("--no-grade");
+    let mut local_ao = !flag("--no-local-ao");
     let marks = if flag("--all-views") {
         &MARKS[..]
     } else if flag("--hero-view") {
@@ -428,6 +438,13 @@ async fn main() {
         } else {
             seconds += get_frame_time().min(0.1);
             view.input(mouse, now);
+            if is_key_pressed(KeyCode::G) {
+                graded = !graded;
+            }
+            if is_key_pressed(KeyCode::O) {
+                local_ao = !local_ao;
+                reflected_view = None;
+            }
         }
         mouse = now;
         let camera = view.camera();
@@ -437,6 +454,7 @@ async fn main() {
             .normalize_or_zero()
             .dot((root_camera.position - root_camera.target).normalize());
         solid.set_uniform("RootPaintWeight", terrain::smooth(0.82, 0.98, alignment));
+        solid.set_uniform("LocalAoWeight", if local_ao { 1.0_f32 } else { 0.0 });
         if reflected_view != Some(view_key) || seconds - last_reflection >= 0.16 {
             let mut mirror = view.camera();
             mirror.position.y = 0.012 - mirror.position.y;
@@ -468,6 +486,9 @@ async fn main() {
         water.draw();
         gl_use_default_material();
         set_default_camera();
+        if graded {
+            grade.draw();
+        }
         if let Some(dir) = &capture {
             let filename = if movie {
                 format!("frame-{index:04}.png")

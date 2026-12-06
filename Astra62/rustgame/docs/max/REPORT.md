@@ -2,6 +2,20 @@
 
 [English](REPORT.md) · [한국어](REPORT_ko.md) · [日本語](REPORT_ja.md)
 
+## Daylight colour grade
+
+The brookside camera provided the reference frame. The generated look cools shaded stone toward slate blue, brings out coral in the roof and jade in the deeper current, and keeps the shallows sandy. The game applies the grade once after water, refraction and reflections are composed. Near-white glints and flower petals have a separate highlight roll-off.
+
+![Original game, generated colour target and final game, left to right](color-grade/comparison.jpg)
+
+Camera 9, 44° vertical field of view, 1.333 seconds. Both game captures are 1200 × 800. The 1536 × 1024 generated target repainted some branches and the earth visible behind the bridge. That earth remains brighter in the game. After area-resampling the target to game resolution, the median CIELAB ΔE76 across 15,000 eight-by-eight-pixel RGB averages fell from **9.71 to 6.01**. [Original capture](color-grade/before.png) · [Generated target](color-grade/target.png) · [Final Windows capture](color-grade/after.png)
+
+The grading asset is a **33 × 33 × 33 DDS Texture3D** in RGBA8 UNORM. Red runs along X, green along Y and blue along Z. The game embeds the DDS and places its slices in a 1089 × 33 atlas for trilinear sampling in Macroquad. All 35,937 texels survived a Direct3D 11 volume upload and readback byte for byte. The Python baker contains the editable palette. [3D LUT](../../assets/grading/creek-daylight.dds) · [Palette and baker](../../tools/bake_daylight_lut.py)
+
+The Windows framebuffer was also compared with an independent trilinear lookup of the DDS. Across the ten original views and after resizing the window to 960 × 540, the mean absolute channel difference was at most 0.26 on the 0–255 scale.
+
+For the eaves and bridge abutments, the renderer bakes nearby opaque triangles in 12 upward directions into a world-space volume at 15 cm spacing. The surface normal selects the incoming directions, with a 1.75 m reach. Moving leaves and water are excluded as blockers. All ten preset cameras were captured. **G** toggles the grade and **O** toggles the added sky occlusion. Captures accept `--no-grade` and `--no-local-ao`. [Matched crops with the same grade, sky occlusion off on the left and on at right](color-grade/occlusion.png)
+
 ## Joining the bank oak to its roots
 
 The five main roots now emerge lower and turn outward from inside the trunk. Around their junction, both meshes sample the same bark coordinates and shading. The painted bank texture returns gradually farther down each root. [Same-camera crop, before on the left and after on the right](root-collar-comparison.png)
