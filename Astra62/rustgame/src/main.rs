@@ -97,7 +97,7 @@ struct Mark {
     seconds: f32,
     view: fn() -> View,
 }
-const MARKS: [Mark; 8] = [
+const MARKS: [Mark; 10] = [
     Mark {
         key: KeyCode::Key1,
         filename: "village.png",
@@ -146,8 +146,44 @@ const MARKS: [Mark; 8] = [
         seconds: 3.,
         view: View::headwater,
     },
+    Mark {
+        key: KeyCode::Key9,
+        filename: "brookside.png",
+        seconds: 16. / 12.,
+        view: View::brookside,
+    },
+    Mark {
+        key: KeyCode::Key0,
+        filename: "roots.png",
+        seconds: 3.,
+        view: View::roots,
+    },
 ];
 impl View {
+    fn crown() -> Self {
+        Self {
+            target: vec3(6.94, 4.90, -0.54),
+            distance: 6.20,
+            yaw: -0.67,
+            elevation: 0.15,
+        }
+    }
+    fn brookside() -> Self {
+        Self {
+            target: vec3(1.32, 0.94, -0.83),
+            distance: 10.30376,
+            yaw: 0.33663,
+            elevation: 0.14021,
+        }
+    }
+    fn roots() -> Self {
+        Self {
+            target: vec3(6.16, 0.60, 0.60),
+            distance: 4.18,
+            yaw: -0.21,
+            elevation: 0.29,
+        }
+    }
     fn headwater() -> Self {
         Self {
             target: vec3(-8.64, 0.45, -2.62),
@@ -312,20 +348,29 @@ async fn main() {
     stream.set_uniform("StreamRock", terrain::stream_rock());
     let mut last_reflection = -1.;
     let mut reflected_view = None;
-    let mut view = View::village();
+    let mut view = View::brookside();
     let mut mouse = Vec2::from(mouse_position());
     let mut seconds = 0.;
     // Reuse the interactive presets, renderer and original preview timestamps.
     let capture = std::env::var_os("RUSTGAME_CAPTURE_DIR").map(std::path::PathBuf::from);
+    if let Some(dir) = &capture {
+        std::fs::create_dir_all(dir).expect("create screenshot directory");
+    }
     let mut index = 0;
     let args: Vec<_> = std::env::args().collect();
     let flag = |name: &str| args.iter().any(|a| a == name);
+    const MOVIE_FPS: usize = 24;
+    const SHOT_FRAMES: usize = MOVIE_FPS * 3;
+    let shots: [fn() -> View; 4] = [View::brookside, View::roots, View::headwater, View::crown];
+    let movie = flag("--motion");
     let marks = if flag("--all-views") {
         &MARKS[..]
     } else if flag("--hero-view") {
         &MARKS[6..7]
     } else if flag("--headwater-view") {
         &MARKS[7..8]
+    } else if flag("--brookside-view") {
+        &MARKS[8..10]
     } else if flag("--ruin-view") {
         &MARKS[4..6]
     } else if flag("--building-views") {
@@ -335,7 +380,10 @@ async fn main() {
     };
     loop {
         let now = Vec2::from(mouse_position());
-        if capture.is_some() {
+        if capture.is_some() && movie {
+            view = shots[index / SHOT_FRAMES]();
+            seconds = 16. / 12. + index as f32 / MOVIE_FPS as f32;
+        } else if capture.is_some() {
             view = (marks[index].view)();
             seconds = marks[index].seconds;
         } else {
@@ -369,7 +417,7 @@ async fn main() {
         gl_use_material(&solid);
         hills.draw(&camera);
         land.draw(&camera);
-        water::wind_leaves(seconds).draw();
+        water::airborne(seconds).draw();
         stream.set_uniform("Seconds", seconds);
         stream.set_uniform("Viewport", viewport);
         stream.set_uniform("Eye", camera.position);
@@ -378,14 +426,20 @@ async fn main() {
         gl_use_default_material();
         set_default_camera();
         if let Some(dir) = &capture {
-            std::fs::create_dir_all(dir).expect("create screenshot directory");
-            get_screen_data().export_png(
-                dir.join(marks[index].filename)
-                    .to_str()
-                    .expect("UTF-8 screenshot path"),
-            );
+            let filename = if movie {
+                format!("frame-{index:04}.png")
+            } else {
+                marks[index].filename.into()
+            };
+            get_screen_data()
+                .export_png(dir.join(filename).to_str().expect("UTF-8 screenshot path"));
             index += 1;
-            if index == marks.len() {
+            let total = if movie {
+                shots.len() * SHOT_FRAMES
+            } else {
+                marks.len()
+            };
+            if index == total {
                 break;
             }
         }

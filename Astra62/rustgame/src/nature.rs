@@ -18,6 +18,10 @@ fn by_house(local: Vec2) -> Vec2 {
     HOUSE + Mat2::from_angle(HOUSE_YAW) * local
 }
 
+fn rooted_bar(p: Vec2) -> bool {
+    open_ground(p, 0.065) && height(p.x, p.y) > 0.085 && grass_cover(p.x, p.y) > 0.29
+}
+
 // Survey the actual turf mask. The inner bend can retreat well beyond the
 // waterline, and the two banks do not have the same slope or soil.
 fn grass_margin(x: f32, near: bool, coverage: f32) -> Option<Vec2> {

@@ -13,7 +13,7 @@ fn every_scene_pass_has_finite_geometry() {
         ("village", scene),
         ("hills", horizon::build()),
         ("stream", water::build()),
-        ("gust", water::wind_leaves(1.333)),
+        ("wind and spray", water::airborne(1.333)),
     ] {
         assert!(!mesh.meshes().is_empty(), "{name} is empty");
         for part in mesh.meshes() {

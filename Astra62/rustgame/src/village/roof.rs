@@ -42,7 +42,8 @@ fn shingle(
     use crate::geometry::vert;
     let width = tile.right - tile.left;
     let course = tile.foot - tile.head;
-    let roll = if shake { 0.009 } else { 0.020 };
+    let gauge = (course / 0.40).clamp(0.55, 1.);
+    let roll = if shake { 0.009 } else { 0.027 * gauge };
     let at = |x: f32, t: f32| {
         let shoulder = (2. * x - 1.).abs();
         let round = (1. - shoulder.powi(2)).max(0.).sqrt();
@@ -50,6 +51,7 @@ fn shingle(
             0.012 * (seed + x * 6.).sin()
         } else {
             0.092 * round - 0.015 * shoulder.powi(4)
+                + gauge * (0.014 * (seed * 4.73).sin() + 0.016 * (x - 0.5) * (seed * 1.82).cos())
         };
         let chip = if !shake && seed > 8.65 {
             0.035 * (1. - ((x - 0.69).abs() / 0.12).min(1.))
@@ -61,7 +63,14 @@ fn shingle(
         let u = tile.left + width * (x + (0.5 - x) * ease * end_shape);
         let v = tile.head + course * t + (toe - chip) * end_shape;
         let camber = roll * (1. - shoulder.powi(2)) + 0.005 * (seed * 11.3 + 2.8 * x).sin();
-        roof.point(u, v * side) + Vec3::Y * (0.040 + 0.031 * t + camber)
+        // Peg-hung clay pitches up on the tile below it. This exposes a real
+        // fired edge and leaves a narrow air gap under the lapped end.
+        let bed = if shake {
+            0.040 + 0.031 * t
+        } else {
+            0.019 + 0.087 * gauge * t
+        };
+        roof.point(u, v * side) + Vec3::Y * (bed + camber)
     };
     let face_vertex = |x: f32, t: f32| {
         let p = at(x, t);
@@ -82,14 +91,24 @@ fn shingle(
                 0.052 * t + 0.043 * (0.87 - x).max(0.) * t,
             )
         };
-        vert(p, tint(lit(wash, n), glaze), 0.)
+        let overlap = if shake {
+            1.
+        } else {
+            0.886 + 0.114 * crate::terrain::smooth(0.22, 0.70, t)
+        };
+        vert(p, tint(lit(wash, n), glaze * overlap), 0.)
     };
     let columns = if shake { 4 } else { 8 };
+    let bands: &[(f32, f32)] = if shake {
+        &[(0., 0.62), (0.62, 0.87), (0.87, 1.)]
+    } else {
+        &[(0., 0.37), (0.37, 0.70), (0.70, 0.89), (0.89, 1.)]
+    };
     let draw = |g: &mut Geometry| {
         for k in 0..columns {
             let x = k as f32 / columns as f32;
             let nx = (k + 1) as f32 / columns as f32;
-            for (t, nt) in [(0., 0.62), (0.62, 0.87), (0.87, 1.)] {
+            for &(t, nt) in bands {
                 let a = face_vertex(x, t);
                 let b = face_vertex(nx, t);
                 let c = face_vertex(nx, nt);
@@ -98,11 +117,20 @@ fn shingle(
                 g.tri([a, c, d]);
             }
             let (a, b) = (at(x, 1.), at(nx, 1.));
-            let thickness = if shake { 0.023 } else { 0.031 };
+            let thickness = if shake {
+                0.023
+            } else {
+                (0.049 + 0.005 * (seed + x * 2.2).sin()) * gauge
+            };
             let outward = roof.across * side;
-            let bevel = outward * 0.005 - Vec3::Y * 0.009;
+            let bevel = outward * 0.0055 - Vec3::Y * 0.009;
             let drop = Vec3::Y * thickness;
-            let rim = mix(color, rgb(0xf0b089), if shake { 0.025 } else { 0.13 });
+            let rim = mix(color, rgb(0xeeae85), if shake { 0.025 } else { 0.18 });
+            let clay_edge = if shake {
+                tint(rim, 0.93)
+            } else {
+                mix(color, rgb(0x9b503e), 0.47)
+            };
             g.quad(
                 a,
                 b,
@@ -110,13 +138,24 @@ fn shingle(
                 a + bevel,
                 lit(rim, outward * 0.55 + Vec3::Y * 0.82),
             );
-            g.quad(
-                a + bevel,
-                b + bevel,
-                b - drop,
-                a - drop,
-                lit(tint(rim, 0.93), outward),
-            );
+            let upper_edge = lit(mix(clay_edge, rim, 0.26), outward + Vec3::Y * 0.19);
+            let lower_edge = tint(lit(clay_edge, outward - Vec3::Y * 0.22), 0.91);
+            let al = vert(a - drop, lower_edge, 0.);
+            let bl = vert(b - drop, lower_edge, 0.);
+            let ah = vert(a + bevel, upper_edge, 0.);
+            let bh = vert(b + bevel, upper_edge, 0.);
+            g.tri([ah, bh, bl]);
+            g.tri([ah, bl, al]);
+            if !shake {
+                let tuck = outward * (-0.049 * gauge) + Vec3::Y * (0.013 * gauge);
+                g.quad(
+                    a - drop,
+                    b - drop,
+                    b - drop + tuck,
+                    a - drop + tuck,
+                    lit(tint(clay_edge, 0.78), -Vec3::Y),
+                );
+            }
             if k == 0 || k + 1 == columns {
                 let edge = if k == 0 { x } else { nx };
                 let sign = if k == 0 { -1. } else { 1. };
@@ -235,11 +274,14 @@ pub(super) fn lay(g: &mut Geometry, roof: Roof, shake: bool, rng: &mut Rng) {
                 let color = if shake {
                     mix(rgb(0xaa7951), rgb(0xd2a376), warm * 0.83)
                 } else {
-                    let clay = mix(rgb(0xc96b4c), rgb(0xe98c63), warm);
+                    let kiln = 0.19
+                        + 0.54 * warm
+                        + 0.23 * (0.5 + 0.5 * (left * 1.38 - row as f32 * 0.65).cos());
+                    let clay = mix(rgb(0xbc604b), rgb(0xe48461), kiln);
                     mix(
                         clay,
                         rgb(0xf2ad7e),
-                        0.10 + 0.11 * (left * 1.7 + row as f32 * 0.37).sin(),
+                        0.065 + 0.060 * (left * 1.7 + row as f32 * 0.37).sin(),
                     )
                 };
                 shingle(
@@ -267,15 +309,16 @@ pub(super) fn lay(g: &mut Geometry, roof: Roof, shake: bool, rng: &mut Rng) {
         let a = -half - 0.025 + 2. * half * i as f32 / pieces as f32;
         let b = -half + 0.025 + 2. * half * (i + 1) as f32 / pieces as f32;
         let cap = mix(
-            rgb(if shake { 0x936846 } else { 0xc86b4d }),
-            rgb(if shake { 0xcf966b } else { 0xe89a70 }),
+            rgb(if shake { 0x936846 } else { 0xb9604b }),
+            rgb(if shake { 0xcf966b } else { 0xd58263 }),
             rng.range(0.30, 0.90),
         );
         let point = |u: f32, k: usize, size: f32| {
             let t = std::f32::consts::PI * k as f32 / 6.;
+            let skirt = if shake { 0. } else { 0.105 };
             roof.point(u, 0.)
                 + roof.across * (0.134 * t.cos() * size)
-                + Vec3::Y * (0.059 + 0.115 * t.sin() * size)
+                + Vec3::Y * (0.059 + 0.115 * t.sin() * size - skirt * t.cos().powi(2))
         };
         g.surfaced(if shake { Finish::Timber } else { Finish::Tile }, |g| {
             for k in 0..6 {
@@ -285,12 +328,34 @@ pub(super) fn lay(g: &mut Geometry, roof: Roof, shake: bool, rng: &mut Rng) {
                 let s = point(b, k, 1.);
                 let n = roof.across * ((k as f32 + 0.5) * std::f32::consts::PI / 6.).cos()
                     + Vec3::Y * ((k as f32 + 0.5) * std::f32::consts::PI / 6.).sin();
-                g.quad(p, q, r, s, lit(cap, n));
+                if shake {
+                    g.quad(p, q, r, s, lit(cap, n));
+                } else {
+                    let first = point(b - 0.043, k, 0.967);
+                    let next = point(b - 0.043, k + 1, 0.967);
+                    let lip = point(b - 0.013, k, 1.085);
+                    let lip_next = point(b - 0.013, k + 1, 1.085);
+                    g.quad(p, q, next, first, lit(cap, n));
+                    g.quad(
+                        first,
+                        next,
+                        lip_next,
+                        lip,
+                        lit(tint(cap, 1.018), n - roof.along * 0.25),
+                    );
+                    g.quad(
+                        lip,
+                        lip_next,
+                        r,
+                        s,
+                        lit(tint(cap, 0.88), n + roof.along * 0.40),
+                    );
+                }
                 g.face(
                     roof.point(b, 0.) + Vec3::Y * 0.055,
                     s,
                     r,
-                    lit(tint(cap, 0.90), roof.along),
+                    lit(tint(cap, if shake { 0.90 } else { 0.82 }), roof.along),
                 );
                 if i == 0 {
                     g.face(

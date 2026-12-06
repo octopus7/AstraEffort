@@ -10,6 +10,11 @@ pub fn house_local(p: Vec2) -> Vec2 {
     Mat2::from_angle(-HOUSE_YAW) * (p - HOUSE)
 }
 pub const SHED: Vec2 = vec2(-4.0, -7.65);
+// The material and the rooted plants share these four pockets on the gravel bar.
+pub const BAR_IRIS: Vec2 = vec2(1.07, 5.88);
+pub const BAR_SEDGE: Vec2 = vec2(-0.34, 4.67);
+pub const BAR_DAISY: Vec2 = vec2(1.28, 5.43);
+pub const BAR_GRASS: Vec2 = vec2(-0.45, 3.63);
 pub const BANK_TREE: Vec2 = vec2(6.48, -0.49);
 pub const TREES: [(f32, f32, f32); 7] = [
     (BANK_TREE.x, BANK_TREE.y, 1.06),
@@ -90,6 +95,32 @@ pub fn shore_distance(x: f32, z: f32) -> f32 {
 pub fn point_bar(x: f32) -> f32 {
     smooth(-5.85, -0.15, x) * (1. - smooth(5.0, 9.3, x))
 }
+/// Scour takes fine soil out from beneath the far bank's root mat.
+pub fn root_hollow(x: f32, z: f32) -> f32 {
+    if !(3.65..8.48).contains(&x) {
+        return 0.;
+    }
+    let inset = creek(x) - bank_width(x, false) - z;
+    let band = smooth(0.21, 0.44, inset) * (1. - smooth(0.66, 0.94, inset));
+    if band <= 0. {
+        return 0.;
+    }
+    let drift = 0.09 * (inset * 7.4 + x * 2.1).sin();
+    let lobes = [
+        (4.45, 0.45, 0.17),
+        (5.35, 0.52, 0.21),
+        (6.44, 0.49, 0.23),
+        (7.59, 0.60, 0.16),
+    ];
+    let cut = lobes
+        .into_iter()
+        .map(|(cx, width, depth)| {
+            let u = (x + drift - cx) / width;
+            depth * (1. - smooth(0.23, 1., u.abs()))
+        })
+        .fold(0., f32::max);
+    band * cut
+}
 /// Water and bed use the same folded rock ledges above the bridge.
 /// The offsets across the channel break up the lip of each drop.
 pub fn spring_course(x: f32, z: f32) -> f32 {
@@ -149,7 +180,9 @@ fn bank_surface(x: f32, z: f32) -> f32 {
     };
     let ripple = (0.055 * broad + 0.048 * fine) * smooth(0., 0.41, edge);
     let elevation = (0.42 + 0.28 * mottling(p * 0.19)) * smooth(2.1, 8.4, edge);
-    let zbase = h + ripple + elevation;
+    let shoulder = (p - SHED) / vec2(2.82, 2.61);
+    let rise = 0.47 * (-0.72 * shoulder.length_squared()).exp() * smooth(0.78, 2.25, edge);
+    let zbase = h + ripple + elevation + rise - root_hollow(x, z);
     // Small graded pads where cottage foundations and barn feet meet the meadow.
     let pad =
         |site: Vec2, half: Vec2| 1. - smooth(0., 0.64, ((p - site).abs() - half).max_element());
@@ -160,7 +193,7 @@ fn bank_surface(x: f32, z: f32) -> f32 {
             (house_local(p).abs() - vec2(1.91, 1.38)).max_element(),
         );
     let barn = pad(SHED, vec2(1.08, 0.86));
-    zbase + (1.04 - zbase) * house + (1.08 - zbase) * barn
+    zbase + (1.04 - zbase) * house + (1.54 - zbase) * barn
 }
 fn levels() -> &'static [f32] {
     LEVELS.get_or_init(|| {
@@ -206,14 +239,16 @@ fn segment(p: Vec2, a: Vec2, b: Vec2) -> f32 {
 }
 pub fn path_dist(x: f32, z: f32) -> f32 {
     let p = vec2(x, z);
-    const SEGMENTS: [(Vec2, Vec2); 7] = [
+    const SEGMENTS: [(Vec2, Vec2); 9] = [
         (vec2(-9.87, 7.0), vec2(-6.48, 3.46)),
         (vec2(-6.48, 3.46), vec2(-4.797, 1.251)),
         (vec2(-3.393, -4.034), vec2(-2.52, -4.12)),
-        (vec2(-2.52, -4.12), vec2(-0.57, -3.33)),
-        (vec2(-0.57, -3.33), vec2(1.74, -3.49)),
-        (vec2(-2.52, -4.12), vec2(-3.26, -5.41)),
-        (vec2(-3.26, -5.41), vec2(-4.01, -6.77)),
+        (vec2(-2.52, -4.12), vec2(-1.82, -3.72)),
+        (vec2(-1.82, -3.72), vec2(-0.42, -3.13)),
+        (vec2(-0.42, -3.13), vec2(1.74, -3.49)),
+        (vec2(-2.52, -4.12), vec2(-2.88, -4.89)),
+        (vec2(-2.88, -4.89), vec2(-3.77, -5.61)),
+        (vec2(-3.77, -5.61), vec2(-3.98, -6.49)),
     ];
     SEGMENTS
         .iter()
@@ -229,8 +264,27 @@ pub fn grass_cover(x: f32, z: f32) -> f32 {
     } else {
         0.69 + 0.15 * (x * 0.94).sin()
     };
-    let margin = shore_distance(x, z) - threshold + fleck;
-    smooth(-0.13, 0.29, margin) * smooth(0.36, 0.69, path_dist(x, z) + 0.44 * fleck)
+    let distance = shore_distance(x, z);
+    let margin = distance - threshold + fleck;
+    let mut sward = smooth(-0.13, 0.29, margin);
+    if !near {
+        sward *= 1. - 0.96 * smooth(0.021, 0.11, root_hollow(x, z));
+    }
+    // Colonies advance onto the upper point bar around established roots.
+    // Their broken edges leave channels of bare sand between the tussocks.
+    if near && x > -1.5 && x < 2.1 && distance > 0.35 {
+        for (center, radii) in [
+            (BAR_IRIS, vec2(0.54, 0.36)),
+            (BAR_SEDGE, vec2(0.42, 0.29)),
+            (BAR_DAISY, vec2(0.28, 0.19)),
+            (BAR_GRASS, vec2(0.24, 0.16)),
+        ] {
+            let q = (p - center) / radii;
+            let rim = q.length() + 0.32 * (mottling(p * 11.7) - 0.5) + 0.16 * q.x * q.y;
+            sward = sward.max(0.89 * (1. - smooth(0.24, 1.33, rim)));
+        }
+    }
+    sward * smooth(0.36, 0.69, path_dist(x, z) + 0.44 * fleck)
 }
 pub fn under_building(x: f32, z: f32) -> bool {
     let p = vec2(x, z);
@@ -249,11 +303,21 @@ pub fn build() -> Geometry {
             let normal = vec3(-grad.x, 1., -grad.y).normalize();
             let stain = mottling(p * 1.71) * 0.33 + mottling(p * 0.43) * 0.67;
             let grass = mix(rgb(0x759849), rgb(0xc4ca65), stain);
-            let humid = 1. - smooth(-0.06, 0.26, h + 0.05 * (stain - 0.5));
+            let above_water = h - water_level(p.x, p.y);
+            let humid = 1. - smooth(-0.06, 0.26, above_water + 0.05 * (stain - 0.5));
             let sand = mix(rgb(0xc88e60), rgb(0xf7cf90), stain);
             let mut soil = mix(sand, rgb(0xab875d), humid * (0.22 + 0.40 * stain));
             let scarp = smooth(0.28, 1.1, grad.length()) * (1. - turf);
             soil = mix(soil, mix(rgb(0x92644b), rgb(0xbe9167), stain), scarp * 0.82);
+            let recess = smooth(0.029, 0.17, root_hollow(p.x, p.y));
+            soil = mix(
+                soil,
+                mix(rgb(0x84614f), rgb(0xac8265), stain),
+                0.64 * recess,
+            );
+            let worn = (1. - smooth(0.16, 0.49, path_dist(p.x, p.y) + 0.12 * (stain - 0.5)))
+                * smooth(0.22, 0.61, above_water);
+            soil = mix(soil, mix(rgb(0xc79371), rgb(0xe2bc92), stain), worn * 0.74);
             let color = lit(mix(soil, grass, turf), normal);
             let mut v = vert(vec3(p.x, h, p.y), color, 0.);
             let lens = 0.36
@@ -263,7 +327,11 @@ pub fn build() -> Geometry {
                         0.73,
                         mottling(vec2(p.x * 0.79 - p.y * 0.23, p.y * 1.76)),
                     );
-            let gravel = (1. - smooth(-0.13, 0.28, h + 0.13 * (stain - 0.5))) * (1. - scarp) * lens;
+            let shelf = 0.42 + 0.58 * smooth(-0.52, -0.21, above_water);
+            let gravel = (1. - smooth(-0.13, 0.28, above_water + 0.13 * (stain - 0.5)))
+                * (1. - scarp)
+                * lens
+                * shelf;
             v.normal.x = 1. + gravel;
             v.normal.y = scarp;
             v.normal.z = turf;

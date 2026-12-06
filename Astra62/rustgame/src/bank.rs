@@ -22,8 +22,8 @@ pub fn riverstone(g: &mut Geometry, p: Vec3, size: Vec3, yaw: f32, seed: f32, c:
             (-0.27, 0.71, -0.27),
             (0.02, 0.95, 0.08),
             (0.45, 0.99, 0.47),
-            (0.78, 0.64, 0.85),
-            (0.94, 0.19, 0.98),
+            (0.76, 0.72, 0.85),
+            (0.92, 0.32, 0.98),
         ][ring];
         let q = a + seed + 0.048 * (3. * a + seed * 1.7).sin() + ring as f32 * 0.016;
         let outline = 1. + 0.074 * (3. * a + seed).sin() + 0.047 * (5. * a + seed * 2.).cos();
@@ -32,7 +32,7 @@ pub fn riverstone(g: &mut Geometry, p: Vec3, size: Vec3, yaw: f32, seed: f32, c:
         let dz = silhouette(q.sin());
         let loc = p
             + (axes[0] * size.x * dx + axes[1] * size.z * dz) * radius * outline
-            + Vec3::Y * size.y * (height + 0.11 * dx + 0.048 * (a * 2. + seed).sin());
+            + Vec3::Y * size.y * (height + radius * (0.093 * dx + 0.042 * (a * 2. + seed).sin()));
         let normal = (axes[0] * (dx / size.x) + axes[1] * (dz / size.z)).normalize_or_zero()
             * (1.0_f32 - tilt * tilt).sqrt()
             + Vec3::Y * tilt;
@@ -47,6 +47,8 @@ pub fn riverstone(g: &mut Geometry, p: Vec3, size: Vec3, yaw: f32, seed: f32, c:
             let mut out = vert(v, lit(c, n.lerp(plane, 0.25)), 0.);
             out.uv = vec2(v.x * 0.77 + v.z * 0.36, v.z + v.y * 0.81) + seed;
             out.normal.x = -7.;
+            out.normal.y = n.y.max(0.);
+            out.normal.z = water_level(v.x, v.z);
             out
         }));
     };
@@ -73,10 +75,10 @@ fn stones(g: &mut Geometry, rng: &mut Rng) {
     riverstone(
         g,
         vec3(anchor.x, bed + 0.02, anchor.y),
-        vec3(0.50, 0.23 - bed, 0.37),
+        vec3(0.46, 0.145 - bed, 0.34),
         -0.29,
         3.4,
-        rgb(0xb8a48e),
+        rgb(0xc4b3a6),
     );
     // Cobbles settle in diagonal lenses through the bar. Test each stone's
     // bed against its neighbours so larger stones do not stack or form a rim.
@@ -212,6 +214,23 @@ fn cut(g: &mut Geometry, x0: f32, span: f32, phase: f32) {
     for k in 0..32 {
         let a = section(k);
         let b = section(k + 1);
+        if x0 > 3. && (k * 11) % 19 < 3 && root_hollow(a[2].x, a[2].z) > 0.013 {
+            // Fine torn feeders hang from the underside of the exposed sod.
+            for j in 0..2 {
+                let seed = (k * 7 + j * 13) as f32 + phase;
+                let root = a[2].lerp(b[2], 0.23 + 0.48 * j as f32);
+                let bend = root + vec3(0.023 * seed.cos(), -0.046, 0.017);
+                let tip = bend
+                    + vec3(
+                        0.047 * (seed * 1.31).sin(),
+                        -0.053 - 0.058 * seed.sin().abs(),
+                        0.018,
+                    );
+                let color = mix(rgb(0x74513c), rgb(0xb08b62), 0.52 + 0.35 * seed.sin());
+                g.branch(root, bend, 0.007, 0.0047, color);
+                g.branch(bend, tip, 0.0048, 0.0015, color);
+            }
+        }
         for j in 0..4 {
             let tone = tint(
                 rgb(row_color[j]),
@@ -312,6 +331,70 @@ fn slumps(g: &mut Geometry) {
         }
     }
 }
+fn scarp_gravel(g: &mut Geometry) {
+    let mut rng = Rng::new(0x194264);
+    // Flattened pebbles crop out of two discontinuous gravel lenses below
+    // the root mat. Recess their backs into the surveyed bank face.
+    for (center, span, base_y) in [
+        (3.48, 0.89, 0.24),
+        (5.32, 0.98, 0.33),
+        (6.46, 0.77, 0.46),
+        (7.69, 0.58, 0.27),
+        (-1.4, 0.76, 0.36),
+    ] {
+        for _ in 0..29 {
+            let along = (rng.unit() + rng.unit() - 1.) * span;
+            let x = center + along;
+            let y = base_y + 0.062 * (along * 4.3 + center).sin() + rng.range(-0.065, 0.066);
+            let r = rng.range(0.021, 0.073) * (1. - 0.32 * along.abs() / span);
+            let mut seat = point_on_scarp(x, y);
+            seat.z -= r * 0.35;
+            let tone = mix(rgb(0x9c785b), rgb(0xd2b697), rng.unit());
+            riverstone(
+                g,
+                seat,
+                vec3(r * 1.26, r * 0.66, r * 0.71),
+                rng.range(-0.75, 0.75),
+                rng.range(0., 6.2),
+                tone,
+            );
+        }
+    }
+}
+fn path_stones(g: &mut Geometry) {
+    let mut rng = Rng::new(0x09da4);
+    for (x, z, size) in [
+        (-3.52, -5.47, 0.17),
+        (-3.65, -5.78, 0.12),
+        (-3.86, -6.02, 0.14),
+        (-2.85, -4.91, 0.10),
+        (-1.86, -3.85, 0.15),
+        (-1.27, -3.55, 0.13),
+        (-0.41, -3.20, 0.16),
+        (0.35, -3.34, 0.12),
+    ] {
+        for i in 0..4 {
+            let p = if i == 0 {
+                vec2(x, z)
+            } else {
+                vec2(x + rng.range(-0.27, 0.27), z + rng.range(-0.22, 0.22))
+            };
+            let r = if i == 0 {
+                size
+            } else {
+                rng.range(0.025, 0.063)
+            };
+            riverstone(
+                g,
+                vec3(p.x, height(p.x, p.y) - 0.094 * r, p.y),
+                vec3(r * 1.26, r * 0.26, r * 0.76),
+                rng.range(-1., 1.),
+                rng.range(0., 5.),
+                mix(rgb(0xb1a088), rgb(0xd0bda0), rng.unit()),
+            );
+        }
+    }
+}
 fn root_path(a: Vec2, b: Vec2, c: Vec2, d: Vec2, t: f32) -> Vec2 {
     let s = 1. - t;
     a * (s * s * s) + b * (3. * s * s * t) + c * (3. * s * t * t) + d * (t * t * t)
@@ -337,7 +420,11 @@ fn root_strand(
             )
             .normalize();
             let lift = 0.19 + 0.22 * (9. * t + seed).sin();
-            let surface = local + radius * lift * (1. - t) / bed_normal.y.max(0.48) - 0.030 * t * t;
+            // Thick buttresses bridge narrow scours. Their fine lateral roots
+            // still touch the eroded surface exposed beneath them.
+            let span = root_hollow(p.x, p.y) * smooth(0.04, 0.185, radius) * 0.85;
+            let surface =
+                local + span + radius * lift * (1. - t) / bed_normal.y.max(0.48) - 0.030 * t * t;
             vec3(
                 p.x,
                 surface
@@ -364,19 +451,24 @@ fn root_strand(
         side = (side - tangent * tangent.dot(side)).normalize();
         let top = side.cross(tangent).normalize();
         let girth = radius * (1. - t).powf(0.67) + 0.004;
+        let buttress = smooth(0.09, 0.19, radius) * (1. - smooth(0.02, 0.43, t));
         let ring: [(Vec3, Color); 10] = std::array::from_fn(|k| {
             let a = k as f32 * TAU / 10.;
             let n = side * a.cos() + top * a.sin();
             let flute =
                 1. + 0.12 * (a * 3. + 1.1 * t + seed).sin() + 0.075 * (a * 5. - 2.4 * t).cos();
             let loc = p
-                + (side * a.cos() * 1.12
-                    + top * a.sin() * (0.69 + 0.32 * (1. - smooth(0., 0.25, t))))
+                + (side * a.cos() * (1.12 + buttress * (0.25 - 0.26 * a.sin()))
+                    + top
+                        * a.sin()
+                        * (0.69
+                            + 0.32 * (1. - smooth(0., 0.25, t))
+                            + 0.61 * buttress * a.sin().max(0.)))
                     * girth
                     * flute;
             let c = mix(
-                rgb(0x765640),
-                rgb(0xb88c5e),
+                rgb(0x77543d),
+                rgb(0xd2a06d),
                 0.43 + 0.26 * (a * 3. + seed + t).sin() + 0.12 * (a * 5. + t * 2.).cos(),
             );
             (loc, lit(c, n))
@@ -387,8 +479,8 @@ fn root_strand(
                 let j = (k + 1) % 10;
                 let bark = |pair: (Vec3, Color), u: f32, l: f32| {
                     let mut v = vert(pair.0, pair.1, 0.);
-                    v.uv = vec2(u + seed, l);
-                    v.normal.x = -8.;
+                    v.uv = vec2(u + seed, l * (1.60 + radius * 7.3));
+                    v.normal.x = -11.;
                     v
                 };
                 let u = k as f32 / 10.;
@@ -412,23 +504,23 @@ fn roots(g: &mut Geometry) {
     let tree = BANK_TREE;
     let base = height(tree.x, tree.y);
     for (dx, bow, radius, high, phase) in [
-        (-3.02, -0.42, 0.225, 0.74, 0.1),
+        (-3.02, -0.42, 0.225, 0.74, 0.1_f32),
         (-1.52, 0.21, 0.197, 0.63, 2.5),
         (-0.35, -0.24, 0.158, 0.51, 4.7),
         (1.33, 0.38, 0.226, 0.77, 0.8),
         (2.26, 0.28, 0.125, 0.50, 3.2),
     ] {
         let x = tree.x + dx;
-        let target = vec2(x, shore(x) + 0.29);
+        let target = vec2(x, shore(x) + 0.24 + 0.19 * phase.cos());
         let dir = (target - tree).normalize();
         let start = tree + dir * 0.045;
         let path = [
             start,
             tree + dir * 0.57 + dir.perp() * bow,
-            vec2(x - bow, shore(x) - 0.60),
+            vec2(x - bow + 0.17 * (2.2 * phase).cos(), shore(x) - 0.60),
             target,
         ];
-        let spine = root_strand(g, path, base + high * 0.58, radius, phase);
+        let spine = root_strand(g, path, base + high * 0.80, radius, phase);
         for (idx, spread) in [(8, -0.65), (14, 0.39)] {
             let p = spine[idx];
             let q = vec2(p.x, p.z);
@@ -469,11 +561,14 @@ pub fn build(g: &mut Geometry) {
         (0.71, 2.06, 1.9),
         (3.62, 1.60, 4.1),
         (5.5, 2.76, 0.9),
+        (7.31, 1.51, 3.67),
     ] {
         cut(g, x, span, p);
     }
     stones(g, &mut Rng::new(0xc0401));
     headwater::build(g);
     slumps(g);
+    scarp_gravel(g);
+    path_stones(g);
     roots(g);
 }

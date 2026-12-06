@@ -60,15 +60,56 @@ pub fn build() -> Geometry {
     sheet
 }
 
-pub fn wind_leaves(time: f32) -> Geometry {
+fn spring_spray(g: &mut Geometry, time: f32) {
+    for (j, lip) in [-7.56, -8.62, -9.49].into_iter().enumerate() {
+        for i in 0..11 {
+            let seed = (i * 19 + j * 11) as f32;
+            let t = (time * (1.33 + 0.32 * seed.cos()) + seed * 0.731).fract();
+            let cross = 0.29 * (seed * 5.13).sin() + 0.037 * (time * 2.1 + seed).sin();
+            let start = lip - 0.13 * cross - 0.071 * (cross * 4.8 + 0.6).sin();
+            let x = start + 0.18 * t;
+            let z = creek(x) + cross + 0.06 * (seed * 1.7).sin() * t;
+            let arc = 4. * t * (1. - t);
+            let y = water_level(x, z) + arc * (0.065 + 0.070 * seed.sin().abs());
+            let p = vec3(x, y, z);
+            let radius = arc * (0.005 + 0.007 * seed.cos().abs());
+            let axis = vec3(0.18, (1. - 2. * t) * 0.43, 0.06 * seed.sin()).normalize();
+            let side = axis.cross(Vec3::Z).normalize() * radius;
+            let forward = axis.cross(side);
+            let top = p + axis * radius * 1.8;
+            let foot = p - axis * radius * 1.5;
+            let ring = [p + side, p + forward, p - side, p - forward];
+            let tint = mix(
+                rgb(0x9dbfb7),
+                rgb(0xf4f4d8),
+                0.5 + 0.45 * (time * 4.4 + seed).cos(),
+            );
+            for k in 0..4 {
+                g.face(top, ring[k], ring[(k + 1) % 4], tint);
+                g.face(
+                    foot,
+                    ring[(k + 1) % 4],
+                    ring[k],
+                    crate::geometry::tint(tint, 0.87),
+                );
+            }
+        }
+    }
+}
+
+pub fn airborne(time: f32) -> Geometry {
     let mut air = Geometry::default();
-    for i in 0..26 {
+    spring_spray(&mut air, time);
+    for i in 0..33 {
         let n = i as f32;
         let start = vec2(
             -9.2 + (n * 4.849).rem_euclid(16.1),
             -8.7 + (n * 7.312).rem_euclid(17.),
         );
-        let phase = (time * 1.39 - start.x * 0.90 - start.y * 0.38 + n.sin() * 0.37)
+        // Release from the same front that bends the grass and crowns.
+        let phase = (time * 1.43 - start.x * 0.90 - start.y * 0.39
+            + 0.43 * (start.y * 0.48 + time * 0.27).sin()
+            + n.sin() * 0.17)
             .rem_euclid(std::f32::consts::TAU);
         let t = phase / 2.42;
         if t > 1. {
@@ -83,7 +124,8 @@ pub fn wind_leaves(time: f32) -> Geometry {
         if q.abs().max_element() > EDGE || under_building(q.x, q.y) || crate::ruin::inside(q, 0.) {
             continue;
         }
-        let p = vec3(q.x, height(q.x, q.y).max(0.) + 0.16 + 0.46 * fan, q.y);
+        let floor = height(q.x, q.y).max(water_level(q.x, q.y));
+        let p = vec3(q.x, floor + 0.12 + (0.30 + 0.18 * n.cos().abs()) * fan, q.y);
         let angle = time * 3.6 + n;
         let long = vec3(0.80, 0.46 * angle.cos(), 0.34) * 0.061 * fan;
         let w = vec3(-0.31, angle.sin() * 0.82, angle.cos()) * 0.027 * fan;
@@ -93,6 +135,15 @@ pub fn wind_leaves(time: f32) -> Geometry {
         air.face(spine, p + w, p + long, c);
         air.face(p - long, spine, p - w, tint(c, 0.81));
         air.face(spine, p + long, p - w, tint(c, 0.81));
+        if i % 3 == 0 {
+            // A few paired winged seeds turn over as the gust overtakes the bank.
+            let nut = p - long * 0.84;
+            let tip = nut - long * 0.53 + w * 1.65 + Vec3::Y * (0.017 * angle.cos() * fan);
+            let ridge = nut.lerp(tip, 0.53) + Vec3::Y * 0.004 * fan;
+            let lamp = tint(rgb(0xd2bd80), 0.86 + 0.14 * angle.sin());
+            air.face(nut, ridge + w * 0.39, tip, lamp);
+            air.face(nut, tip, ridge - w * 0.35, tint(lamp, 0.82));
+        }
     }
     air
 }

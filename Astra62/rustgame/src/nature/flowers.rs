@@ -21,7 +21,7 @@ fn ray_flower(
         let cross = side * -a.sin() + up * a.cos();
         let w = radius * (if gold { 0.30 } else { 0.235 });
         let l = radius * rng.range(0.89, 1.08);
-        let mid = p + dir * l * 0.69 + axis * l * 0.07;
+        let mid = p + dir * l * 0.67 + axis * l * 0.065;
         let end = p + dir * l - axis * l * 0.06;
         let inner = if gold { rgb(0xf4b84e) } else { rgb(0xebdfa2) };
         let outer = if gold { rgb(0xffda66) } else { rgb(0xfffae3) };
@@ -29,11 +29,20 @@ fn ray_flower(
         let base = v(p + dir * l * 0.15, inner);
         let a = v(mid - cross * w, outer);
         let b = v(mid + cross * w * 0.96, tint(outer, 0.95));
-        let point_a = v(end - cross * w * 0.48, outer);
-        let point_b = v(end + cross * w * 0.42, outer);
-        g.tri([base, a, b]);
-        g.tri([a, point_a, point_b]);
-        g.tri([a, point_b, b]);
+        let crease = v(mid + axis * l * 0.037, mix(inner, outer, 0.79));
+        let point_a = v(end - dir * l * 0.061 - cross * w * 0.74, outer);
+        let point_b = v(end - dir * l * 0.044 + cross * w * 0.62, outer);
+        let apex = v(end + dir * l * 0.008, outer);
+        for (from, to) in [
+            (base, a),
+            (a, point_a),
+            (point_a, apex),
+            (apex, point_b),
+            (point_b, b),
+            (b, base),
+        ] {
+            g.tri([crease, from, to]);
+        }
     }
     let center = vert(p + axis * radius * 0.16, rgb(0xffda63), sway);
     let rim = |i: usize| {
@@ -276,5 +285,30 @@ pub(super) fn build(g: &mut Geometry, rng: &mut Rng) {
         (vec2(-2.39, 4.36), Daisy, 6, 0.35, 0.22, 0.28),
     ] {
         patch(g, center, species, count, vec2(x, z), h, rng);
+    }
+    // Flowering stems occupy the sheltered side of each small turf island.
+    // Widely spaced crowns leave clear sand between these groups.
+    let mut bar = Rng::new(28_913);
+    for (p, h) in [
+        (BAR_DAISY + vec2(0.186, 0.094), 0.36),
+        (BAR_DAISY + vec2(0.13, 0.061), 0.28),
+        (BAR_DAISY + vec2(-0.043, -0.063), 0.41),
+        (BAR_IRIS + vec2(0.25, -0.074), 0.43),
+        (BAR_IRIS + vec2(0.106, -0.048), 0.33),
+        (BAR_GRASS + vec2(-0.074, 0.012), 0.23),
+    ] {
+        if rooted_bar(p) {
+            daisy(g, soil(p) - Vec3::Y * 0.021, h, false, &mut bar);
+        }
+    }
+    for (offset, h) in [
+        (vec2(-0.035, -0.037), 0.66),
+        (vec2(0.14, 0.069), 0.53),
+        (vec2(-0.16, 0.065), 0.44),
+    ] {
+        let p = BAR_SEDGE + offset;
+        if rooted_bar(p) {
+            lupine(g, soil(p) - Vec3::Y * 0.023, h, &mut bar);
+        }
     }
 }

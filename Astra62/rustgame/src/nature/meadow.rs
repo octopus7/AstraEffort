@@ -304,7 +304,7 @@ fn fine_blade(g: &mut Geometry, root: Vec3, dir: Vec3, h: f32, tones: Grass, rng
 
 // Sword leaves are two-ranked. Each leaf opens in the plane of a flat fan,
 // with the longest blades inside and shorter arcing blades on the outside.
-fn iris_fan(g: &mut Geometry, p: Vec2, angle: f32, size: f32, rng: &mut Rng) {
+fn iris_fan(g: &mut Geometry, p: Vec2, angle: f32, size: f32, sweep: f32, rng: &mut Rng) {
     if !open_ground(p, 0.11) || grass_cover(p.x, p.y) < 0.34 {
         return;
     }
@@ -316,16 +316,19 @@ fn iris_fan(g: &mut Geometry, p: Vec2, angle: f32, size: f32, rng: &mut Rng) {
         let flank = hand.abs();
         let row = if i % 2 == 0 { 1. } else { -1. };
         let h = size * (1.05 - 0.46 * flank) * rng.range(0.89, 1.08);
-        let span = size * (hand * 0.74 + 0.22 + rng.range(-0.08, 0.08));
+        let span = size * (hand * 0.74 + 0.22 + 0.40 * sweep + rng.range(-0.08, 0.08));
         let push = size * (rng.range(-0.09, 0.15) + row * 0.11);
         let foot_at = p
             + vec2(fan.x, fan.z) * hand * size * 0.105
             + vec2(front.x, front.z) * row * size * 0.027;
         let root = soil(foot_at) - Vec3::Y * 0.048;
-        let p1 = root + Vec3::Y * h * 0.50 + fan * span * 0.035;
-        let p2 =
-            root + Vec3::Y * h * (1.08 + flank * 0.095) + fan * span * 0.54 + front * push * 0.58;
-        let end = root + Vec3::Y * h * (1.13 - 0.45 * flank) + fan * span + front * push;
+        let p1 = root + Vec3::Y * h * 0.50 + fan * span * (0.035 + 0.11 * sweep);
+        let p2 = root
+            + Vec3::Y * h * (1.08 + flank * 0.095 - 0.070 * sweep)
+            + fan * span * 0.54
+            + front * push * 0.58;
+        let end =
+            root + Vec3::Y * h * (1.13 - (0.45 - 0.13 * sweep) * flank) + fan * span + front * push;
         let curve = |t: f32| {
             let u = 1. - t;
             root * u.powi(3) + p1 * (3. * u * u * t) + p2 * (3. * u * t * t) + end * t.powi(3)
@@ -335,14 +338,30 @@ fn iris_fan(g: &mut Geometry, p: Vec2, angle: f32, size: f32, rng: &mut Rng) {
         let gold = mix(sun.middle, rgb(0xc7cc53), light);
         let cool = mix(rgb(0x528842), sun.middle, 0.46 + 0.21 * row);
         let mut prev = [vert(root, sun.root, 0.); 3];
-        for &(t, w) in &[
-            (0., 0.39),
-            (0.17, 0.86),
-            (0.39, 1.),
-            (0.61, 0.89),
-            (0.79, 0.57),
-            (0.91, 0.28),
-        ] {
+        let sections: &[(f32, f32)] = if size > 0.62 {
+            &[
+                (0., 0.39),
+                (0.12, 0.75),
+                (0.25, 0.96),
+                (0.39, 1.),
+                (0.51, 0.96),
+                (0.63, 0.82),
+                (0.74, 0.64),
+                (0.83, 0.44),
+                (0.90, 0.26),
+                (0.96, 0.12),
+            ]
+        } else {
+            &[
+                (0., 0.39),
+                (0.17, 0.86),
+                (0.39, 1.),
+                (0.61, 0.89),
+                (0.79, 0.57),
+                (0.91, 0.28),
+            ]
+        };
+        for &(t, w) in sections {
             let axis = (curve(t + 0.009) - curve(t)).normalize();
             let side = front.cross(axis).normalize();
             let twist = row * (0.07 + 0.28 * t * t);
@@ -409,6 +428,122 @@ fn trailing_blade(g: &mut Geometry, root: Vec3, end: Vec3, shape: LeafShape, c: 
     let tip = vert(end, tint(c, 1.015), 0.10);
     g.tri([last[0], tip, last[1]]);
     g.tri([last[1], tip, last[2]]);
+}
+
+// Three narrow seed spikes hang from one arched sedge culm. They show above
+// the sword leaves along the gravel bar and bend with the finer grass blades.
+fn sedge_culm(g: &mut Geometry, root: Vec3, heading: f32, h: f32, rng: &mut Rng) {
+    let dir = horizontal(heading);
+    let side = horizontal(heading + PI * 0.5);
+    let shoulder = root + (Vec3::Y * 0.63 + dir * 0.09) * h;
+    let bow = root + (Vec3::Y * 0.93 + dir * 0.29) * h;
+    let tip = root + (Vec3::Y * 0.98 + dir * 0.53) * h;
+    let greens = grass_paint(vec2(root.x, root.z), true);
+    let culm = mix(greens.middle, rgb(0xc5ba68), 0.45);
+    let ripple = h * 0.26;
+    for (a, b, r, w) in [
+        (root, shoulder, vec2(0.0074, 0.0065), vec2(0., 0.27)),
+        (shoulder, bow, vec2(0.0065, 0.0045), vec2(0.27, 0.77)),
+        (bow, tip, vec2(0.0045, 0.0028), vec2(0.77, 1.)),
+    ] {
+        stem(g, a, b, r, culm, w * ripple);
+    }
+    let chaff = mix(greens.middle, rgb(0xc5a566), rng.range(0.40, 0.72));
+    for j in 0..3 {
+        let loc = 0.04 + j as f32 * 0.46;
+        let start = bow.lerp(tip, loc);
+        let sign = if j == 1 { -1. } else { 1. };
+        let lateral = dir * (0.42 + 0.39 * loc) + side * sign * (0.51 - 0.27 * loc);
+        let throat = start + (lateral - Vec3::Y * 0.21) * h * 0.10;
+        let end = throat + (lateral * 0.32 - Vec3::Y) * h * (0.15 - 0.05 * loc);
+        let middle = throat.lerp(end, 0.39);
+        let w = ripple * (0.77 + 0.23 * loc);
+        stem(
+            g,
+            start,
+            throat,
+            vec2(0.0037, 0.0027),
+            culm,
+            vec2(w, w + 0.003),
+        );
+        stem(
+            g,
+            throat,
+            middle,
+            vec2(0.0027, 0.012) * h,
+            chaff,
+            vec2(w + 0.003, w + 0.007),
+        );
+        stem(
+            g,
+            middle,
+            end,
+            vec2(0.012, 0.0014) * h,
+            tint(chaff, 0.95),
+            vec2(w + 0.007, w + 0.011),
+        );
+    }
+}
+
+fn bar_plants(g: &mut Geometry) {
+    let mut rng = Rng::new(470_231);
+    for (p, angle, size, sweep) in [
+        (BAR_IRIS + vec2(-0.14, 0.07), -0.06, 0.92, 0.76),
+        (BAR_IRIS + vec2(0.050, 0.031), 0.49, 0.72, 0.68),
+        (BAR_IRIS + vec2(-0.012, -0.068), -0.44, 0.54, 0.38),
+        (BAR_DAISY + vec2(-0.127, -0.10), 0.26, 0.38, 0.42),
+        (BAR_SEDGE + vec2(-0.17, 0.04), 0.68, 0.45, 0.19),
+    ] {
+        if rooted_bar(p) {
+            iris_fan(g, p, angle, size, sweep, &mut rng);
+        }
+    }
+    for (p, size, culms) in [
+        (BAR_IRIS + vec2(0.21, -0.015), 0.34, 3),
+        (BAR_DAISY + vec2(0.079, -0.018), 0.29, 1),
+        (BAR_SEDGE + vec2(0.092, 0.043), 0.39, 4),
+        (BAR_SEDGE + vec2(-0.087, -0.10), 0.27, 2),
+        (BAR_GRASS + vec2(0.035, -0.015), 0.26, 2),
+        (vec2(-2.14, 2.96), 0.25, 3),
+    ] {
+        if !rooted_bar(p) {
+            continue;
+        }
+        tussock(g, p, size, false, &mut rng);
+        let turn = rng.range(-PI, PI);
+        for j in 0..culms {
+            let dir = turn + j as f32 * 2.40;
+            let foot = soil(p + vec2(dir.cos(), dir.sin()) * size * 0.11) - Vec3::Y * 0.017;
+            sedge_culm(g, foot, dir, size * rng.range(1.34, 1.94), &mut rng);
+        }
+    }
+    for (p, extent, count) in [
+        (BAR_IRIS, vec2(0.48, 0.30), 32),
+        (BAR_DAISY, vec2(0.25, 0.16), 13),
+        (BAR_SEDGE, vec2(0.37, 0.25), 21),
+        (BAR_GRASS, vec2(0.21, 0.13), 9),
+    ] {
+        let paint = grass_paint(p, true);
+        for i in 0..count {
+            let a = i as f32 * 2.40 + rng.range(-0.28, 0.28);
+            let node = p + vec2(a.cos(), a.sin()) * extent * rng.unit().sqrt();
+            if !rooted_bar(node) {
+                continue;
+            }
+            let radius = (node - p).length();
+            let h = rng.range(0.10, 0.20) * (1.08 - radius * 0.65);
+            let colors = Grass {
+                root: mix(paint.root, rgb(0x596647), 0.22),
+                middle: mix(paint.root, paint.middle, rng.range(0.42, 0.86)),
+                tip: mix(paint.middle, paint.tip, 0.51),
+            };
+            let ground = soil(node) - Vec3::Y * 0.013;
+            for j in 0..4 {
+                let axis = horizontal(a + j as f32 * 1.61 + rng.range(-0.26, 0.26));
+                fine_blade(g, ground, axis, h * rng.range(0.69, 1.24), colors, &mut rng);
+            }
+        }
+    }
 }
 
 fn low_meadow(g: &mut Geometry, rng: &mut Rng) {
@@ -599,7 +734,7 @@ pub(super) fn build(g: &mut Geometry, rng: &mut Rng) {
         (3.92, 7.47, 0.22, 0.61),
         (4.19, 7.38, 0.73, 0.43),
     ] {
-        iris_fan(g, vec2(x, z), a, s, rng);
+        iris_fan(g, vec2(x, z), a, s, 0., rng);
     }
     // Isolated early colonists anchor on the dry upper part of the point bar.
     // The surrounding gravel stays visible between their widely spaced roots.
@@ -698,4 +833,5 @@ pub(super) fn build(g: &mut Geometry, rng: &mut Rng) {
     ] {
         shrub(g, p, s, rng);
     }
+    bar_plants(g);
 }

@@ -84,7 +84,7 @@ vec3 buildingSurface(vec3 base,vec2 p,float h,float finish) {
 // Jitter and rotate each stone independently. The same deposit extends through
 // the waterline, so the underwater pattern stays fixed when the current moves.
 vec3 gravel(vec2 pos,vec3 sand,float coverage) {
-    vec2 grid=pos*vec2(6.8,8.4);
+    vec2 grid=pos*vec2(5.28,7.04);
     grid+=0.21*vec2(sin(pos.y*5.1+pos.x),cos(pos.x*4.4));
     vec2 cell=floor(grid), local=fract(grid);
     float best=2.0, tone=0.0, light=0.0;
@@ -95,21 +95,46 @@ vec3 gravel(vec2 pos,vec3 sand,float coverage) {
         vec2 d=local-offset-0.18-0.64*vec2(seed,hash(id+9.1));
         float turn=hash(id+1.2)*3.14;
         d=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*d;
-        vec2 q=d*vec2(1.0,1.5+0.55*seed)/(0.27+0.34*hash(id+3.3));
-        float radius=length(q);
+        vec2 q=d*vec2(1.0,1.30+0.73*seed)/(0.22+0.44*hash(id+3.3));
+        vec2 square=abs(q);
+        float radius=mix(length(q),max(square.x,square.y)+0.23*min(square.x,square.y),0.62*hash(id-2.3));
+        radius+=0.035*sin(q.x*5.+q.y*4.+seed*8.);
         if(radius<best){best=radius;tone=seed;light=clamp(0.64-0.36*q.x+0.26*q.y,0.0,1.0);}
     }
     float island=0.70+0.22*sin(pos.x*2.2+sin(pos.y*3.2))+0.08*cos(pos.y*4.3);
     float edge=smoothstep(0.10,0.75,coverage)*island;
-    vec3 stone=mix(vec3(0.59,0.46,0.38),vec3(0.91,0.80,0.61),tone)*(0.84+0.22*light);
+    vec3 stone=mix(vec3(0.57,0.51,0.46),vec3(0.90,0.78,0.61),tone);
+    stone=mix(stone,vec3(0.74,0.58,0.52),0.43*smoothstep(0.3,0.6,sin(tone*21.)));
+    stone*=0.79+0.27*light+0.046*(1.-smoothstep(0.38,0.88,best));
     vec3 base=sand*(1.0-0.14*edge*(1.0-smoothstep(0.78,1.18,best)));
     return mix(base,stone,edge*(1.0-smoothstep(0.76,1.00,best)));
 }
 void main() {
+    if(grain < -11.5) {
+        vec3 ray=normalize(vec3(uv.x,depth,uv.y));
+        float height=clamp(ray.y,0.0,1.0);
+        vec3 sky=mix(vec3(0.84,0.88,0.83),vec3(0.43,0.70,0.86),smoothstep(-0.06,0.63,height));
+        vec2 dome=ray.xz/(0.32+height)*1.96;
+        float broad=patchNoise(dome*2.22+vec2(2.8,1.3));
+        float tuft=0.62*broad+0.24*patchNoise(dome*5.3)+0.14*patchNoise(dome*13.7);
+        float cloud=smoothstep(0.53,0.65,tuft)*smoothstep(0.018,0.15,height);
+        vec3 vapor=mix(vec3(0.79,0.84,0.85),vec3(1.0,0.965,0.88),smoothstep(0.49,0.72,tuft));
+        gl_FragColor=vec4(mix(sky,vapor,cloud*0.80),1.0);
+        return;
+    }
     if(Reflecting>0.5 && sunCoord.z<1.006*28.0/255.0) discard;
     float visibility=sunVisibility(sunCoord.xy,sunCoord.z*255.0/28.0-1.);
     vec3 color=paint.rgb;
-    if(grain< -9.5) {
+    if(grain< -10.5) {
+        float elevation=sunCoord.z*255.0/28.0-1.;
+        float low=1.-smoothstep(-0.015,0.33,elevation);
+        float curl=patchNoise(vec2(uv.x*5.7,uv.y*1.3));
+        float fiber=patchNoise(vec2(uv.x*78.+curl*3.8+sin(uv.y*3.2)*0.81,uv.y*2.8));
+        float seam=smoothstep(0.57,0.88,fiber)*(0.39+0.61*patchNoise(uv*vec2(24.3,4.3)));
+        color*=1.05-0.27*seam+0.13*(curl-0.5);
+        color+=vec3(0.045,0.033,0.018)*smoothstep(0.22,0.39,fiber)*(1.-smoothstep(0.40,0.54,fiber));
+        color=mix(color,color*vec3(0.78,0.76,0.78),low);
+    } else if(grain< -9.5) {
         float level=sunCoord.z*255.0/28.0-1.;
         vec2 site=(sunCoord.xy-0.5)*32.0-vec2(0.64,-0.38)*level;
         vec2 grainUV=1.-abs(mod(uv*1.22,2.)-1.);
@@ -135,9 +160,14 @@ void main() {
         vec2 rockUV=1.0-abs(mod(uv*1.75,2.0)-1.0);
         vec3 mineral=texture2D(Fieldstone,rockUV).rgb;
         float level=sunCoord.z*255.0/28.0-1.0;
-        float damp=1.0-smoothstep(-0.01,0.15,level+0.043*patchNoise(uv*27.));
-        color*=0.91+0.65*(mineral.g-0.65);
-        color=mix(color,color*vec3(0.80,0.77,0.73),damp);
+        float damp=1.0-smoothstep(-0.01,0.15,level-turf+0.043*patchNoise(uv*27.));
+        float vein=patchNoise(uv*2.1+mineral.r*0.32);
+        float grains=patchNoise(uv*24.);
+        float band=sin(uv.x*8.2+uv.y*6.8+vein*5.8);
+        color*=0.94+0.83*(mineral.g-0.65)+0.20*(vein-0.5)+0.058*(grains-0.5);
+        color+=vec3(0.056,0.048,0.035)*smoothstep(0.80,0.98,band)*smoothstep(0.35,0.74,vein);
+        color=mix(color,color*vec3(0.76,0.78,0.80),damp);
+        color+=vec3(0.032,0.044,0.052)*damp*smoothstep(0.39,0.92,depth);
     } else if(grain< -5.5) {
         vec4 flake=texture2D(Flakes,uv);
         if(flake.a<0.20) discard;
@@ -186,5 +216,8 @@ void main() {
     float exposed=0.43+0.57*visibility;
     color=mix(vec3(lightness),color,0.98+0.19*daylight*exposed);
     color+=vec3(0.124,0.111,0.081)*daylight*exposed;
+    vec2 site=abs((local-0.5)*32.);
+    float aerial=smoothstep(14.,57.,max(site.x,site.y));
+    color=mix(color,vec3(0.63,0.76,0.78),0.65*aerial);
     gl_FragColor=vec4(color,1);
 }

@@ -218,8 +218,35 @@ fn grove(g: &mut Geometry, q: Vec2, size: f32, rng: &mut Rng) {
         );
     }
 }
+fn sky(g: &mut Geometry) {
+    const SLICES: usize = 48;
+    const ALTITUDE: [f32; 10] = [
+        -0.24, -0.075, 0.035, 0.13, 0.27, 0.45, 0.67, 0.90, 1.14, 1.39,
+    ];
+    let vertex = |direction: Vec3| {
+        let mut v = vert(direction * 82., WHITE, 0.);
+        v.normal.x = -12.;
+        v.normal.y = direction.y;
+        v.uv = vec2(direction.x, direction.z);
+        v
+    };
+    let at = |i: usize, a: f32| {
+        let turn = (i % SLICES) as f32 * TAU / SLICES as f32;
+        vertex(vec3(turn.cos() * a.cos(), a.sin(), turn.sin() * a.cos()))
+    };
+    for i in 0..SLICES {
+        for a in ALTITUDE.windows(2) {
+            let [lo, hi] = [a[0], a[1]];
+            let [a, b, c, d] = [at(i, lo), at(i + 1, lo), at(i + 1, hi), at(i, hi)];
+            g.tri([a, b, d]);
+            g.tri([b, c, d]);
+        }
+        g.tri([at(i, ALTITUDE[9]), at(i + 1, ALTITUDE[9]), vertex(Vec3::Y)]);
+    }
+}
 pub fn build() -> Geometry {
     let mut g = Geometry::default();
+    sky(&mut g);
     let mut rng = Rng::new(0x47a260);
     let mut stands = Vec::new();
     for i in 0..149 {
