@@ -95,6 +95,19 @@ impl View {
             elevation: 0.27,
         }
     }
+    fn building(shed: bool) -> Self {
+        let site = if shed { terrain::SHED } else { terrain::HOUSE };
+        Self {
+            target: vec3(
+                site.x,
+                terrain::height(site.x, site.y) + if shed { 1.06 } else { 1.42 },
+                site.y + if shed { 0.68 } else { 1.10 },
+            ),
+            distance: if shed { 4.2 } else { 5.15 },
+            yaw: if shed { -0.40 } else { -0.28 },
+            elevation: 0.13,
+        }
+    }
     fn camera(&self) -> Camera3D {
         let (sy, cy) = self.yaw.sin_cos();
         let (se, ce) = self.elevation.sin_cos();
@@ -114,6 +127,12 @@ impl View {
         }
         if is_key_pressed(KeyCode::Key2) {
             *self = Self::bank();
+        }
+        if is_key_pressed(KeyCode::Key3) {
+            *self = Self::building(false);
+        }
+        if is_key_pressed(KeyCode::Key4) {
+            *self = Self::building(true);
         }
         if is_mouse_button_down(MouseButton::Right) {
             self.yaw -= (now.x - last.x) * 0.005;
@@ -214,10 +233,13 @@ async fn main() {
     // Reuse the interactive presets, renderer and original preview timestamps.
     let capture = std::env::var_os("RUSTGAME_CAPTURE_DIR").map(std::path::PathBuf::from);
     let mut closeup = false;
+    let building_views = std::env::args().any(|arg| arg == "--building-views");
     loop {
         let now = Vec2::from(mouse_position());
         if capture.is_some() {
-            view = if closeup {
+            view = if building_views {
+                View::building(closeup)
+            } else if closeup {
                 View::bank()
             } else {
                 View::village()
@@ -263,7 +285,9 @@ async fn main() {
         set_default_camera();
         if let Some(dir) = &capture {
             std::fs::create_dir_all(dir).expect("create screenshot directory");
-            let name = if closeup {
+            let name = if building_views {
+                if closeup { "shed.png" } else { "cottage.png" }
+            } else if closeup {
                 "shallows.png"
             } else {
                 "village.png"

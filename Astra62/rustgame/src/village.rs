@@ -3,7 +3,7 @@ use macroquad::prelude::*;
 
 fn window(g: &mut Geometry, p: Vec3, w: f32, h: f32) {
     let oak = rgb(0x99704d);
-    g.block(p, vec3(w + 0.13, h + 0.14, 0.09), oak);
+    g.faced_block(p, vec3(w + 0.13, h + 0.14, 0.09), oak, Finish::Timber);
     g.block(p + Vec3::Z * 0.06, vec3(w, h, 0.045), rgb(0x456563));
     g.block(p + Vec3::Z * 0.09, vec3(0.055, h, 0.04), oak);
     g.block(p + Vec3::Z * 0.09, vec3(w, 0.055, 0.04), oak);
@@ -14,7 +14,12 @@ fn window(g: &mut Geometry, p: Vec3, w: f32, h: f32) {
     );
     for side in [-1., 1.] {
         let shutter = p + vec3(side * (w * 0.68 + 0.09), 0., 0.);
-        g.block(shutter, vec3(w * 0.31, h, 0.08), rgb(0x82907a));
+        g.faced_block(
+            shutter,
+            vec3(w * 0.31, h, 0.08),
+            rgb(0x82907a),
+            Finish::Timber,
+        );
         for level in [-0.35, 0.35] {
             g.block(
                 shutter + vec3(0., level * h, 0.06),
@@ -35,26 +40,40 @@ fn home(g: &mut Geometry, site: Vec2, shed: bool, rng: &mut Rng) {
     let wall = if shed { rgb(0xb79165) } else { rgb(0xf1d4a1) };
     let wood = rgb(0xb68a57);
     let dark = rgb(0x806347);
-    g.block(
+    g.faced_block(
         origin + Vec3::Y * 0.02,
         vec3(w + 0.09, 0.48, d + 0.09),
         rgb(0x938977),
+        Finish::Stone,
     );
-    g.block(
+    let facing = if shed {
+        Finish::Timber
+    } else {
+        Finish::Limewash
+    };
+    g.faced_block(
         origin + Vec3::Y * (h * 0.5 + 0.15),
         vec3(w, h - 0.20, d),
         wall,
+        facing,
     );
     for side in [-1., 1.] {
         let x = side * w * 0.5;
-        g.face(
-            origin + vec3(x, h, -d * 0.5),
-            origin + vec3(x, h, d * 0.5),
-            origin + vec3(x, h + rise, 0.),
-            wall,
-        );
+        g.surfaced(facing, |g| {
+            g.face(
+                origin + vec3(x, h, -d * 0.5),
+                origin + vec3(x, h, d * 0.5),
+                origin + vec3(x, h + rise, 0.),
+                wall,
+            )
+        });
         for z in [-d * 0.5, d * 0.5] {
-            g.block(origin + vec3(x, h * 0.5, z), vec3(0.15, h, 0.16), wood);
+            g.faced_block(
+                origin + vec3(x, h * 0.5, z),
+                vec3(0.15, h, 0.16),
+                wood,
+                Finish::Timber,
+            );
         }
         let eave = h - 0.09;
         let half = d * 0.5 + 0.24;
@@ -93,8 +112,10 @@ fn home(g: &mut Geometry, site: Vec2, shed: bool, rng: &mut Rng) {
                 let c = roof(x1, t1) + Vec3::Y * 0.042;
                 let d = roof(x0, t1) + Vec3::Y * 0.042;
                 let nose = (c + d) * 0.5 + vec3(0., 0.008, side * 0.045);
-                g.quad(a, b, c, d, tile);
-                g.face(c, nose, d, tile);
+                g.surfaced(if shed { Finish::Timber } else { Finish::Tile }, |g| {
+                    g.quad(a, b, c, d, tile);
+                    g.face(c, nose, d, tile);
+                });
                 g.quad(
                     d,
                     nose,
@@ -121,10 +142,11 @@ fn home(g: &mut Geometry, site: Vec2, shed: bool, rng: &mut Rng) {
     let door = front + vec3(if shed { 0. } else { -0.82 }, 0.83, 0.);
     g.block(door, vec3(0.9, 1.66, 0.13), dark);
     for i in 0..5 {
-        g.block(
+        g.faced_block(
             door + vec3(-0.31 + i as f32 * 0.155, -0.02, 0.085),
             vec3(0.15, 1.50, 0.05),
             tint(wood, rng.range(0.9, 1.05)),
+            Finish::Timber,
         );
     }
     g.block(
@@ -132,10 +154,11 @@ fn home(g: &mut Geometry, site: Vec2, shed: bool, rng: &mut Rng) {
         Vec3::splat(0.065),
         rgb(0x4d5246),
     );
-    g.block(
+    g.faced_block(
         door + vec3(0., -0.78, 0.23),
         vec3(1.05, 0.17, 0.62),
         rgb(0xb0a18b),
+        Finish::Stone,
     );
     if !shed {
         // Small lean-to on the gable end, with split logs stacked under its eaves.
@@ -201,10 +224,11 @@ fn home(g: &mut Geometry, site: Vec2, shed: bool, rng: &mut Rng) {
         // Stone courses around the visible foot of the plaster wall.
         for i in 0..12 {
             let x = -w * 0.5 + (i as f32 + 0.5) * w / 12.;
-            g.block(
+            g.faced_block(
                 front + vec3(x, 0.15, 0.02),
                 vec3(w / 12. - 0.015, rng.range(0.23, 0.31), 0.13),
                 tint(rgb(0xa89b89), rng.range(0.9, 1.04)),
+                Finish::Stone,
             );
         }
     } else {
@@ -213,10 +237,11 @@ fn home(g: &mut Geometry, site: Vec2, shed: bool, rng: &mut Rng) {
             if x.abs() < 0.49 {
                 continue;
             }
-            g.block(
+            g.faced_block(
                 front + vec3(x, 0.96, 0.),
                 vec3(0.164, 1.36, 0.05),
                 tint(wood, rng.range(0.84, 1.04)),
+                Finish::Timber,
             );
         }
     }

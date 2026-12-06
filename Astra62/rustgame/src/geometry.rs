@@ -35,8 +35,24 @@ pub fn vert(p: Vec3, c: Color, wind: f32) -> Vertex {
 #[derive(Default)]
 pub struct Geometry {
     parts: Vec<Mesh>,
+    finish: Option<Finish>,
+}
+#[derive(Clone, Copy)]
+pub enum Finish {
+    Limewash,
+    Timber,
+    Stone,
+    Tile,
 }
 impl Geometry {
+    pub fn surfaced(&mut self, finish: Finish, draw: impl FnOnce(&mut Self)) {
+        let previous = self.finish.replace(finish);
+        draw(self);
+        self.finish = previous;
+    }
+    pub fn faced_block(&mut self, center: Vec3, size: Vec3, c: Color, finish: Finish) {
+        self.surfaced(finish, |g| g.block(center, size, c));
+    }
     pub fn meshes(&self) -> &[Mesh] {
         &self.parts
     }
@@ -63,7 +79,28 @@ impl Geometry {
             self.face(b, b + n * r1, b + m * r1, lit(color, axis));
         }
     }
-    pub fn tri(&mut self, vertices: [Vertex; 3]) {
+    pub fn tri(&mut self, mut vertices: [Vertex; 3]) {
+        if let Some(finish) = self.finish {
+            let [a, b, c] = vertices.map(|v| v.position);
+            let normal = (b - a).cross(c - a).abs();
+            for vertex in &mut vertices {
+                let p = vertex.position;
+                vertex.uv = if normal.y > normal.x.max(normal.z) {
+                    vec2(p.x, p.z)
+                } else if normal.x > normal.z {
+                    vec2(p.z, p.y)
+                } else {
+                    vec2(p.x, p.y)
+                };
+                vertex.normal.x = match finish {
+                    Finish::Limewash => -1.,
+                    Finish::Timber => -2.,
+                    Finish::Stone => -3.,
+                    Finish::Tile => -4.,
+                };
+                vertex.normal.y = p.y - crate::terrain::height(p.x, p.z);
+            }
+        }
         if self
             .parts
             .last()
