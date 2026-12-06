@@ -1,5 +1,6 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
+mod bank;
 mod geometry;
 mod nature;
 mod sunlight;
@@ -187,6 +188,7 @@ async fn main() {
     let mut land = terrain::build();
     village::build(&mut land, &mut rng);
     nature::build(&mut land, &mut rng);
+    bank::build(&mut land);
     // Macroquad materials retain the raw GPU ID; keep a texture owner alive.
     let shadows = sunlight::bake(&land);
     solid.set_texture("CanopyShadow", shadows.clone());

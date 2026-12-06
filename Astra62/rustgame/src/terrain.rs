@@ -17,8 +17,9 @@ pub fn slope(x: f32, z: f32) -> f32 {
 }
 pub const HOUSE: Vec2 = vec2(2.8, -4.9);
 pub const SHED: Vec2 = vec2(-4.0, -7.65);
+pub const BANK_TREE: Vec2 = vec2(5.72, 0.05);
 pub const TREES: [(f32, f32, f32); 7] = [
-    (8., -1.5, 1.06),
+    (BANK_TREE.x, BANK_TREE.y, 1.06),
     (-8.2, -3.8, 0.92),
     (-7.3, 5.5, 0.79),
     (7.7, -8.0, 0.82),
@@ -52,6 +53,18 @@ fn noise(x: f32, z: f32) -> f32 {
         + 0.23 * (x * 3.23 - z * 2.4).sin()
         + 0.14 * (z * 5.41 + x * 4.13).cos()
 }
+// Width of the pockets cut into the toe. Only the far face retreats.
+pub fn scour(x: f32) -> f32 {
+    [
+        (-2.22, 0.91, 0.29),
+        (-0.42, 0.72, 0.19),
+        (1.75, 1.3, 0.33),
+        (4.25, 1.04, 0.26),
+    ]
+    .into_iter()
+    .map(|(center, span, cut)| cut * (1. - smooth(0., span, (x - center).abs())))
+    .sum()
+}
 fn profile(x: f32, z: f32) -> f32 {
     let lateral = z - creek(x);
     let near = lateral > 0.;
@@ -72,7 +85,12 @@ fn profile(x: f32, z: f32) -> f32 {
     } else {
         2.1 + 0.5 * (x * 0.6).sin()
     };
-    let rise = smooth(0., bank, from_edge);
+    let inset = if near {
+        0.
+    } else {
+        scour(x) * (1. - smooth(0.28, 0.78, from_edge))
+    };
+    let rise = smooth(0., bank, from_edge - inset);
     hill * rise + 0.06 * noise(x, z) * rise + 0.35 * smooth(3., 8., from_edge)
 }
 // Match the diagonal of the rendered ground triangles for every placed object.
@@ -166,6 +184,11 @@ pub fn build() -> Geometry {
         let c = mix(lit(color, normal), rgb(0x697558), shade(x, z) * 0.46);
         let mut ground = vert(vec3(x, h, z), c, 0.);
         ground.uv = vec2(x, z);
+        ground.normal.y = if z < creek(x) {
+            scarp * (1. - grass_cover(x, z))
+        } else {
+            0.
+        };
         // Encode gravel coverage with the ground flag for the surface shader.
         let deposits = smooth(0.69, 0.98, normal.normalize().y);
         ground.normal.x =

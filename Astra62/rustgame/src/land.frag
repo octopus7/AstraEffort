@@ -5,6 +5,7 @@ precision highp float;
 varying mediump vec4 paint;
 varying mediump vec3 sunCoord;
 varying mediump float grain;
+varying mediump float depth;
 varying mediump vec2 uv;
 uniform sampler2D CanopyShadow;
 uniform float Reflecting;
@@ -52,6 +53,12 @@ void main() {
         float grit=(1.0-smoothstep(0.13,0.24,length(fleck*vec2(0.8,1.3))))*smoothstep(0.48,0.85,seed);
         color*=1.0+0.020*sin(uv.x*13.2+sin(uv.y*21.8))*cos(uv.y*12.2)+grit*(seed-0.72)*0.24;
         if(grain>1.01) color=gravel(uv,color,grain-1.0)*(1.0-0.10*shadow);
+        if(depth>0.01) {
+            float h=sunCoord.z*255.0/28.0-1.0;
+            float seam=h*25.0+1.4*sin(uv.x*2.1)+0.6*sin(uv.x*5.3+h*3.8);
+            float bedding=smoothstep(0.47,0.96,sin(seam))*smoothstep(-0.2,0.8,cos(uv.x*3.2+h));
+            color*=1.0+depth*(0.032*cos(uv.x*11.0+h*19.0)-0.12*bedding);
+        }
     }
     gl_FragColor=vec4(color,1);
 }
