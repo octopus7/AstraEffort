@@ -145,7 +145,7 @@ fn shoreline_grasses(g: &mut Geometry) {
     let mut rng = Rng::new(76321);
     for near in [true, false] {
         let sign = if near { 1. } else { -1. };
-        for _ in 0..115 {
+        for _ in 0..94 {
             let x = rng.range(-9.4, 9.4);
             let reach = if near {
                 rng.range(0.20, 2.05)
@@ -153,8 +153,12 @@ fn shoreline_grasses(g: &mut Geometry) {
                 rng.range(0.43, 1.00)
             };
             let z = creek(x) + sign * (bank_width(x, near) + reach);
-            let size = rng.range(0.26, 0.52);
-            for _ in 0..5 {
+            let pocket = (x * 1.39 + sign * 0.8).sin() * 0.55 + (x * 0.68 - z * 0.77).cos() * 0.45;
+            if pocket < -0.32 && reach < 1.20 {
+                continue;
+            }
+            let size = rng.range(0.22, 0.46) * (0.88 + 0.19 * pocket);
+            for _ in 0..4 {
                 let px = x + rng.range(-0.39, 0.39);
                 let pz = z + rng.range(-0.18, 0.18);
                 if under_building(px, pz) || path_dist(px, pz) < 0.54 || height(px, pz) < 0.025 {
@@ -262,9 +266,11 @@ pub fn build(g: &mut Geometry, rng: &mut Rng) {
             flower(g, p, rng);
         }
     }
-    for _ in 0..700 {
+    for _ in 0..950 {
         let x = rng.range(-9.92, 9.92);
-        let z = creek(x) + rng.range(-1.85, 2.3);
+        let near = rng.unit() < 0.70;
+        let sign = if near { 1. } else { -1. };
+        let z = creek(x) + sign * (bank_width(x, near) + rng.range(-1.25, 0.77));
         if grass_cover(x, z) > 0.55 {
             continue;
         }
@@ -274,10 +280,10 @@ pub fn build(g: &mut Geometry, rng: &mut Rng) {
         } else {
             rng.range(0.033, 0.124)
         };
-        let c = mix(rgb(0x998b80), rgb(0xdbc8ab), rng.unit());
+        let c = mix(rgb(0xb59889), rgb(0xf1d2aa), rng.unit());
         g.ellipsoid(
-            vec3(x, y + 0.015, z),
-            vec3(scale * 1.33, scale * 0.64, scale),
+            vec3(x, y, z),
+            vec3(scale * 1.38, scale * 0.40, scale),
             c,
             rng.range(0., TAU),
             0.,

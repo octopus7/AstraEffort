@@ -7,6 +7,33 @@ varying mediump vec3 sunCoord;
 varying mediump float grain;
 varying mediump vec2 uv;
 uniform sampler2D CanopyShadow;
+float hash(vec2 p) {
+    return fract(sin(dot(p,vec2(43.81,119.73)))*9273.9);
+}
+// Jitter and rotate each stone independently. The same deposit extends through
+// the waterline, so the underwater pattern stays fixed when the current moves.
+vec3 gravel(vec2 pos,vec3 sand,float coverage) {
+    vec2 grid=pos*vec2(6.8,8.4);
+    grid+=0.21*vec2(sin(pos.y*5.1+pos.x),cos(pos.x*4.4));
+    vec2 cell=floor(grid), local=fract(grid);
+    float best=2.0, tone=0.0, light=0.0;
+    for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++) {
+        vec2 offset=vec2(float(i),float(j));
+        vec2 id=cell+offset;
+        float seed=hash(id);
+        vec2 d=local-offset-0.18-0.64*vec2(seed,hash(id+9.1));
+        float turn=hash(id+1.2)*3.14;
+        d=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*d;
+        vec2 q=d*vec2(1.0,1.5+0.55*seed)/(0.27+0.34*hash(id+3.3));
+        float radius=length(q);
+        if(radius<best){best=radius;tone=seed;light=clamp(0.64-0.36*q.x+0.26*q.y,0.0,1.0);}
+    }
+    float island=0.70+0.22*sin(pos.x*2.2+sin(pos.y*3.2))+0.08*cos(pos.y*4.3);
+    float edge=smoothstep(0.10,0.75,coverage)*island;
+    vec3 stone=mix(vec3(0.59,0.46,0.38),vec3(0.91,0.80,0.61),tone)*(0.84+0.22*light);
+    vec3 base=sand*(1.0-0.14*edge*(1.0-smoothstep(0.78,1.18,best)));
+    return mix(base,stone,edge*(1.0-smoothstep(0.76,1.00,best)));
+}
 float cover(vec2 offset) {
     float upper=texture2D(CanopyShadow,sunCoord.xy+offset/768.0).r;
     return smoothstep(0.009,0.023,upper-sunCoord.z);
@@ -22,6 +49,7 @@ void main() {
         vec2 fleck=fract(uv*29.0)-vec2(0.27+0.38*seed,0.48);
         float grit=(1.0-smoothstep(0.13,0.24,length(fleck*vec2(0.8,1.3))))*smoothstep(0.48,0.85,seed);
         color*=1.0+0.020*sin(uv.x*13.2+sin(uv.y*21.8))*cos(uv.y*12.2)+grit*(seed-0.72)*0.24;
+        if(grain>1.01) color=gravel(uv,color,grain-1.0)*(1.0-0.10*shadow);
     }
     gl_FragColor=vec4(color,1);
 }

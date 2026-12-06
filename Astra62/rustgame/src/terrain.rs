@@ -155,7 +155,8 @@ pub fn build() -> Geometry {
         let c = mix(lit(color, normal), rgb(0x697558), shade(x, z) * 0.46);
         let mut ground = vert(vec3(x, h, z), c, 0.);
         ground.uv = vec2(x, z);
-        ground.normal.x = 1.;
+        // Encode gravel coverage with the ground flag for the surface shader.
+        ground.normal.x = 1. + (1. - smooth(0.035, 0.43, h + 0.10 * n)) * (1. - grass_cover(x, z));
         ground
     };
     for j in 0..100 {
