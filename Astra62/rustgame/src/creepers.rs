@@ -160,3 +160,47 @@ pub fn moss_lip(g: &mut Geometry, front_edge: Vec3, width: f32, rng: &mut Rng) {
         last = Some(row);
     }
 }
+
+// The frond tips droop out of the joint. Paired leaflets bend about a bright
+// central rib and only their tips move in the wind.
+pub fn wall_fern(g: &mut Geometry, root: Vec3, facing: f32, scale: f32, rng: &mut Rng) {
+    for j in 0..6 {
+        let angle = facing + (j as f32 - 2.5) * 0.46 + rng.range(-0.09, 0.09);
+        let dir = vec3(angle.cos(), 0., angle.sin());
+        let side = vec3(-dir.z, 0., dir.x);
+        let length = scale * rng.range(0.57, 1.);
+        let point = |t: f32| {
+            root + dir * (length * t.powf(1.29)) + Vec3::Y * (length * (1.45 * t - 1.18 * t * t))
+        };
+        let green = mix(rgb(0x536b43), rgb(0x83a15a), rng.unit());
+        for k in 1..=8 {
+            let t = k as f32 / 8.;
+            let a = point(t - 0.125);
+            let b = point(t);
+            let wind = 0.024 * t * t;
+            g.tri([
+                vert(a - side * 0.003, green, wind * 0.8),
+                vert(a + side * 0.003, green, wind * 0.8),
+                vert(b, green, wind),
+            ]);
+            for sign in [-1., 1.] {
+                let spread =
+                    length * (0.06 + 0.22 * (t * std::f32::consts::PI).sin()) * (1. - 0.55 * t);
+                let tip = b
+                    + side * sign * spread
+                    + dir * length * 0.086
+                    + Vec3::Y * length * (0.065 - 0.15 * t);
+                let ridge = b.lerp(tip, 0.43) + Vec3::Y * 0.012 * scale;
+                let width = dir * spread * 0.23;
+                let leaf = mix(green, rgb(0x9caf68), 0.32 * t);
+                for (flank, s) in [(ridge - width, 0.85), (ridge + width, 1.03)] {
+                    g.tri([
+                        vert(b, tint(leaf, s), wind),
+                        vert(flank, tint(leaf, s), wind + 0.002),
+                        vert(tip, tint(leaf, s + 0.05), wind + 0.006),
+                    ]);
+                }
+            }
+        }
+    }
+}

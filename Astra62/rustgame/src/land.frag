@@ -11,6 +11,7 @@ uniform sampler2D CanopyShadow;
 uniform sampler2D Limewash;
 uniform sampler2D Oak;
 uniform sampler2D Flakes;
+uniform sampler2D Fieldstone;
 uniform float Reflecting;
 float hash(vec2 p) {
     return fract(sin(dot(p,vec2(43.81,119.73)))*9273.9);
@@ -54,7 +55,10 @@ vec3 buildingSurface(vec3 base,vec2 p,float h,float finish) {
         float split=smoothstep(0.67,0.91,fiber)*smoothstep(0.33,0.68,broken);
         color*=0.96+0.12*(broad-0.5)+0.11*(fiber-0.5)+1.15*(poresOak-0.68)-0.13*split;
     } else if(finish<3.5) {
-        color*=0.80+0.23*broken+0.15*broad;
+        vec2 stoneUV=1.0-abs(mod(p*1.36+vec2(0.14,0.48),2.0)-1.0);
+        vec3 mineral=texture2D(Fieldstone,stoneUV).rgb;
+        color*=0.94+0.15*(broken-0.5)+0.11*(broad-0.5)+1.42*(dot(mineral,vec3(0.29,0.56,0.15))-0.69);
+        color+=0.20*(mineral-mineral.g);
         color+=vec3(0.045,0.040,0.030)*smoothstep(0.73,0.90,pores);
     } else if(finish<4.5) {
         color*=0.93+0.10*broad+0.05*broken;
@@ -71,8 +75,9 @@ vec3 buildingSurface(vec3 base,vec2 p,float h,float finish) {
     color=mix(color,color*vec3(0.63,0.52,0.43)+vec3(0.045,0.028,0.012),mud);
     float damp=(1.0-smoothstep(0.08,0.47,h))*(0.55+0.45*patchNoise(vec2(deposit.x*1.7,1.8)));
     float habitat=damp*(0.42+0.58*patchNoise(deposit*5.0+7.0))+0.31*broken+0.09*pores;
-    float moss=smoothstep(0.64,0.78,habitat);
-    return mix(color,vec3(0.34,0.385,0.235)*(0.76+0.42*pores),moss*0.80);
+    float moss=smoothstep(0.68,0.84,habitat);
+    vec3 olive=mix(color*vec3(0.66,0.74,0.50),vec3(0.34,0.385,0.235),0.43);
+    return mix(color,olive*(0.80+0.32*pores),moss*0.82);
 }
 // Jitter and rotate each stone independently. The same deposit extends through
 // the waterline, so the underwater pattern stays fixed when the current moves.

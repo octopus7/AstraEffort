@@ -143,6 +143,7 @@ fn sedge(g: &mut Geometry, root: Vec3, size: f32, lean: f32, rng: &mut Rng) {
 }
 fn shoreline_grasses(g: &mut Geometry) {
     let mut rng = Rng::new(76321);
+    let mut covered = Geometry::default();
     for near in [true, false] {
         let sign = if near { 1. } else { -1. };
         for _ in 0..94 {
@@ -165,8 +166,13 @@ fn shoreline_grasses(g: &mut Geometry) {
                     continue;
                 }
                 let root = vec3(px, height(px, pz) - 0.034, pz);
+                let meadow = if crate::ruin::inside(vec2(px, pz), 0.23) {
+                    &mut covered
+                } else {
+                    &mut *g
+                };
                 sedge(
-                    g,
+                    meadow,
                     root,
                     size * rng.range(0.62, 1.12),
                     -sign * 0.61,
@@ -212,6 +218,9 @@ pub fn build(g: &mut Geometry, rng: &mut Rng) {
             let a = i as f32 * 1.3;
             let p = vec2(x + a.cos() * r * 0.6, z + a.sin() * r * 0.5);
             let c = mix(rgb(0x6b9153), rgb(0xa4b968), rng.unit());
+            if crate::ruin::inside(vec2(x, z), r) {
+                continue;
+            }
             g.ellipsoid(
                 vec3(p.x, height(p.x, p.y) + r * 0.27, p.y),
                 vec3(0.66, 0.62, 0.67) * r,
@@ -228,6 +237,9 @@ pub fn build(g: &mut Geometry, rng: &mut Rng) {
             let z = cz + rng.range(-0.34, 0.34);
             let root = vec3(x, height(x, z), z);
             let h = rng.range(0.27, 0.47);
+            if (x - (HOUSE.x - 0.82)).abs() < 0.59 && (z - (HOUSE.y + 1.76)).abs() < 0.40 {
+                continue;
+            }
             let tip = root + vec3(0.03, h, 0.);
             let stem = rgb(0x789453);
             g.tri([
@@ -248,6 +260,9 @@ pub fn build(g: &mut Geometry, rng: &mut Rng) {
             }
         }
     }
+    // Keep the established seeded meadow layout when covering a few tufts
+    // with the new floor: consume their normal random choices off-scene.
+    let mut covered_tufts = Geometry::default();
     for _ in 0..4600 {
         let x = rng.range(-9.92, 9.92);
         let z = rng.range(-9.92, 9.92);
@@ -261,9 +276,14 @@ pub fn build(g: &mut Geometry, rng: &mut Rng) {
         let y = height(x, z);
         let h = rng.range(0.12, 0.31) * (1. + 0.22 * patch);
         let p = vec3(x, y - 0.027, z);
-        tuft(g, p, h, rng);
+        let meadow = if crate::ruin::inside(vec2(x, z), 0.14) {
+            &mut covered_tufts
+        } else {
+            &mut *g
+        };
+        tuft(meadow, p, h, rng);
         if patch > 0.35 && rng.unit() < 0.3 {
-            flower(g, p, rng);
+            flower(meadow, p, rng);
         }
     }
     for _ in 0..950 {

@@ -4,6 +4,7 @@ mod bank;
 mod creepers;
 mod geometry;
 mod nature;
+mod ruin;
 mod sunlight;
 mod terrain;
 mod village;
@@ -71,6 +72,7 @@ fn material(fragment: &str, transparent: bool) -> Material {
                     "Limewash".into(),
                     "Oak".into(),
                     "Flakes".into(),
+                    "Fieldstone".into(),
                 ]
             },
         },
@@ -122,6 +124,14 @@ impl View {
             elevation: 0.40,
         }
     }
+    fn ruin_from_creek() -> Self {
+        Self {
+            yaw: -2.50,
+            elevation: 0.27,
+            distance: 4.85,
+            ..Self::ruin()
+        }
+    }
     fn camera(&self) -> Camera3D {
         let (sy, cy) = self.yaw.sin_cos();
         let (se, ce) = self.elevation.sin_cos();
@@ -150,6 +160,9 @@ impl View {
         }
         if is_key_pressed(KeyCode::Key5) {
             *self = Self::ruin();
+        }
+        if is_key_pressed(KeyCode::Key6) {
+            *self = Self::ruin_from_creek();
         }
         if is_mouse_button_down(MouseButton::Right) {
             self.yaw -= (now.x - last.x) * 0.005;
@@ -240,6 +253,7 @@ async fn main() {
     let mut land = terrain::build();
     village::build(&mut land, &mut rng);
     nature::build(&mut land, &mut rng);
+    ruin::build(&mut land);
     bank::build(&mut land);
     // Macroquad materials retain the raw GPU ID; keep a texture owner alive.
     let shadows = sunlight::bake(&land);
@@ -255,6 +269,11 @@ async fn main() {
             &solid,
             "Flakes",
             include_bytes!("../assets/materials/flaked-limewash.png"),
+        ),
+        bind_finish(
+            &solid,
+            "Fieldstone",
+            include_bytes!("../assets/materials/fieldstone.png"),
         ),
     ];
     let water = water::build();
@@ -285,7 +304,11 @@ async fn main() {
         let now = Vec2::from(mouse_position());
         if capture.is_some() {
             view = if ruin_view {
-                View::ruin()
+                if closeup {
+                    View::ruin_from_creek()
+                } else {
+                    View::ruin()
+                }
             } else if building_views {
                 View::building(closeup)
             } else if closeup {
@@ -335,7 +358,11 @@ async fn main() {
         if let Some(dir) = &capture {
             std::fs::create_dir_all(dir).expect("create screenshot directory");
             let name = if ruin_view {
-                "ruin.png"
+                if closeup {
+                    "ruin-creek.png"
+                } else {
+                    "ruin.png"
+                }
             } else if building_views {
                 if closeup { "shed.png" } else { "cottage.png" }
             } else if closeup {
@@ -344,7 +371,7 @@ async fn main() {
                 "village.png"
             };
             get_screen_data().export_png(dir.join(name).to_str().expect("UTF-8 screenshot path"));
-            if closeup || ruin_view {
+            if closeup {
                 break;
             }
             closeup = true;

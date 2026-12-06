@@ -93,13 +93,18 @@ impl Geometry {
         let rings = |i: usize| {
             let p = corners[i];
             let joint = cap * (0.78 + 0.26 * (center.x * 4.7 + i as f32 * 2.1).sin());
+            let seed = center.x * 8.71 + center.y * 12.3 + center.z * 5.78;
+            let crown = cap
+                * (0.28 * (seed + p.x / hx * 1.3).sin() + 0.19 * (seed * 1.62 + p.y / hz).cos());
+            let shift =
+                cap * vec2((seed + i as f32 * 4.7).sin(), (seed + i as f32 * 5.2).cos()) * 0.35;
             [
-                center + vec3(p.x, -hy, p.y),
-                center + vec3(p.x, hy - joint, p.y),
+                center + vec3(p.x - shift.x * 0.4, -hy, p.y - shift.y * 0.4),
+                center + vec3(p.x + shift.x, hy - joint + crown, p.y + shift.y),
                 center
                     + vec3(
                         p.x * (1. - cap * 0.55 / hx),
-                        hy,
+                        hy + crown,
                         p.y * (1. - cap * 0.55 / hz),
                     ),
             ]
@@ -109,7 +114,15 @@ impl Geometry {
                 let a = rings(i);
                 let b = rings((i + 1) % 8);
                 let outward = vec3(b[0].z - a[0].z, 0., a[0].x - b[0].x);
-                g.quad(a[0], b[0], b[1], a[1], lit(c, outward));
+                let face = lit(c, outward);
+                let [al, bl, br, ar] = [
+                    vert(a[0], tint(face, 0.85), 0.),
+                    vert(b[0], tint(face, 0.86), 0.),
+                    vert(b[1], face, 0.),
+                    vert(a[1], face, 0.),
+                ];
+                g.tri([al, bl, br]);
+                g.tri([al, br, ar]);
                 g.quad(
                     a[1],
                     b[1],
