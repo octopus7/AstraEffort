@@ -294,6 +294,17 @@ fn bind_finish(material: &Material, name: &str, png: &[u8]) -> Texture2D {
 
 #[macroquad::main(window_config)]
 async fn main() {
+    use macroquad::audio::{PlaySoundParams, load_sound_from_bytes, play_sound};
+    let music = load_sound_from_bytes(include_bytes!("../assets/music/creekside-evening.wav"))
+        .await
+        .expect("embedded creekside music");
+    play_sound(
+        &music,
+        PlaySoundParams {
+            looped: true,
+            volume: 0.65,
+        },
+    );
     let solid = material(include_str!("land.frag"), false);
     let stream = material(include_str!("water.frag"), true);
     let mut rng = Rng::new(48175);
