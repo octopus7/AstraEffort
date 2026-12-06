@@ -1,34 +1,206 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
-use macroquad::prelude::*;
+mod geometry;
+mod nature;
+mod sunlight;
+mod terrain;
+mod village;
+mod water;
 
-fn window_config() -> Conf {
-    Conf {
-        window_title: "rustgame".into(),
-        window_width: 960,
-        window_height: 640,
+use geometry::*;
+use macroquad::{
+    prelude::*,
+    window::miniquad::{BlendFactor, BlendState, BlendValue, Comparison, Equation},
+};
+use std::f32::consts::TAU;
+
+fn window_config() -> macroquad::conf::Conf {
+    macroquad::conf::Conf {
+        miniquad_conf: Conf {
+            window_title: "rustgame · Creek Village".into(),
+            window_width: 1200,
+            window_height: 800,
+            sample_count: 4,
+            ..Default::default()
+        },
+        draw_call_vertex_capacity: 32768,
+        draw_call_index_capacity: 32768,
         ..Default::default()
     }
+}
+fn material(fragment: &str, transparent: bool) -> Material {
+    load_material(
+        ShaderSource::Glsl {
+            vertex: include_str!("scene.vert"),
+            fragment,
+        },
+        MaterialParams {
+            pipeline_params: PipelineParams {
+                // Miniquad's GL backend enables the depth test with this flag.
+                // The stream is a single surface and is rendered last.
+                depth_write: true,
+                depth_test: Comparison::LessOrEqual,
+                color_blend: transparent.then(|| {
+                    BlendState::new(
+                        Equation::Add,
+                        BlendFactor::Value(BlendValue::SourceAlpha),
+                        BlendFactor::OneMinusValue(BlendValue::SourceAlpha),
+                    )
+                }),
+                ..Default::default()
+            },
+            uniforms: vec![UniformDesc::new("Seconds", UniformType::Float1)],
+            textures: if transparent {
+                vec![]
+            } else {
+                vec!["CanopyShadow".into()]
+            },
+        },
+    )
+    .expect("creek scene shader")
+}
+
+struct View {
+    target: Vec3,
+    distance: f32,
+    yaw: f32,
+    elevation: f32,
+}
+impl View {
+    fn village() -> Self {
+        Self {
+            target: vec3(-0.18, 1.08, -2.15),
+            distance: 14.1,
+            yaw: 0.49,
+            elevation: 0.29,
+        }
+    }
+    fn bank() -> Self {
+        Self {
+            target: vec3(-1.0, 0.40, -1.05),
+            distance: 6.5,
+            yaw: 0.93,
+            elevation: 0.27,
+        }
+    }
+    fn camera(&self) -> Camera3D {
+        let (sy, cy) = self.yaw.sin_cos();
+        let (se, ce) = self.elevation.sin_cos();
+        Camera3D {
+            position: self.target + self.distance * vec3(sy * ce, se, cy * ce),
+            target: self.target,
+            up: Vec3::Y,
+            fovy: 44_f32.to_radians(),
+            z_near: 0.09,
+            z_far: 115.,
+            ..Default::default()
+        }
+    }
+    fn input(&mut self, last: Vec2, now: Vec2) {
+        if is_key_pressed(KeyCode::Key1) {
+            *self = Self::village();
+        }
+        if is_key_pressed(KeyCode::Key2) {
+            *self = Self::bank();
+        }
+        if is_mouse_button_down(MouseButton::Right) {
+            self.yaw -= (now.x - last.x) * 0.005;
+            self.elevation = (self.elevation + (now.y - last.y) * 0.004).clamp(0.12, 1.32);
+        }
+        self.distance = (self.distance * (-mouse_wheel().1 * 0.10).exp()).clamp(4.2, 32.);
+    }
+}
+
+// Distant painted ridgelines serve as scenery beyond the 20 m playable tile.
+fn horizon() -> Geometry {
+    let mut g = Geometry::default();
+    let mut rng = Rng::new(319);
+    for (radius, base, c, phase) in [
+        (77., 7.4, 0xabc9c0, 1.3),
+        (55., 4.2, 0x9abb9d, 2.7),
+        (36., 2.5, 0x9fb783, 0.7),
+    ] {
+        let point = |i: usize| {
+            let a = (i % 640) as f32 / 640. * TAU;
+            let h = base
+                + 1.5 * (a * 5. + phase).sin()
+                + 0.9 * (a * 11. - phase).cos()
+                + 0.28 * (a * 23.).sin()
+                + if radius == 36. {
+                    0.46 * (a * 39.).sin().abs() + 0.18 * (a * 71.).cos()
+                } else {
+                    0.
+                };
+            vec3(a.cos() * radius, h, a.sin() * radius)
+        };
+        for i in 0..640 {
+            let a = point(i);
+            let b = point(i + 1);
+            let low = |p: Vec3| vec3(p.x, -15., p.z);
+            g.quad(
+                low(a),
+                low(b),
+                b,
+                a,
+                tint(rgb(c), 0.98 + 0.025 * (i as f32 * 0.045).sin()),
+            );
+        }
+    }
+    for i in 0..14 {
+        let a = i as f32 * 0.45;
+        let p = vec3(72. * a.cos(), rng.range(10., 15.), 72. * a.sin());
+        for j in 0..4 {
+            let r = rng.range(1.7, 3.3);
+            g.ellipsoid(
+                p + vec3(
+                    a.sin() * j as f32 * 2.2,
+                    rng.unit(),
+                    -a.cos() * j as f32 * 2.2,
+                ),
+                vec3(r * 1.4, r * 0.53, r),
+                rgb(0xf7f2dd),
+                a + j as f32,
+                0.,
+                8,
+            );
+        }
+    }
+    g
 }
 
 #[macroquad::main(window_config)]
 async fn main() {
-    let camera = Camera3D {
-        position: vec3(8.0, 9.0, 12.0),
-        target: Vec3::ZERO,
-        up: Vec3::Y,
-        ..Default::default()
-    };
-
+    let solid = material(include_str!("land.frag"), false);
+    let stream = material(include_str!("water.frag"), true);
+    let mut rng = Rng::new(48175);
+    let mut land = terrain::build();
+    village::build(&mut land, &mut rng);
+    nature::build(&mut land, &mut rng);
+    // Macroquad materials retain the raw GPU ID; keep a texture owner alive.
+    let shadows = sunlight::bake(&land);
+    solid.set_texture("CanopyShadow", shadows.clone());
+    let water = water::build();
+    let hills = horizon();
+    let mut view = View::village();
+    let mut mouse = Vec2::from(mouse_position());
+    let mut seconds = 0.;
     loop {
-        clear_background(Color::from_rgba(32, 42, 53, 255));
-        set_camera(&camera);
-        draw_plane(
-            Vec3::ZERO,
-            vec2(4.0, 4.0),
-            None,
-            Color::from_rgba(163, 184, 171, 255),
-        );
+        seconds += get_frame_time().min(0.1);
+        let now = Vec2::from(mouse_position());
+        view.input(mouse, now);
+        mouse = now;
+        clear_background(rgb(0xb8dce2));
+        set_camera(&view.camera());
+        solid.set_uniform("Seconds", seconds);
+        gl_use_material(&solid);
+        hills.draw();
+        land.draw();
+        water::wind_leaves(seconds).draw();
+        stream.set_uniform("Seconds", seconds);
+        gl_use_material(&stream);
+        water.draw();
+        gl_use_default_material();
+        set_default_camera();
         next_frame().await;
     }
 }
