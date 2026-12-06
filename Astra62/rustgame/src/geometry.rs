@@ -1,4 +1,6 @@
 use macroquad::prelude::*;
+mod static_mesh;
+pub use static_mesh::StaticModel;
 use std::f32::consts::{PI, TAU};
 
 pub fn rgb(hex: u32) -> Color {
@@ -19,10 +21,17 @@ pub fn tint(c: Color, s: f32) -> Color {
 pub fn lit(c: Color, normal: Vec3) -> Color {
     let n = normal.normalize_or_zero();
     let sun = n.dot(vec3(-0.48, 0.83, 0.29)).max(0.);
-    mix(
-        tint(c, 0.78 + 0.25 * sun + 0.05 * n.y),
-        rgb(0x6a777b),
-        0.19 * (1. - sun),
+    let sky = n.y * 0.5 + 0.5;
+    let ambient = mix(
+        tint(c, 0.81 + 0.092 * sky + 0.19 * sun),
+        rgb(0x8c9590),
+        0.085 * (1. - sun),
+    );
+    Color::new(
+        (ambient.r + 0.023 * sun).min(1.),
+        (ambient.g + 0.015 * sun).min(1.),
+        (ambient.b + 0.005 * sun).min(1.),
+        c.a,
     )
 }
 
@@ -159,10 +168,16 @@ impl Geometry {
         }
     }
     pub fn tri(&mut self, mut vertices: [Vertex; 3]) {
+        let [a, b, c] = vertices.map(|v| v.position);
+        let cross = (b - a).cross(c - a);
+        // Ends of tapering surfaces can meet at a single point. A collapsed
+        // triangle has no raster coverage and cannot define a material frame.
+        if cross.length_squared() < 1e-18 {
+            return;
+        }
         if let Some(finish) = self.finish {
-            let [a, b, c] = vertices.map(|v| v.position);
-            let normal = (b - a).cross(c - a).abs();
-            let face = (b - a).cross(c - a).normalize_or_zero();
+            let normal = cross.abs();
+            let face = cross.normalize();
             for vertex in &mut vertices {
                 let p = vertex.position;
                 vertex.uv = if normal.y > normal.x.max(normal.z) {
@@ -304,6 +319,8 @@ impl Geometry {
 }
 
 pub struct Rng(u32);
+#[cfg(test)]
+mod tests;
 impl Rng {
     pub fn new(seed: u32) -> Self {
         Self(seed)

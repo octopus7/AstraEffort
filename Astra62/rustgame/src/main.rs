@@ -32,10 +32,11 @@ fn window_config() -> macroquad::conf::Conf {
     }
 }
 fn material(fragment: &str, transparent: bool) -> Material {
+    let fragment = fragment.replace("// LOCAL_SUNLIGHT", include_str!("shadows.glsl"));
     load_material(
         ShaderSource::Glsl {
             vertex: include_str!("scene.vert"),
-            fragment,
+            fragment: &fragment,
         },
         MaterialParams {
             pipeline_params: PipelineParams {
@@ -57,12 +58,14 @@ fn material(fragment: &str, transparent: bool) -> Material {
                     UniformDesc::new("Seconds", UniformType::Float1),
                     UniformDesc::new("Viewport", UniformType::Float2),
                     UniformDesc::new("Eye", UniformType::Float3),
+                    UniformDesc::new("ShadowSize", UniformType::Float1),
                     UniformDesc::new("StreamRock", UniformType::Float2),
                 ]
             } else {
                 vec![
                     UniformDesc::new("Seconds", UniformType::Float1),
                     UniformDesc::new("Reflecting", UniformType::Float1),
+                    UniformDesc::new("ShadowSize", UniformType::Float1),
                 ]
             },
             textures: if transparent {
@@ -88,7 +91,65 @@ struct View {
     yaw: f32,
     elevation: f32,
 }
+struct Mark {
+    key: KeyCode,
+    filename: &'static str,
+    seconds: f32,
+    view: fn() -> View,
+}
+const MARKS: [Mark; 7] = [
+    Mark {
+        key: KeyCode::Key1,
+        filename: "village.png",
+        seconds: 16. / 12.,
+        view: View::village,
+    },
+    Mark {
+        key: KeyCode::Key2,
+        filename: "shallows.png",
+        seconds: 3.,
+        view: View::bank,
+    },
+    Mark {
+        key: KeyCode::Key3,
+        filename: "cottage.png",
+        seconds: 16. / 12.,
+        view: || View::building(false),
+    },
+    Mark {
+        key: KeyCode::Key4,
+        filename: "shed.png",
+        seconds: 3.,
+        view: || View::building(true),
+    },
+    Mark {
+        key: KeyCode::Key5,
+        filename: "ruin.png",
+        seconds: 16. / 12.,
+        view: View::ruin,
+    },
+    Mark {
+        key: KeyCode::Key6,
+        filename: "ruin-creek.png",
+        seconds: 3.,
+        view: View::ruin_from_creek,
+    },
+    Mark {
+        key: KeyCode::Key7,
+        filename: "meadow.png",
+        seconds: 16. / 12.,
+        view: View::meadow,
+    },
+];
 impl View {
+    fn meadow() -> Self {
+        Self {
+            target: vec3(1.39, 1.012, 1.83),
+            distance: 11.,
+            yaw: 0.276,
+            elevation: 0.47,
+        }
+    }
     fn village() -> Self {
         Self {
             target: vec3(-0.18, 1.08, -2.15),
@@ -152,23 +213,10 @@ impl View {
         }
     }
     fn input(&mut self, last: Vec2, now: Vec2) {
-        if is_key_pressed(KeyCode::Key1) {
-            *self = Self::village();
-        }
-        if is_key_pressed(KeyCode::Key2) {
-            *self = Self::bank();
-        }
-        if is_key_pressed(KeyCode::Key3) {
-            *self = Self::building(false);
-        }
-        if is_key_pressed(KeyCode::Key4) {
-            *self = Self::building(true);
-        }
-        if is_key_pressed(KeyCode::Key5) {
-            *self = Self::ruin();
-        }
-        if is_key_pressed(KeyCode::Key6) {
-            *self = Self::ruin_from_creek();
+        for mark in &MARKS {
+            if is_key_pressed(mark.key) {
+                *self = (mark.view)();
+            }
         }
         if is_mouse_button_down(MouseButton::Right) {
             self.yaw -= (now.x - last.x) * 0.005;
@@ -208,6 +256,8 @@ async fn main() {
     let shadows = sunlight::bake(&land);
     solid.set_texture("CanopyShadow", shadows.clone());
     stream.set_texture("CanopyShadow", shadows.clone());
+    solid.set_uniform("ShadowSize", sunlight::SIDE as f32);
+    stream.set_uniform("ShadowSize", sunlight::SIDE as f32);
     let _surface_textures = [
         bind_finish(
             &solid,
@@ -232,7 +282,8 @@ async fn main() {
         ),
     ];
     let water = water::build();
-    let hills = horizon::build();
+    let hills = StaticModel::new(horizon::build(), 10.);
+    let land = StaticModel::new(land, 3.8);
     // Cache a modest reflection buffer and refresh its rippling sample every frame.
     let reflection = render_target_ex(
         480,
@@ -252,26 +303,25 @@ async fn main() {
     let mut seconds = 0.;
     // Reuse the interactive presets, renderer and original preview timestamps.
     let capture = std::env::var_os("RUSTGAME_CAPTURE_DIR").map(std::path::PathBuf::from);
-    let mut closeup = false;
-    let building_views = std::env::args().any(|arg| arg == "--building-views");
-    let ruin_view = std::env::args().any(|arg| arg == "--ruin-view");
+    let mut index = 0;
+    let args: Vec<_> = std::env::args().collect();
+    let flag = |name: &str| args.iter().any(|a| a == name);
+    let marks = if flag("--all-views") {
+        &MARKS[..]
+    } else if flag("--hero-view") {
+        &MARKS[6..7]
+    } else if flag("--ruin-view") {
+        &MARKS[4..6]
+    } else if flag("--building-views") {
+        &MARKS[2..4]
+    } else {
+        &MARKS[..2]
+    };
     loop {
         let now = Vec2::from(mouse_position());
         if capture.is_some() {
-            view = if ruin_view {
-                if closeup {
-                    View::ruin_from_creek()
-                } else {
-                    View::ruin()
-                }
-            } else if building_views {
-                View::building(closeup)
-            } else if closeup {
-                View::bank()
-            } else {
-                View::village()
-            };
-            seconds = if closeup { 3. } else { 16. / 12. };
+            view = (marks[index].view)();
+            seconds = marks[index].seconds;
         } else {
             seconds += get_frame_time().min(0.1);
             view.input(mouse, now);
@@ -291,18 +341,18 @@ async fn main() {
             solid.set_uniform("Seconds", seconds);
             solid.set_uniform("Reflecting", 1.);
             gl_use_material(&solid);
-            hills.draw();
-            land.draw();
+            hills.draw(&mirror);
+            land.draw(&mirror);
             reflected_view = Some(view_key);
             last_reflection = seconds;
         }
-        set_camera(&view.camera());
+        set_camera(&camera);
         clear_background(rgb(0xb8dce2));
         solid.set_uniform("Reflecting", 0.);
         solid.set_uniform("Seconds", seconds);
         gl_use_material(&solid);
-        hills.draw();
-        land.draw();
+        hills.draw(&camera);
+        land.draw(&camera);
         water::wind_leaves(seconds).draw();
         stream.set_uniform("Seconds", seconds);
         stream.set_uniform("Viewport", viewport);
@@ -313,24 +363,15 @@ async fn main() {
         set_default_camera();
         if let Some(dir) = &capture {
             std::fs::create_dir_all(dir).expect("create screenshot directory");
-            let name = if ruin_view {
-                if closeup {
-                    "ruin-creek.png"
-                } else {
-                    "ruin.png"
-                }
-            } else if building_views {
-                if closeup { "shed.png" } else { "cottage.png" }
-            } else if closeup {
-                "shallows.png"
-            } else {
-                "village.png"
-            };
-            get_screen_data().export_png(dir.join(name).to_str().expect("UTF-8 screenshot path"));
-            if closeup {
+            get_screen_data().export_png(
+                dir.join(marks[index].filename)
+                    .to_str()
+                    .expect("UTF-8 screenshot path"),
+            );
+            index += 1;
+            if index == marks.len() {
                 break;
             }
-            closeup = true;
         }
         next_frame().await;
     }

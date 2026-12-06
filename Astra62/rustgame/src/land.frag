@@ -8,7 +8,7 @@ varying mediump float grain;
 varying mediump float turf;
 varying mediump float depth;
 varying mediump vec2 uv;
-uniform sampler2D CanopyShadow;
+// LOCAL_SUNLIGHT
 uniform sampler2D Limewash;
 uniform sampler2D Oak;
 uniform sampler2D Flakes;
@@ -35,7 +35,7 @@ vec3 buildingSurface(vec3 base,vec2 p,float h,float finish) {
         vec2 tiled=1.0-abs(mod(p*0.81+vec2(0.23,0.71),2.0)-1.0);
         vec3 trowel=texture2D(Limewash,tiled).rgb;
         float relief=dot(trowel,vec3(0.27,0.56,0.17))-0.82;
-        color*=1.0+1.15*relief;
+        color*=1.036+0.85*relief;
         float wash=0.59*broad+0.29*broken+0.12*pores;
         color*=0.93+0.13*wash;
         float thin=smoothstep(0.54,0.73,wash);
@@ -55,11 +55,11 @@ vec3 buildingSurface(vec3 base,vec2 p,float h,float finish) {
         float poresOak=dot(oak,vec3(0.31,0.57,0.12));
         float fiber=patchNoise(vec2(p.x*74.0+broad*3.4,p.y*3.5));
         float split=smoothstep(0.67,0.91,fiber)*smoothstep(0.33,0.68,broken);
-        color*=0.96+0.12*(broad-0.5)+0.11*(fiber-0.5)+1.15*(poresOak-0.68)-0.13*split;
+        color*=1.035+0.10*(broad-0.5)+0.09*(fiber-0.5)+0.82*(poresOak-0.65)-0.11*split;
     } else if(finish<3.5) {
         vec2 stoneUV=1.0-abs(mod(p*1.36+vec2(0.14,0.48),2.0)-1.0);
         vec3 mineral=texture2D(Fieldstone,stoneUV).rgb;
-        color*=0.94+0.15*(broken-0.5)+0.11*(broad-0.5)+1.42*(dot(mineral,vec3(0.29,0.56,0.15))-0.69);
+        color*=0.995+0.12*(broken-0.5)+0.10*(broad-0.5)+1.06*(dot(mineral,vec3(0.29,0.56,0.15))-0.67);
         color+=0.20*(mineral-mineral.g);
         color+=vec3(0.045,0.040,0.030)*smoothstep(0.73,0.90,pores);
     } else if(finish<4.5) {
@@ -105,19 +105,21 @@ vec3 gravel(vec2 pos,vec3 sand,float coverage) {
     vec3 base=sand*(1.0-0.14*edge*(1.0-smoothstep(0.78,1.18,best)));
     return mix(base,stone,edge*(1.0-smoothstep(0.76,1.00,best)));
 }
-float cover(vec2 offset) {
-    float upper=texture2D(CanopyShadow,sunCoord.xy+offset/768.0).r;
-    return smoothstep(0.009,0.023,upper-sunCoord.z);
-}
 void main() {
     if(Reflecting>0.5 && sunCoord.z<1.006*28.0/255.0) discard;
-    float shadow=0.25*(cover(vec2(-1,-1))+cover(vec2(1,-1))+cover(vec2(-1,1))+cover(vec2(1,1)));
-    if(any(lessThan(sunCoord.xy,vec2(0.0))) || any(greaterThan(sunCoord.xy,vec2(1.0)))) shadow=0.0;
-    vec3 shade=paint.rgb*vec3(0.65,0.72,0.81)+vec3(0.022,0.025,0.03);
-    vec3 color=mix(paint.rgb,shade,shadow);
-    if(grain< -7.5) {
-        float grooves=0.5+0.5*sin(uv.x*125.+1.6*sin(uv.y*11.+uv.x*16.));
-        color*=0.90+0.12*grooves+0.09*patchNoise(uv*vec2(45.,7.));
+    float visibility=sunVisibility(sunCoord.xy,sunCoord.z*255.0/28.0-1.);
+    vec3 color=paint.rgb;
+    if(grain< -8.5) {
+        float rib=1.-smoothstep(0.012,0.042,abs(uv.x));
+        float branch=abs(fract(uv.y*5.2-abs(uv.x)*1.34+0.5)-0.5);
+        float vein=(1.-smoothstep(0.012,0.058,branch))*(1.-abs(uv.x));
+        color*=0.98+0.055*patchNoise(uv*vec2(3.1,8.6));
+        color+=vec3(0.060,0.049,0.010)*(rib*0.80+0.42*vein);
+    } else if(grain< -7.5) {
+        float drift=patchNoise(uv*vec2(8.7,3.1));
+        float furrow=patchNoise(vec2(uv.x*62.+1.8*drift+0.4*sin(uv.y*8.),uv.y*3.6));
+        float scute=smoothstep(0.59,0.91,furrow)*(0.34+0.66*patchNoise(uv*vec2(26.,6.7)));
+        color*=1.012-0.15*scute+0.055*(drift-0.5);
     } else if(grain< -6.5) {
         vec2 rockUV=1.0-abs(mod(uv*1.75,2.0)-1.0);
         vec3 mineral=texture2D(Fieldstone,rockUV).rgb;
@@ -143,7 +145,7 @@ void main() {
         vec2 fleck=fract(uv*29.0)-vec2(0.27+0.38*seed,0.48);
         float grit=(1.0-smoothstep(0.13,0.24,length(fleck*vec2(0.8,1.3))))*smoothstep(0.48,0.85,seed);
         color*=1.0+0.020*sin(uv.x*13.2+sin(uv.y*21.8))*cos(uv.y*12.2)+grit*(seed-0.72)*0.24;
-        if(grain>1.01) color=gravel(uv,color,grain-1.0)*(1.0-0.10*shadow);
+        if(grain>1.01) color=gravel(uv,color,grain-1.0);
         if(depth>0.01) {
             float h=sunCoord.z*255.0/28.0-1.0;
             float seam=h*25.0+1.4*sin(uv.x*2.1)+0.6*sin(uv.x*5.3+h*3.8);
@@ -151,5 +153,6 @@ void main() {
             color*=1.0+depth*(0.032*cos(uv.x*11.0+h*19.0)-0.12*bedding);
         }
     }
-    gl_FragColor=vec4(color,1);
+    vec3 bounce=color*vec3(0.71,0.755,0.82)+vec3(0.029,0.029,0.032);
+    gl_FragColor=vec4(mix(bounce,color,visibility),1);
 }

@@ -11,7 +11,7 @@ uniform vec2 Viewport;
 uniform vec3 Eye;
 uniform vec2 StreamRock;
 uniform sampler2D Reflection;
-uniform sampler2D CanopyShadow;
+// LOCAL_SUNLIGHT
 uniform sampler2D _ScreenTexture;
 float hash(vec2 p) {return fract(sin(dot(p,vec2(13.77,73.48)))*4191.73);}
 float noise(vec2 p) {
@@ -44,7 +44,7 @@ void main() {
     float netA=sin(p.x*11.4+p.y*6.3+4.0*curl-life*1.48);
     float netB=sin(p.y*16.3-p.x*6.0+2.7*curl+life*1.2);
     float caustic=smoothstep(0.73,0.96,1.-abs(netA+0.67*netB))*smoothstep(0.035,0.18,depth)*(1.-0.74*d);
-    float shelter=smoothstep(0.008,0.12,texture2D(CanopyShadow,sunCoord.xy).r-sunCoord.z);
+    float shelter=1.-sunVisibility(sunCoord.xy,0.006);
     bed+=vec3(0.13,0.14,0.075)*caustic*(1.-0.79*shelter);
     vec3 transmitted=bed*exp(-max(depth,0.)*vec3(3.58,1.62,1.63));
     vec3 color=transmitted+vec3(0.024,0.198,0.183)*(1.-exp(-depth*2.8))*(1.-0.35*shelter);

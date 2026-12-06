@@ -6,7 +6,7 @@ pub const EDGE: f32 = 10.;
 pub const BRIDGE_X: f32 = -4.4;
 pub const HOUSE: Vec2 = vec2(2.8, -4.9);
 pub const SHED: Vec2 = vec2(-4.0, -7.65);
-pub const BANK_TREE: Vec2 = vec2(6.23, 0.30);
+pub const BANK_TREE: Vec2 = vec2(6.48, -0.49);
 pub const TREES: [(f32, f32, f32); 7] = [
     (BANK_TREE.x, BANK_TREE.y, 1.06),
     (-8.85, -4.72, 0.92),

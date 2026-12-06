@@ -120,9 +120,9 @@ fn stones(g: &mut Geometry, rng: &mut Rng) {
         (-1.32, -0.11, 0.24),
         (2.23, 0.11, 0.29),
         (3.03, 0.02, 0.40),
-        (4.92, -0.11, 0.51),
+        (4.92, -0.11, 0.37),
         (5.72, 0.20, 0.33),
-        (7.37, -0.06, 0.62),
+        (7.37, -0.06, 0.44),
     ] {
         let z = shore(x) + o;
         let foot = height(x, z);
@@ -210,8 +210,14 @@ fn root_strand(
             let p = root_path(path[0], path[1], path[2], path[3], t);
             let local = height(p.x, p.y);
             let base = height(path[0].x, path[0].y);
-            let surface =
-                local + radius * (0.19 + 0.26 * (9. * t + seed).sin()) * (1. - t) - 0.054 * t * t;
+            let bed_normal = vec3(
+                height(p.x - 0.065, p.y) - height(p.x + 0.065, p.y),
+                0.13,
+                height(p.x, p.y - 0.065) - height(p.x, p.y + 0.065),
+            )
+            .normalize();
+            let lift = 0.19 + 0.22 * (9. * t + seed).sin();
+            let surface = local + radius * lift * (1. - t) / bed_normal.y.max(0.48) - 0.030 * t * t;
             vec3(
                 p.x,
                 surface
@@ -302,12 +308,12 @@ fn roots(g: &mut Geometry) {
             vec2(x - bow, shore(x) - 0.60),
             target,
         ];
-        let spine = root_strand(g, path, base + high * 0.76, radius, phase);
+        let spine = root_strand(g, path, base + high * 0.58, radius, phase);
         for (idx, spread) in [(8, -0.65), (14, 0.39)] {
             let p = spine[idx];
             let q = vec2(p.x, p.z);
             let end_x = x + spread;
-            root_strand(
+            let fingers = root_strand(
                 g,
                 [
                     q,
@@ -318,6 +324,21 @@ fn roots(g: &mut Geometry) {
                 p.y,
                 radius * 0.29,
                 phase + 2.4,
+            );
+            let joint = fingers[12];
+            let a = vec2(joint.x, joint.z);
+            let z = shore(end_x - 0.19);
+            root_strand(
+                g,
+                [
+                    a,
+                    a + vec2(-0.09, 0.08),
+                    vec2(end_x - 0.21, z - 0.08),
+                    vec2(end_x - 0.26, z + 0.04),
+                ],
+                joint.y,
+                radius * 0.10,
+                phase + 0.9,
             );
         }
     }

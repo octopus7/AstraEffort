@@ -1,205 +1,179 @@
-use crate::{geometry::*, terrain::height};
+use crate::geometry::{Geometry, Rng, lit, mix, rgb, tint, vert};
+use crate::terrain::height;
 use macroquad::prelude::*;
 
-// Paths are in metres in the facade's XY plane; +Z faces the viewer.
-// The lower stem steps out over the protruding plinth, then hugs the plaster.
-fn on_wall(front: Vec3, xy: Vec2) -> Vec3 {
-    let stone = 1. - crate::terrain::smooth(0.23, 0.41, xy.y);
-    front + vec3(xy.x, xy.y, 0.018 + 0.097 * stone)
-}
-
-fn ivy_leaf(g: &mut Geometry, base: Vec3, along: Vec3, size: f32, tone: Color) {
-    let forward = along.normalize();
-    let across = vec3(-forward.y, forward.x, 0.).normalize();
-    let point = |width: f32, length: f32, lift: f32| {
-        base + size * (across * width + forward * length + Vec3::Z * lift)
+// Ivy blades grow away from a petiole, with two basal ears, a pointed tip
+// and a lifted midrib. Each small leaf belongs to a specific node.
+fn ivy_leaf(g: &mut Geometry, root: Vec3, aim: Vec2, size: f32, seed: f32) {
+    let v = aim.normalize();
+    let u = vec2(v.y, -v.x);
+    let map = |x: f32, y: f32, bow: f32| {
+        root + vec3(
+            (u.x * x + v.x * y) * size,
+            (u.y * x + v.y * y) * size,
+            size * bow,
+        )
     };
-    // A notched base and two side lobes give the larger leaves a readable ivy outline.
     let outline = [
-        (0., 0.),
-        (-0.34, -0.12),
-        (-0.51, 0.16),
-        (-0.40, 0.26),
-        (-0.58, 0.48),
-        (-0.27, 0.46),
+        (0., 0.04),
+        (-0.22, -0.08),
+        (-0.45, -0.12),
+        (-0.43, 0.17),
+        (-0.58, 0.34),
+        (-0.36, 0.44),
+        (-0.24, 0.68),
         (0., 1.),
-        (0.22, 0.53),
-        (0.56, 0.47),
-        (0.38, 0.22),
-        (0.46, 0.12),
-        (0.32, -0.11),
+        (0.25, 0.62),
+        (0.36, 0.45),
+        (0.55, 0.37),
+        (0.41, 0.16),
+        (0.42, -0.09),
+        (0.20, -0.045),
     ];
-    let ridge = point(0., 0.34, 0.16);
+    let c = mix(rgb(0x678b50), rgb(0x93a65e), 0.45 + 0.40 * seed.sin());
+    let vein = map(0.015, 0.46, 0.16);
     for i in 0..outline.len() {
-        let (a, b) = outline[i];
-        let (c, d) = outline[(i + 1) % outline.len()];
-        let shade = if a + c < 0. { 0.87 } else { 1.05 };
-        let v = |w: f32, l: f32| {
-            vert(
-                point(w, l, 0.03 + l * 0.09),
-                tint(tone, shade + 0.08 * l),
-                0.005 * l.max(0.),
-            )
-        };
-        g.tri([vert(ridge, tint(tone, 1.15), 0.002), v(a, b), v(c, d)]);
+        let (x, y) = outline[i];
+        let (xx, yy) = outline[(i + 1) % outline.len()];
+        let edge = |x: f32, y: f32| map(x, y, 0.032 + 0.068 * x + 0.12 * y);
+        let tone = if x + xx < 0. { 1.04 } else { 0.92 };
+        g.tri([
+            vert(vein, tint(c, 1.06), 0.),
+            vert(edge(x, y), tint(c, tone), 0.),
+            vert(edge(xx, yy), tint(c, tone), 0.),
+        ]);
     }
-    let tip = point(0., 0.82, 0.12);
-    g.tri([
-        vert(ridge - across * size * 0.014, tint(tone, 1.25), 0.002),
-        vert(ridge + across * size * 0.014, tint(tone, 1.18), 0.002),
-        vert(tip, tone, 0.004),
-    ]);
+    g.face(
+        map(-0.012, 0.02, 0.060),
+        vein,
+        map(0.017, 0.04, 0.075),
+        tint(c, 1.15),
+    );
 }
 
-// Stems use a cubic curve so side shoots can start at the exact parent node.
-fn at(path: [Vec2; 4], t: f32) -> Vec2 {
-    let u = 1. - t;
-    path[0] * u * u * u + 3. * path[1] * u * u * t + 3. * path[2] * u * t * t + path[3] * t * t * t
-}
-fn shoot(g: &mut Geometry, front: Vec3, path: [Vec2; 4], count: usize, scale: f32, rng: &mut Rng) {
-    let mut previous = on_wall(front, path[0]);
-    for i in 1..=count {
-        let t = i as f32 / count as f32;
-        let p = on_wall(front, at(path, t));
-        let r = scale * (0.010 * (1. - t) + 0.0032);
+fn tendril(g: &mut Geometry, front: Vec3, knots: &[(f32, f32)], scale: f32, rng: &mut Rng) {
+    let root = |k: (f32, f32)| front + vec3(k.0, k.1, 0.026 + 0.010 * (7. * k.1).cos());
+    let mut k = 0;
+    for (segment, chunk) in knots.windows(2).enumerate() {
+        let a = root(chunk[0]);
+        let b = root(chunk[1]);
+        let t = segment as f32 / (knots.len() - 1) as f32;
+        let radius = scale * (0.009 - 0.005 * t);
         g.branch(
-            previous,
-            p,
-            r + 0.0008,
-            r,
-            mix(rgb(0x765b3e), rgb(0x74864a), t),
+            a,
+            b,
+            radius,
+            radius * 0.87,
+            mix(rgb(0x948359), rgb(0x83935b), t),
         );
-        previous = p;
-        let side = if i % 2 == 0 { 1. } else { -1. };
-        let petiole = p + scale
-            * vec3(
-                side * rng.range(0.035, 0.065),
-                rng.range(-0.015, 0.035),
-                rng.range(0.012, 0.032),
+        let count = ((b - a).length() / (0.15 * scale)).round().max(1.) as usize;
+        for j in 0..count {
+            let p = a.lerp(b, (j as f32 + 0.57) / count as f32);
+            let side = if k % 2 == 0 { -1. } else { 1. };
+            let shoot = p + vec3(
+                side * rng.range(0.045, 0.089) * scale,
+                rng.range(0.017, 0.05) * scale,
+                0.021,
             );
-        g.branch(p, petiole, r * 0.45, r * 0.20, rgb(0x69724a));
-        let dir = vec3(
-            side * rng.range(0.37, 0.89),
-            rng.range(-0.84, 0.18),
-            rng.range(0.09, 0.38),
-        );
-        let color = mix(rgb(0x496c46), rgb(0x8fa95d), rng.unit() * 0.70 + 0.18 * t);
-        ivy_leaf(
-            g,
-            petiole,
-            dir,
-            scale * rng.range(0.070, 0.120) * (1. - 0.35 * t),
-            color,
-        );
+            g.branch(p, shoot, 0.0037 * scale, 0.0027 * scale, rgb(0x84905a));
+            let size = rng.range(0.068, 0.122) * (1. - 0.24 * t) * scale;
+            ivy_leaf(
+                g,
+                shoot,
+                vec2(side * rng.range(0.48, 0.94), rng.range(-0.20, 0.72)),
+                size,
+                rng.unit() * 8.,
+            );
+            k += 1;
+        }
     }
 }
 
 pub fn facade(g: &mut Geometry, front: Vec3, shed: bool) {
-    let front = front + Vec3::Z * if shed { 0.018 } else { -0.020 };
-    let mut rng = Rng::new(if shed { 8793 } else { 32151 });
-    let (x, top, scale) = if shed {
-        (-0.91, 1.08, 0.78)
-    } else {
-        (-1.58, 1.86, 1.)
-    };
-    let soil = height(front.x + x, front.z + 0.12) - front.y - 0.035;
-    let stem = [
-        vec2(x, soil),
-        vec2(x + 0.19, top * 0.32),
-        vec2(x - 0.24, top * 0.70),
-        vec2(x + 0.16, top),
+    let mut rng = Rng::new(if shed { 7251 } else { 81213 });
+    let (left, scale) = if shed { (-0.93, 0.76) } else { (-1.72, 1.) };
+    let mut origin = front + Vec3::X * left;
+    let low = height(origin.x, origin.z) - origin.y;
+    origin.z += 0.018;
+    let knots = [
+        (0., low),
+        (-0.04, 0.11),
+        (0.064, 0.34),
+        (-0.015, 0.59),
+        (0.088, 0.83),
+        (0.045, 1.03),
+        (0.16, 1.28),
     ];
-    shoot(g, front, stem, 15, scale, &mut rng);
-    let node = at(stem, 0.40);
-    shoot(
-        g,
-        front,
-        [
-            node,
-            node + vec2(0.13, 0.08),
-            node + vec2(0.13, 0.31),
-            node + vec2(0.23, 0.41),
-        ],
-        6,
-        scale * 0.7,
-        &mut rng,
-    );
-    let node = at(stem, 0.68);
-    shoot(
-        g,
-        front,
-        [
-            node,
-            node + vec2(-0.12, 0.12),
-            node + vec2(-0.10, 0.29),
-            node + vec2(-0.18, 0.41),
-        ],
-        6,
-        scale * 0.65,
-        &mut rng,
-    );
-}
-
-pub fn moss_lip(g: &mut Geometry, front_edge: Vec3, width: f32, rng: &mut Rng) {
-    let mut last = None;
-    for i in 0..13 {
-        let t = i as f32 / 12.;
-        let lobe = (t * std::f32::consts::PI).sin().max(0.) * rng.range(0.62, 1.22);
-        let p = front_edge + Vec3::X * (t - 0.5) * width;
-        let row = [
-            p + vec3(0., 0.002, -0.050 * lobe),
-            p + vec3(0., 0.012 * lobe, 0.002),
-            p + vec3(0., -0.046 * lobe, 0.003),
-        ];
-        if let Some(prev) = last {
-            let prev: [Vec3; 3] = prev;
-            let shade = rng.range(0.90, 1.08);
-            g.quad(prev[0], row[0], row[1], prev[1], tint(rgb(0x89905d), shade));
-            g.quad(prev[1], row[1], row[2], prev[2], tint(rgb(0x626f4d), shade));
-        }
-        last = Some(row);
+    let vine: Vec<_> = knots.iter().map(|&(x, y)| (x * scale, y * scale)).collect();
+    tendril(g, origin, &vine, scale, &mut rng);
+    let branch = [
+        (-0.015 * scale, 0.59 * scale),
+        (-0.162 * scale, 0.73 * scale),
+        (-0.205 * scale, 0.92 * scale),
+    ];
+    tendril(g, origin, &branch, scale * 0.86, &mut rng);
+    if !shed {
+        let second = front + vec3(1.75, 0., 0.034);
+        tendril(
+            g,
+            second,
+            &[(0., -0.17), (-0.047, 0.10), (0.04, 0.28), (0.012, 0.50)],
+            0.75,
+            &mut rng,
+        );
     }
 }
 
-// The frond tips droop out of the joint. Paired leaflets bend about a bright
-// central rib and only their tips move in the wind.
+pub fn moss_lip(g: &mut Geometry, front_edge: Vec3, width: f32, rng: &mut Rng) {
+    let n = 9;
+    let mut prev = None;
+    for i in 0..=n {
+        let u = i as f32 / n as f32;
+        let p = front_edge + Vec3::X * ((u - 0.5) * width);
+        let s = (std::f32::consts::PI * u).sin();
+        let rear = p + vec3(0., 0.006, -s * rng.range(0.018, 0.047));
+        let fold = p + vec3(0., 0.006, 0.005);
+        let dip = p + vec3(0., -s * rng.range(0.009, 0.036), 0.009);
+        let c = mix(rgb(0x92915e), rgb(0xa8a46c), rng.unit());
+        if let Some((a, b, e)) = prev {
+            g.quad(a, rear, fold, b, lit(c, Vec3::Y));
+            g.quad(b, fold, dip, e, lit(c, Vec3::Z));
+        }
+        prev = Some((rear, fold, dip));
+    }
+}
+
 pub fn wall_fern(g: &mut Geometry, root: Vec3, facing: f32, scale: f32, rng: &mut Rng) {
-    for j in 0..6 {
-        let angle = facing + (j as f32 - 2.5) * 0.46 + rng.range(-0.09, 0.09);
-        let dir = vec3(angle.cos(), 0., angle.sin());
-        let side = vec3(-dir.z, 0., dir.x);
-        let length = scale * rng.range(0.57, 1.);
-        let point = |t: f32| {
-            root + dir * (length * t.powf(1.29)) + Vec3::Y * (length * (1.45 * t - 1.18 * t * t))
+    let forward = vec3(facing.sin(), 0., facing.cos());
+    let right = vec3(facing.cos(), 0., -facing.sin());
+    for i in 0..7 {
+        let turn = (i as f32 - 3.) * 0.39 + rng.range(-0.095, 0.095);
+        let away = forward * turn.cos() + right * turn.sin();
+        let spread = Vec3::Y.cross(away);
+        let size = scale * rng.range(0.25, 0.45);
+        let at = |t: f32| {
+            root + away * size * (0.16 * t + 0.84 * t * t)
+                + Vec3::Y * size * (1.38 * t - 0.75 * t * t)
         };
-        let green = mix(rgb(0x536b43), rgb(0x83a15a), rng.unit());
-        for k in 1..=8 {
-            let t = k as f32 / 8.;
-            let a = point(t - 0.125);
-            let b = point(t);
-            let wind = 0.024 * t * t;
-            g.tri([
-                vert(a - side * 0.003, green, wind * 0.8),
-                vert(a + side * 0.003, green, wind * 0.8),
-                vert(b, green, wind),
-            ]);
+        for j in 0..6 {
+            let t = j as f32 / 6.;
+            g.branch(
+                at(t),
+                at(t + 1. / 6.),
+                0.006 * scale * (1. - 0.65 * t),
+                0.004 * scale * (1. - 0.65 * t),
+                rgb(0x879554),
+            );
             for sign in [-1., 1.] {
-                let spread =
-                    length * (0.06 + 0.22 * (t * std::f32::consts::PI).sin()) * (1. - 0.55 * t);
-                let tip = b
-                    + side * sign * spread
-                    + dir * length * 0.086
-                    + Vec3::Y * length * (0.065 - 0.15 * t);
-                let ridge = b.lerp(tip, 0.43) + Vec3::Y * 0.012 * scale;
-                let width = dir * spread * 0.23;
-                let leaf = mix(green, rgb(0x9caf68), 0.32 * t);
-                for (flank, s) in [(ridge - width, 0.85), (ridge + width, 1.03)] {
-                    g.tri([
-                        vert(b, tint(leaf, s), wind),
-                        vert(flank, tint(leaf, s), wind + 0.002),
-                        vert(tip, tint(leaf, s + 0.05), wind + 0.006),
-                    ]);
-                }
+                let base = at(t + 0.061);
+                let reach = 0.060 * scale * (std::f32::consts::PI * (t + 0.10)).sin().max(0.17);
+                let tip =
+                    base + spread * sign * reach + away * reach * 0.58 + Vec3::Y * reach * 0.31;
+                let mid = base.lerp(tip, 0.42) + Vec3::Y * 0.009 * scale;
+                let q = away * (reach * 0.19);
+                let c = mix(rgb(0x779257), rgb(0xa0ac68), rng.unit());
+                g.face(base, mid + q, tip, c);
+                g.face(tip, mid - q, base, tint(c, 0.90));
             }
         }
     }

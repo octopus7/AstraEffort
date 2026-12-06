@@ -1,0 +1,351 @@
+use super::*;
+
+#[derive(Clone, Copy)]
+struct Knot {
+    p: Vec3,
+    r: f32,
+}
+
+impl Knot {
+    fn new(p: Vec3, r: f32) -> Self {
+        Self { p, r }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Wood {
+    Twig,
+    Bough,
+    Trunk,
+}
+
+// Successive rings transport the same frame through each bend. At the root
+// collar, downhill flutes reach farther than uphill flutes to meet the soil.
+fn limb(g: &mut Geometry, knots: &[Knot], phase: f32, bark: Color, wood: Wood) {
+    let count = if wood == Wood::Twig { 8 } else { 16 };
+    let mut previous = [vert(Vec3::ZERO, bark, 0.); 16];
+    let mut side = horizontal(phase);
+    let seat = knots[0].p;
+    let level = height(seat.x, seat.z);
+    let grain_phase = phase * 0.21;
+    let mut length = 0.;
+    for (j, k) in knots.iter().enumerate() {
+        if j > 0 {
+            length += (k.p - knots[j - 1].p).length();
+        }
+        let axis =
+            (knots[(j + 1).min(knots.len() - 1)].p - knots[j.saturating_sub(1)].p).normalize();
+        side = (side - axis * side.dot(axis)).normalize_or_zero();
+        let tangent = axis.cross(side);
+        let t = j as f32 / (knots.len() - 1) as f32;
+        let mut ring = previous;
+        for (i, v) in ring[..count].iter_mut().enumerate() {
+            let angle = TAU * i as f32 / count as f32;
+            let a = angle + 0.12 * (t * 3.7 + phase).sin() + 0.17 * t;
+            let n = side * a.cos() + tangent * a.sin();
+            let flute = (angle * 5.0 + 2.1 * t + phase).cos();
+            let swell = 1.
+                + (0.07 + 0.13 * (1. - t).powi(4)) * flute
+                + 0.032 * (3. * angle + phase - t).sin();
+            let sun = (0.5 + 0.5 * n.dot(vec3(-0.65, 0.27, 0.65))).clamp(0., 1.);
+            let face = mix(tint(bark, 0.73), tint(bark, 1.20), sun.powf(0.91));
+            let warm = mix(face, rgb(0xb5955e), 0.065 * (1. - t) * sun);
+            let mut p = k.p + n * k.r * swell;
+            if wood == Wood::Trunk && j < 3 {
+                let soil_y = height(p.x, p.z);
+                if j == 0 {
+                    p.y = soil_y - 0.085;
+                } else {
+                    p.y += (soil_y - level).clamp(-1.1, 0.62) * if j == 1 { 0.67 } else { 0.19 };
+                }
+            }
+            *v = vert(p, tint(warm, 1. + 0.054 * flute), 0.);
+            v.normal.x = -8.;
+            v.uv = vec2(i as f32 / count as f32 + grain_phase, length * 0.25);
+        }
+        if j > 0 {
+            for i in 0..count {
+                let next = (i + 1) % count;
+                let mut old_edge = previous[next];
+                let mut new_edge = ring[next];
+                if next == 0 {
+                    old_edge.uv.x += 1.;
+                    new_edge.uv.x += 1.;
+                }
+                g.tri([previous[i], old_edge, new_edge]);
+                g.tri([previous[i], new_edge, ring[i]]);
+            }
+        }
+        if j + 1 == knots.len() {
+            for i in 0..count {
+                g.tri([ring[i], ring[(i + 1) % count], vert(k.p, bark, 0.)]);
+            }
+        }
+        previous = ring;
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Greens {
+    deep: Color,
+    middle: Color,
+    sun: Color,
+}
+
+impl Greens {
+    fn tone(self, facing: f32) -> Color {
+        if facing < 0.52 {
+            mix(self.deep, self.middle, facing / 0.52)
+        } else {
+            mix(self.middle, self.sun, (facing - 0.52) / 0.48)
+        }
+    }
+    fn exposed(self, sunlight: f32) -> Self {
+        let shade = 1. - sunlight.clamp(0., 1.);
+        Self {
+            deep: mix(self.deep, rgb(0x477654), shade * 0.33),
+            middle: mix(self.middle, self.deep, shade * 0.35),
+            sun: mix(self.sun, self.middle, shade * 0.49),
+        }
+    }
+}
+
+// A canopy spray has an irregular shaded heart and three interlocking tiers
+// of folded leaves. The low tier hangs below the heart; its points and gaps
+// describe the outside edge from underneath as well as from above.
+fn spray(g: &mut Geometry, p: Vec3, size: Vec3, greens: Greens, phase: f32, rng: &mut Rng) {
+    const AROUND: usize = 9;
+    let phase = phase + rng.range(-0.6, 0.6);
+    let factor = |a: f32| 1. + 0.13 * (3. * a + phase).sin() + 0.08 * (2. * a - 1.4 * phase).cos();
+    let light = |a: f32| horizontal(a).dot(vec3(-0.78, 0., 0.58));
+    let sw = 0.087;
+    let mut last = [vert(p, greens.deep, sw); AROUND];
+    for (j, (y, r)) in [
+        (-0.54, 0.15),
+        (-0.23, 0.67),
+        (0.17, 0.82),
+        (0.62, 0.59),
+        (0.85, 0.20),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut ring = last;
+        for (i, v) in ring.iter_mut().enumerate() {
+            let a = phase + i as f32 / AROUND as f32 * TAU + (j % 2) as f32 * 0.12;
+            let radius = factor(a) * r;
+            let h = y + 0.11 * (3. * a + phase).cos() * r;
+            let local = vec3(a.cos() * radius, h, a.sin() * radius);
+            let k = (0.37 + 0.43 * h + 0.20 * light(a)).clamp(0.04, 0.97);
+            *v = vert(p + local * size, greens.tone(k), sw);
+        }
+        if j > 0 {
+            for i in 0..AROUND {
+                let n = (i + 1) % AROUND;
+                g.tri([last[i], ring[i], ring[n]]);
+                g.tri([last[i], ring[n], last[n]]);
+            }
+        }
+        if j == 0 || j == 4 {
+            let cap = vert(p + Vec3::Y * size.y * y, greens.tone(0.36 + 0.44 * y), sw);
+            for i in 0..AROUND {
+                g.tri([cap, ring[i], ring[(i + 1) % AROUND]]);
+            }
+        }
+        last = ring;
+    }
+    for (tier, count) in [9usize, 8, 6].into_iter().enumerate() {
+        let f = tier as f32 * 0.5;
+        let turn = phase + tier as f32 * 1.33;
+        for i in 0..count {
+            let a = turn + TAU * (i as f32 + rng.range(-0.19, 0.19)) / count as f32;
+            let skew = a + rng.range(-0.37, 0.36);
+            let r = factor(a);
+            let petiole =
+                p + (horizontal(a) * r * (0.54 - 0.46 * f) + Vec3::Y * (0.15 + 0.73 * f)) * size;
+            let tip = p
+                + (horizontal(skew) * r * (1.06 - 0.48 * f) * rng.range(0.9, 1.12)
+                    + Vec3::Y * (-0.39 + 1.03 * f + rng.range(-0.15, 0.14)))
+                    * size;
+            let k =
+                (0.31 + 0.47 * f + 0.22 * light(a) + rng.range(-0.052, 0.052)).clamp(0.08, 0.99);
+            leaf(
+                g,
+                petiole,
+                tip,
+                LeafShape {
+                    arch: size.y * (0.24 - 0.06 * f),
+                    half_width: size.x * rng.range(0.196, 0.258),
+                    roll: rng.range(-0.44, 0.44),
+                },
+                greens.tone(k),
+                vec2(sw, sw + rng.range(0.024, 0.052)),
+            );
+        }
+    }
+}
+
+pub(super) fn tree(g: &mut Geometry, site: Vec2, size: f32, index: usize, rng: &mut Rng) {
+    let hero = index == 0;
+    let phase = rng.range(-PI, PI);
+    let reach = if hero {
+        vec3(0.90, 0., -0.23)
+    } else if index == 1 {
+        vec3(-0.43, 0., -0.62)
+    } else {
+        horizontal(phase) * rng.range(0.41, 0.77)
+    };
+    let swivel = vec3(-reach.z, 0., reach.x);
+    let base = soil(site) - Vec3::Y * 0.135;
+    let stature = if hero {
+        1.16
+    } else if index == 1 {
+        1.17
+    } else {
+        rng.range(0.94, 1.12)
+    };
+    let at = |v: Vec3| base + v * vec3(size, size * stature, size);
+    let knot = |v: Vec3, r: f32| Knot::new(at(v), r * size);
+    let greens = match index % 4 {
+        0 => Greens {
+            deep: rgb(0x48774a),
+            middle: rgb(0x85a847),
+            sun: rgb(0xc4cc55),
+        },
+        1 => Greens {
+            deep: rgb(0x577c45),
+            middle: rgb(0x99b34c),
+            sun: rgb(0xd1ce60),
+        },
+        2 => Greens {
+            deep: rgb(0x427958),
+            middle: rgb(0x77a555),
+            sun: rgb(0xb1c66a),
+        },
+        _ => Greens {
+            deep: rgb(0x4f7a56),
+            middle: rgb(0x8aaf59),
+            sun: rgb(0xc4cc6a),
+        },
+    };
+    let bark = mix(rgb(0x88634a), rgb(0xa57b50), rng.range(0.24, 0.82));
+    let spine = [
+        (0.00, 0.00, 0.00, 0.53),
+        (0.22, 0.04, -0.02, 0.44),
+        (0.62, 0.12, 0.07, 0.32),
+        (1.18, 0.16, 0.15, 0.285),
+        (1.74, 0.38, 0.13, 0.247),
+        (2.31, 0.65, 0.03, 0.215),
+        (2.95, 0.72, -0.11, 0.156),
+        (3.52, 0.83, -0.07, 0.103),
+        (4.12, 1.01, 0.09, 0.043),
+    ]
+    .map(|(h, x, z, r)| knot(Vec3::Y * h + reach * x + swivel * z, r));
+    limb(g, &spine, phase, bark, Wood::Trunk);
+    let crown = spine[8].p;
+    spray(
+        g,
+        crown + Vec3::Y * 0.29 * size,
+        vec3(1.12, 0.82, 1.07) * size,
+        greens,
+        phase,
+        rng,
+    );
+    let branches = if hero { 6 } else { 5 };
+    for i in 0..branches {
+        let f = i as f32 / (branches - 1) as f32;
+        let a = phase + i as f32 * 2.40 + rng.range(-0.29, 0.29);
+        let dir = horizontal(a);
+        let lateral = horizontal(a + PI * 0.5);
+        let axial = 2.90 + f * 3.31;
+        let idx = axial as usize;
+        let from = spine[idx].p.lerp(spine[idx + 1].p, axial.fract());
+        let span = rng.range(1.04, 1.49) * (1.03 - 0.18 * f);
+        let dir = if hero && dir.dot(vec3(0.88, 0., -0.47)) < 0. {
+            dir * 0.74
+        } else {
+            dir
+        };
+        let offset =
+            |h: f32, x: f32, z: f32| (Vec3::Y * h * stature + dir * x + lateral * z) * size;
+        let from_h = (from.y - base.y) / (size * stature);
+        let envelope = if hero { 3.28 } else { 3.48 };
+        let rise = envelope + f * 0.81 + rng.range(-0.15, 0.14) - from_h;
+        let fork = from + offset(rise * 0.49, span * 0.80, 0.12);
+        let tip = fork + offset(rise * 0.51, span * 0.38, -0.10);
+        let radius = size * (0.228 - 0.088 * f);
+        let local_green = greens.exposed(0.38 + 0.51 * f + 0.25 * dir.dot(horizontal(2.55)));
+        limb(
+            g,
+            &[
+                Knot::new(from - Vec3::Y * 0.10 * size, radius),
+                Knot::new(
+                    from + offset(rise * 0.21, span * 0.30, -0.03),
+                    radius * 0.78,
+                ),
+                Knot::new(fork, radius * 0.54),
+                Knot::new(fork.lerp(tip, 0.57) + dir * size * 0.04, radius * 0.36),
+                Knot::new(tip, size * 0.026),
+            ],
+            a,
+            bark,
+            if i < 2 { Wood::Bough } else { Wood::Twig },
+        );
+        let spread = size * rng.range(0.92, 1.13);
+        spray(
+            g,
+            tip + Vec3::Y * 0.16 * size,
+            vec3(1.11, 0.80, 1.03) * spread,
+            local_green,
+            a,
+            rng,
+        );
+        let elbow = fork - offset(0.08, 0.12, 0.);
+        let out = elbow
+            + offset(
+                rise * rng.range(0.30, 0.49),
+                rng.range(-0.13, 0.28),
+                rng.range(0.53, 0.93) * if i % 2 == 0 { 1. } else { -1. },
+            );
+        limb(
+            g,
+            &[
+                Knot::new(elbow, radius * 0.51),
+                Knot::new(elbow.lerp(out, 0.52) - Vec3::Y * size * 0.06, radius * 0.32),
+                Knot::new(out, size * 0.026),
+            ],
+            a + 1.,
+            bark,
+            Wood::Twig,
+        );
+        spray(
+            g,
+            out + Vec3::Y * 0.14 * size,
+            vec3(0.90, 0.70, 0.88) * spread,
+            local_green,
+            a + 0.9,
+            rng,
+        );
+    }
+    // The cut bank has additional erosion-exposed structural roots in bank.rs.
+    if !hero {
+        for i in 0..5 {
+            let a = phase + i as f32 * TAU / 5. + rng.range(-0.18, 0.18);
+            let dir = horizontal(a);
+            let toe = site + vec2(dir.x, dir.z) * size * rng.range(0.70, 1.08);
+            let shoulder = base + dir * size * 0.29 + Vec3::Y * 0.39 * size;
+            let mid = site.lerp(toe, 0.61);
+            limb(
+                g,
+                &[
+                    Knot::new(shoulder, 0.165 * size),
+                    Knot::new(soil(mid) + Vec3::Y * 0.051, 0.122 * size),
+                    Knot::new(soil(toe) - Vec3::Y * 0.033, 0.022 * size),
+                ],
+                a,
+                bark,
+                Wood::Twig,
+            );
+        }
+    }
+}
