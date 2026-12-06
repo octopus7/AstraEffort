@@ -8,6 +8,9 @@ varying mediump float grain;
 varying mediump float depth;
 varying mediump vec2 uv;
 uniform sampler2D CanopyShadow;
+uniform sampler2D Limewash;
+uniform sampler2D Oak;
+uniform sampler2D Flakes;
 uniform float Reflecting;
 float hash(vec2 p) {
     return fract(sin(dot(p,vec2(43.81,119.73)))*9273.9);
@@ -26,24 +29,50 @@ vec3 buildingSurface(vec3 base,vec2 p,float h,float finish) {
     float pores=patchNoise(p*48.0);
     vec3 color=base;
     if(finish<1.5) {
+        vec2 tiled=1.0-abs(mod(p*0.81+vec2(0.23,0.71),2.0)-1.0);
+        vec3 trowel=texture2D(Limewash,tiled).rgb;
+        float relief=dot(trowel,vec3(0.27,0.56,0.17))-0.82;
+        color*=1.0+1.15*relief;
         float wash=0.59*broad+0.29*broken+0.12*pores;
-        color*=0.89+0.22*wash;
+        color*=0.93+0.13*wash;
         float thin=smoothstep(0.54,0.73,wash);
-        color=mix(color,base*vec3(0.84,0.74,0.66),thin*0.40);
+        color=mix(color,base*vec3(0.84,0.74,0.66),thin*0.24);
+        // Moisture lifts paint in connected islands. A narrow bright torn edge
+        // borders coarser, warmer mineral render underneath.
+        float crust=0.59*patchNoise(p*3.3+vec2(8.0,2.0))+0.25*patchNoise(p*13.2)+0.16*pores;
+        float threshold=0.66+0.11*smoothstep(0.12,1.42,h);
+        float wear=crust-threshold;
+        float curled=smoothstep(-0.024,-0.009,wear)*(1.0-smoothstep(-0.009,0.001,wear));
+        vec3 backing=base*vec3(0.80,0.68,0.55)*(0.82+0.22*broken+0.15*pores);
+        color=mix(color,backing,smoothstep(-0.002,0.015,wear));
+        color+=curled*vec3(0.073,0.058,0.039);
     } else if(finish<2.5) {
+        vec2 uvOak=1.0-abs(mod(p*vec2(1.12,0.67)+vec2(0.19,0.35),2.0)-1.0);
+        vec3 oak=texture2D(Oak,uvOak).rgb;
+        float poresOak=dot(oak,vec3(0.31,0.57,0.12));
         float fiber=patchNoise(vec2(p.x*74.0+broad*3.4,p.y*3.5));
         float split=smoothstep(0.67,0.91,fiber)*smoothstep(0.33,0.68,broken);
-        color*=0.82+0.19*broad+0.16*fiber-0.18*split;
+        color*=0.96+0.12*(broad-0.5)+0.11*(fiber-0.5)+1.15*(poresOak-0.68)-0.13*split;
     } else if(finish<3.5) {
         color*=0.80+0.23*broken+0.15*broad;
         color+=vec3(0.045,0.040,0.030)*smoothstep(0.73,0.90,pores);
-    } else {
+    } else if(finish<4.5) {
         color*=0.93+0.10*broad+0.05*broken;
+    } else {
+        float rings=length((p+vec2(0.024,0.06))*vec2(0.87,1.0));
+        color*=0.89+0.06*sin(rings*360.0+1.5*broken)+0.11*broken;
     }
-    float splashHeight=0.19+0.39*patchNoise(vec2(p.x*2.4,4.3))+0.16*broken;
+    float worldY=sunCoord.z*255.0/28.0-1.0;
+    vec2 site=(sunCoord.xy-0.5)*32.0-vec2(0.64,-0.38)*worldY;
+    vec2 deposit=vec2(site.x+0.72*site.y,worldY);
+    float splashHeight=0.19+0.39*patchNoise(vec2(deposit.x*2.4,4.3))+0.16*broken;
     float stain=1.0-smoothstep(0.02,splashHeight+0.15,h+0.10*(pores-0.5));
     float mud=stain*(0.43+0.34*broken);
-    return mix(color,color*vec3(0.63,0.52,0.43)+vec3(0.045,0.028,0.012),mud);
+    color=mix(color,color*vec3(0.63,0.52,0.43)+vec3(0.045,0.028,0.012),mud);
+    float damp=(1.0-smoothstep(0.08,0.47,h))*(0.55+0.45*patchNoise(vec2(deposit.x*1.7,1.8)));
+    float habitat=damp*(0.42+0.58*patchNoise(deposit*5.0+7.0))+0.31*broken+0.09*pores;
+    float moss=smoothstep(0.64,0.78,habitat);
+    return mix(color,vec3(0.34,0.385,0.235)*(0.76+0.42*pores),moss*0.80);
 }
 // Jitter and rotate each stone independently. The same deposit extends through
 // the waterline, so the underwater pattern stays fixed when the current moves.
@@ -79,7 +108,14 @@ void main() {
     if(any(lessThan(sunCoord.xy,vec2(0.0))) || any(greaterThan(sunCoord.xy,vec2(1.0)))) shadow=0.0;
     vec3 shade=paint.rgb*vec3(0.65,0.72,0.81)+vec3(0.022,0.025,0.03);
     vec3 color=mix(paint.rgb,shade,shadow);
-    if(grain< -0.5) color=buildingSurface(color,uv,depth,-grain);
+    if(grain< -5.5) {
+        vec4 flake=texture2D(Flakes,uv);
+        if(flake.a<0.20) discard;
+        float worldY=sunCoord.z*255.0/28.0-1.0;
+        float worldX=(sunCoord.x-0.5)*32.0-0.64*worldY;
+        vec3 background=buildingSurface(color,vec2(worldX,worldY),depth,1.0);
+        color=mix(background,color*(0.19+0.84*flake.rgb),flake.a);
+    } else if(grain< -0.5) color=buildingSurface(color,uv,depth,-grain);
     if (grain>0.5) {
         vec2 cell=floor(uv*29.0);
         float seed=fract(sin(dot(cell,vec2(53.7,131.3)))*4231.1);

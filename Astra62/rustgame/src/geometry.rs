@@ -36,6 +36,7 @@ pub fn vert(p: Vec3, c: Color, wind: f32) -> Vertex {
 pub struct Geometry {
     parts: Vec<Mesh>,
     finish: Option<Finish>,
+    wood_frame: Option<(Vec3, Vec3)>,
 }
 #[derive(Clone, Copy)]
 pub enum Finish {
@@ -51,10 +52,75 @@ impl Geometry {
         self.finish = previous;
     }
     pub fn faced_block(&mut self, center: Vec3, size: Vec3, c: Color, finish: Finish) {
-        self.surfaced(finish, |g| g.block(center, size, c));
+        if matches!(finish, Finish::Timber) {
+            let axis = if size.x > size.y.max(size.z) {
+                Vec3::X
+            } else if size.z > size.y {
+                Vec3::Z
+            } else {
+                Vec3::Y
+            };
+            self.wood(center, axis, |g| g.block(center, size, c));
+        } else {
+            self.surfaced(finish, |g| g.block(center, size, c));
+        }
+    }
+    pub fn wood(&mut self, center: Vec3, axis: Vec3, draw: impl FnOnce(&mut Self)) {
+        let previous = self.wood_frame.replace((center, axis.normalize()));
+        self.surfaced(Finish::Timber, draw);
+        self.wood_frame = previous;
     }
     pub fn meshes(&self) -> &[Mesh] {
         &self.parts
+    }
+    // Cut back the corners and the top arris of each dressed block; the stone
+    // still has a flat bed so courses can meet without a rounded floating gap.
+    pub fn masonry(&mut self, center: Vec3, size: Vec3, c: Color, chip: f32) {
+        let cap = chip.min(size.min_element() * 0.24);
+        let hx = size.x * 0.5;
+        let hz = size.z * 0.5;
+        let hy = size.y * 0.5;
+        let corners = [
+            vec2(-hx + cap, -hz),
+            vec2(hx - cap * 1.3, -hz),
+            vec2(hx, -hz + cap * 0.9),
+            vec2(hx, hz - cap * 1.3),
+            vec2(hx - cap * 0.86, hz),
+            vec2(-hx + cap * 1.2, hz),
+            vec2(-hx, hz - cap),
+            vec2(-hx, -hz + cap * 1.15),
+        ];
+        let rings = |i: usize| {
+            let p = corners[i];
+            let joint = cap * (0.78 + 0.26 * (center.x * 4.7 + i as f32 * 2.1).sin());
+            [
+                center + vec3(p.x, -hy, p.y),
+                center + vec3(p.x, hy - joint, p.y),
+                center
+                    + vec3(
+                        p.x * (1. - cap * 0.55 / hx),
+                        hy,
+                        p.y * (1. - cap * 0.55 / hz),
+                    ),
+            ]
+        };
+        self.surfaced(Finish::Stone, |g| {
+            for i in 0..8 {
+                let a = rings(i);
+                let b = rings((i + 1) % 8);
+                let outward = vec3(b[0].z - a[0].z, 0., a[0].x - b[0].x);
+                g.quad(a[0], b[0], b[1], a[1], lit(c, outward));
+                g.quad(
+                    a[1],
+                    b[1],
+                    b[2],
+                    a[2],
+                    lit(c, outward.normalize() + Vec3::Y),
+                );
+                g.face(center + Vec3::Y * hy, a[2], b[2], lit(c, Vec3::Y));
+                g.face(center - Vec3::Y * hy, b[0], a[0], lit(c, -Vec3::Y));
+            }
+        });
     }
     pub fn branch(&mut self, a: Vec3, b: Vec3, r0: f32, r1: f32, color: Color) {
         let axis = (b - a).normalize();
@@ -83,6 +149,7 @@ impl Geometry {
         if let Some(finish) = self.finish {
             let [a, b, c] = vertices.map(|v| v.position);
             let normal = (b - a).cross(c - a).abs();
+            let face = (b - a).cross(c - a).normalize_or_zero();
             for vertex in &mut vertices {
                 let p = vertex.position;
                 vertex.uv = if normal.y > normal.x.max(normal.z) {
@@ -99,6 +166,22 @@ impl Geometry {
                     Finish::Tile => -4.,
                 };
                 vertex.normal.y = p.y - crate::terrain::height(p.x, p.z);
+                if let Some((center, axis)) = self.wood_frame {
+                    let local = p - center;
+                    if face.dot(axis).abs() > 0.88 {
+                        let guide = if axis.y.abs() > 0.9 { Vec3::Z } else { Vec3::Y };
+                        let u = axis.cross(guide).normalize();
+                        vertex.uv = vec2(local.dot(u), local.dot(axis.cross(u)));
+                        vertex.normal.x = -5.;
+                    } else {
+                        let offset = vec2(
+                            (center.x * 8.3 + center.z * 6.7).sin(),
+                            (center.z * 2.1 + center.y * 7.9).cos(),
+                        );
+                        vertex.uv =
+                            vec2(local.dot(axis.cross(face).normalize()), local.dot(axis)) + offset;
+                    }
+                }
             }
         }
         if self

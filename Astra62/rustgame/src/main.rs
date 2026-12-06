@@ -1,6 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
 mod bank;
+mod creepers;
 mod geometry;
 mod nature;
 mod sunlight;
@@ -65,7 +66,12 @@ fn material(fragment: &str, transparent: bool) -> Material {
             textures: if transparent {
                 vec!["Reflection".into()]
             } else {
-                vec!["CanopyShadow".into()]
+                vec![
+                    "CanopyShadow".into(),
+                    "Limewash".into(),
+                    "Oak".into(),
+                    "Flakes".into(),
+                ]
             },
         },
     )
@@ -108,6 +114,14 @@ impl View {
             elevation: 0.13,
         }
     }
+    fn ruin() -> Self {
+        Self {
+            target: vec3(-7.0, terrain::height(-7.0, 1.2) + 0.62, 1.2),
+            distance: 4.65,
+            yaw: 0.58,
+            elevation: 0.40,
+        }
+    }
     fn camera(&self) -> Camera3D {
         let (sy, cy) = self.yaw.sin_cos();
         let (se, ce) = self.elevation.sin_cos();
@@ -133,6 +147,9 @@ impl View {
         }
         if is_key_pressed(KeyCode::Key4) {
             *self = Self::building(true);
+        }
+        if is_key_pressed(KeyCode::Key5) {
+            *self = Self::ruin();
         }
         if is_mouse_button_down(MouseButton::Right) {
             self.yaw -= (now.x - last.x) * 0.005;
@@ -199,6 +216,22 @@ fn horizon() -> Geometry {
     g
 }
 
+fn bind_finish(material: &Material, name: &str, png: &[u8]) -> Texture2D {
+    let texture = Texture2D::from_file_with_format(png, Some(ImageFormat::Png));
+    let id = texture.raw_miniquad_id();
+    // Single-threaded startup, before submitting draws. Macroquad's public
+    // filter setter disables mip filtering, so configure the Windows GL backend.
+    let backend = unsafe { get_internal_gl().quad_context };
+    backend.texture_generate_mipmaps(id);
+    backend.texture_set_filter(
+        id,
+        macroquad::miniquad::FilterMode::Linear,
+        macroquad::miniquad::MipmapFilterMode::Linear,
+    );
+    material.set_texture(name, texture.clone());
+    texture
+}
+
 #[macroquad::main(window_config)]
 async fn main() {
     let solid = material(include_str!("land.frag"), false);
@@ -211,6 +244,19 @@ async fn main() {
     // Macroquad materials retain the raw GPU ID; keep a texture owner alive.
     let shadows = sunlight::bake(&land);
     solid.set_texture("CanopyShadow", shadows.clone());
+    let _surface_textures = [
+        bind_finish(
+            &solid,
+            "Limewash",
+            include_bytes!("../assets/materials/limewash.png"),
+        ),
+        bind_finish(&solid, "Oak", include_bytes!("../assets/materials/oak.png")),
+        bind_finish(
+            &solid,
+            "Flakes",
+            include_bytes!("../assets/materials/flaked-limewash.png"),
+        ),
+    ];
     let water = water::build();
     let hills = horizon();
     // Cache a modest reflection buffer and refresh its rippling sample every frame.
@@ -234,10 +280,13 @@ async fn main() {
     let capture = std::env::var_os("RUSTGAME_CAPTURE_DIR").map(std::path::PathBuf::from);
     let mut closeup = false;
     let building_views = std::env::args().any(|arg| arg == "--building-views");
+    let ruin_view = std::env::args().any(|arg| arg == "--ruin-view");
     loop {
         let now = Vec2::from(mouse_position());
         if capture.is_some() {
-            view = if building_views {
+            view = if ruin_view {
+                View::ruin()
+            } else if building_views {
                 View::building(closeup)
             } else if closeup {
                 View::bank()
@@ -285,7 +334,9 @@ async fn main() {
         set_default_camera();
         if let Some(dir) = &capture {
             std::fs::create_dir_all(dir).expect("create screenshot directory");
-            let name = if building_views {
+            let name = if ruin_view {
+                "ruin.png"
+            } else if building_views {
                 if closeup { "shed.png" } else { "cottage.png" }
             } else if closeup {
                 "shallows.png"
@@ -293,7 +344,7 @@ async fn main() {
                 "village.png"
             };
             get_screen_data().export_png(dir.join(name).to_str().expect("UTF-8 screenshot path"));
-            if closeup {
+            if closeup || ruin_view {
                 break;
             }
             closeup = true;

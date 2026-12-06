@@ -112,10 +112,15 @@ fn home(g: &mut Geometry, site: Vec2, shed: bool, rng: &mut Rng) {
                 let c = roof(x1, t1) + Vec3::Y * 0.042;
                 let d = roof(x0, t1) + Vec3::Y * 0.042;
                 let nose = (c + d) * 0.5 + vec3(0., 0.008, side * 0.045);
-                g.surfaced(if shed { Finish::Timber } else { Finish::Tile }, |g| {
+                let upper = |g: &mut Geometry| {
                     g.quad(a, b, c, d, tile);
                     g.face(c, nose, d, tile);
-                });
+                };
+                if shed {
+                    g.wood((a + c) * 0.5, d - a, upper)
+                } else {
+                    g.surfaced(Finish::Tile, upper)
+                }
                 g.quad(
                     d,
                     nose,
@@ -139,6 +144,28 @@ fn home(g: &mut Geometry, site: Vec2, shed: bool, rng: &mut Rng) {
         if shed { wood } else { rgb(0xc47556) },
     );
     let front = origin + Vec3::Z * (d * 0.5 + 0.03);
+    crate::creepers::facade(g, front, shed);
+    if !shed {
+        // The largest loss of limewash sits below the window drip line.
+        // The other faces retain much smaller, procedural chipped islands.
+        let center = origin + vec3(0.83, 0.49, d * 0.5 + 0.004);
+        let corner = |u: f32, v: f32| {
+            let p = center + vec3((u - 0.5) * 1.15, (0.5 - v) * 0.43, 0.);
+            let mut vertex = vert(p, lit(wall, Vec3::Z), 0.);
+            vertex.uv = vec2(u, v);
+            vertex.normal.x = -6.;
+            vertex.normal.y = p.y - height(p.x, p.z);
+            vertex
+        };
+        let [a, b, c, e] = [
+            corner(0., 0.),
+            corner(1., 0.),
+            corner(1., 1.),
+            corner(0., 1.),
+        ];
+        g.tri([a, b, c]);
+        g.tri([a, c, e]);
+    }
     let door = front + vec3(if shed { 0. } else { -0.82 }, 0.83, 0.);
     g.block(door, vec3(0.9, 1.66, 0.13), dark);
     for i in 0..5 {
@@ -222,14 +249,24 @@ fn home(g: &mut Geometry, site: Vec2, shed: bool, rng: &mut Rng) {
             rgb(0xa39483),
         );
         // Stone courses around the visible foot of the plaster wall.
+        let mut moss_rng = Rng::new(93213);
         for i in 0..12 {
             let x = -w * 0.5 + (i as f32 + 0.5) * w / 12.;
-            g.faced_block(
+            let stone_height = rng.range(0.23, 0.31);
+            g.masonry(
                 front + vec3(x, 0.15, 0.02),
-                vec3(w / 12. - 0.015, rng.range(0.23, 0.31), 0.13),
+                vec3(w / 12. - 0.015, stone_height, 0.13),
                 tint(rgb(0xa89b89), rng.range(0.9, 1.04)),
-                Finish::Stone,
+                0.022,
             );
+            if [0, 1, 7, 10, 11].contains(&i) {
+                crate::creepers::moss_lip(
+                    g,
+                    front + vec3(x + 0.018, 0.15 + stone_height * 0.5, 0.085),
+                    w / 12. * 0.71,
+                    &mut moss_rng,
+                );
+            }
         }
     } else {
         for i in 0..13 {
