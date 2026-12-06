@@ -275,6 +275,10 @@ pub fn build(g: &mut Geometry, rng: &mut Rng) {
             continue;
         }
         let y = height(x, z);
+        let gradient = slope(x, z);
+        if gradient > 0.85 {
+            continue;
+        }
         let scale = if rng.unit() < 0.055 {
             rng.range(0.19, 0.4)
         } else {
@@ -282,7 +286,7 @@ pub fn build(g: &mut Geometry, rng: &mut Rng) {
         };
         let c = mix(rgb(0xb59889), rgb(0xf1d2aa), rng.unit());
         g.ellipsoid(
-            vec3(x, y, z),
+            vec3(x, y - gradient * scale * 0.57, z),
             vec3(scale * 1.38, scale * 0.40, scale),
             c,
             rng.range(0., TAU),
@@ -290,4 +294,13 @@ pub fn build(g: &mut Geometry, rng: &mut Rng) {
             7,
         );
     }
+    let stone = stream_rock();
+    g.ellipsoid(
+        vec3(stone.x, -0.11, stone.y),
+        vec3(0.43, 0.32, 0.30),
+        rgb(0xd5b69c),
+        2.6,
+        0.,
+        10,
+    );
 }

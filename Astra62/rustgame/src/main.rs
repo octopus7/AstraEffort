@@ -49,9 +49,20 @@ fn material(fragment: &str, transparent: bool) -> Material {
                 }),
                 ..Default::default()
             },
-            uniforms: vec![UniformDesc::new("Seconds", UniformType::Float1)],
+            uniforms: if transparent {
+                vec![
+                    UniformDesc::new("Seconds", UniformType::Float1),
+                    UniformDesc::new("Viewport", UniformType::Float2),
+                    UniformDesc::new("StreamRock", UniformType::Float2),
+                ]
+            } else {
+                vec![
+                    UniformDesc::new("Seconds", UniformType::Float1),
+                    UniformDesc::new("Reflecting", UniformType::Float1),
+                ]
+            },
             textures: if transparent {
-                vec![]
+                vec!["Reflection".into()]
             } else {
                 vec!["CanopyShadow".into()]
             },
@@ -181,6 +192,20 @@ async fn main() {
     solid.set_texture("CanopyShadow", shadows.clone());
     let water = water::build();
     let hills = horizon();
+    // Cache a modest reflection buffer and refresh its rippling sample every frame.
+    let reflection = render_target_ex(
+        480,
+        320,
+        RenderTargetParams {
+            depth: true,
+            ..Default::default()
+        },
+    );
+    reflection.texture.set_filter(FilterMode::Linear);
+    stream.set_texture("Reflection", reflection.texture.clone());
+    stream.set_uniform("StreamRock", terrain::stream_rock());
+    let mut last_reflection = -1.;
+    let mut reflected_view = None;
     let mut view = View::village();
     let mut mouse = Vec2::from(mouse_position());
     let mut seconds = 0.;
@@ -201,14 +226,35 @@ async fn main() {
             view.input(mouse, now);
         }
         mouse = now;
-        clear_background(rgb(0xb8dce2));
+        let camera = view.camera();
+        let viewport = vec2(screen_width(), screen_height());
+        let view_key = (camera.position, camera.target, viewport);
+        if reflected_view != Some(view_key) || seconds - last_reflection >= 0.16 {
+            let mut mirror = view.camera();
+            mirror.position.y = 0.012 - mirror.position.y;
+            mirror.target.y = 0.012 - mirror.target.y;
+            mirror.aspect = Some(viewport.x / viewport.y.max(1.));
+            mirror.render_target = Some(reflection.clone());
+            set_camera(&mirror);
+            clear_background(rgb(0xb8dce2));
+            solid.set_uniform("Seconds", seconds);
+            solid.set_uniform("Reflecting", 1.);
+            gl_use_material(&solid);
+            hills.draw();
+            land.draw();
+            reflected_view = Some(view_key);
+            last_reflection = seconds;
+        }
         set_camera(&view.camera());
+        clear_background(rgb(0xb8dce2));
+        solid.set_uniform("Reflecting", 0.);
         solid.set_uniform("Seconds", seconds);
         gl_use_material(&solid);
         hills.draw();
         land.draw();
         water::wind_leaves(seconds).draw();
         stream.set_uniform("Seconds", seconds);
+        stream.set_uniform("Viewport", viewport);
         gl_use_material(&stream);
         water.draw();
         gl_use_default_material();

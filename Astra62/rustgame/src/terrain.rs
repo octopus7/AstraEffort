@@ -4,6 +4,17 @@ use macroquad::prelude::*;
 pub const EDGE: f32 = 10.;
 const CELL: f32 = 0.2;
 pub const BRIDGE_X: f32 = -4.4;
+pub fn stream_rock() -> Vec2 {
+    vec2(3.4, creek(3.4) + 0.65)
+}
+pub fn slope(x: f32, z: f32) -> f32 {
+    vec2(
+        height(x + 0.10, z) - height(x - 0.10, z),
+        height(x, z + 0.10) - height(x, z - 0.10),
+    )
+    .length()
+        / 0.20
+}
 pub const HOUSE: Vec2 = vec2(2.8, -4.9);
 pub const SHED: Vec2 = vec2(-4.0, -7.65);
 pub const TREES: [(f32, f32, f32); 7] = [
@@ -156,7 +167,9 @@ pub fn build() -> Geometry {
         let mut ground = vert(vec3(x, h, z), c, 0.);
         ground.uv = vec2(x, z);
         // Encode gravel coverage with the ground flag for the surface shader.
-        ground.normal.x = 1. + (1. - smooth(0.035, 0.43, h + 0.10 * n)) * (1. - grass_cover(x, z));
+        let deposits = smooth(0.69, 0.98, normal.normalize().y);
+        ground.normal.x =
+            1. + deposits * (1. - smooth(0.035, 0.43, h + 0.10 * n)) * (1. - grass_cover(x, z));
         ground
     };
     for j in 0..100 {

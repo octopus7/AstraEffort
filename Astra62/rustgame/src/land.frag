@@ -7,6 +7,7 @@ varying mediump vec3 sunCoord;
 varying mediump float grain;
 varying mediump vec2 uv;
 uniform sampler2D CanopyShadow;
+uniform float Reflecting;
 float hash(vec2 p) {
     return fract(sin(dot(p,vec2(43.81,119.73)))*9273.9);
 }
@@ -39,6 +40,7 @@ float cover(vec2 offset) {
     return smoothstep(0.009,0.023,upper-sunCoord.z);
 }
 void main() {
+    if(Reflecting>0.5 && sunCoord.z<1.006*28.0/255.0) discard;
     float shadow=0.25*(cover(vec2(-1,-1))+cover(vec2(1,-1))+cover(vec2(-1,1))+cover(vec2(1,1)));
     if(any(lessThan(sunCoord.xy,vec2(0.0))) || any(greaterThan(sunCoord.xy,vec2(1.0)))) shadow=0.0;
     vec3 shade=paint.rgb*vec3(0.65,0.72,0.81)+vec3(0.022,0.025,0.03);
