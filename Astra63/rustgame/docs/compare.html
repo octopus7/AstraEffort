@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Astra 6.3 · Rill</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#142824;color:#eee9d8;font:15px/1.48 "Segoe UI","Malgun Gothic",sans-serif}
+main{width:min(1480px,93.5vw);margin:0 auto;padding:3vh 0}
+header,footer,nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{padding-bottom:2vh;border-bottom:1px solid #456159}
+h1{font:normal clamp(1.6rem,3.1vw,2.8rem) Georgia,serif;margin:0;letter-spacing:-.028em;flex:auto}
+small{color:#b9d6ba;font:600 11px "Segoe UI";letter-spacing:.2em}
+a{color:#ffe3a7;text-underline-offset:4px}
+nav{margin:1.6vh 0}
+select,button{font:inherit;color:inherit;border:1px solid #698579;border-radius:7px;background:#203933;padding:8px 13px;cursor:pointer}
+button:hover,button:focus-visible,select:focus-visible{background:#3d594f;outline:2px solid #f1c877}
+#stage{--w:50%;margin:auto;position:relative;isolation:isolate;max-height:71vh;width:min(100%,106.5vh);aspect-ratio:3/2;background:#0e1917;overflow:hidden;box-shadow:0 9px 30px #0c18174f}
+img,#slide,#line{display:block;position:absolute;inset:0;width:100%;height:100%;user-select:none}
+#first{clip-path:inset(0 calc(100% - var(--w)) 0 0)}
+#slide{opacity:0;cursor:ew-resize;margin:0;touch-action:none;z-index:4}
+#line{left:var(--w);width:2px;background:white;box-shadow:0 0 3px #0006}
+#line:after{content:'‹  ›';display:grid;place-items:center;position:absolute;left:1px;top:50%;translate:-50% -50%;width:40px;height:40px;background:#fffdf1;border-radius:100%;color:#244337;font:bold 24px Georgia;box-shadow:0 1px 8px #0003}
+#stage:focus-within{outline:2px solid #ffe3a7}
+figcaption{display:flex;justify-content:space-between;position:absolute;left:12px;right:12px;top:12px;gap:24px}
+span{background:#10211fdd;color:#fffbed;padding:5px 11px;font-size:14px;border-radius:5px}
+footer{margin-top:1.5vh;color:#b9cfc6;justify-content:space-between}
+@media(max-width:740px){main{padding-top:16px}nav,header{gap:8px}select{max-width:100%;flex:auto}span{font-size:12px}footer{font-size:13px}}
+</style>
+<main>
+<header><div><small>ASTRA &nbsp; / &nbsp; 6.3</small><h1>Where the Rill Bends</h1></div>
+<a href="REPORT.md">English</a><a href="REPORT_ko.md">한국어</a><a href="REPORT_ja.md">日本語</a><a id="film" href="media/where-the-rill-bends.mp4">▶ 45 s</a>
+<select id="lang" aria-label="Language"><option value="en">EN</option><option value="ko">한국어</option><option value="ja">日本語</option></select></header>
+<nav>
+<select id="mode" aria-label="Comparison"></select><select id="scene" aria-label="Camera"></select>
+<button id="back" title="Previous" aria-label="Previous">←</button><button id="next" title="Next" aria-label="Next">→</button><button id="reset">50 / 50</button>
+</nav>
+<figure id="stage">
+<img id="last" alt="6.3"><img id="first" alt="Reference">
+<div id="line"></div>
+<figcaption><span id="left"></span><span id="right">6.3</span></figcaption>
+<input id="slide" type="range" aria-label="Reveal left image" min="0" max="100" value="50">
+</figure>
+<footer><div id="note"></div><div><a id="srcA" href="#">A ↗</a> &nbsp; <a id="srcB" href="#">B ↗</a></div></footer>
+</main>
+<script>
+const $=s=>document.getElementById(s);
+const names={
+ village:['Village','마을','村'],shallows:['Shallows','얕은 물','浅瀬'],cottage:['Cottage','개울가 집','川辺の家'],shed:['Shed','창고','納屋'],
+ ruin:['Arch','폐허','遺構'],'ruin-creek':['From the stream','물에서 본 폐허','流れから見た遺構'],meadow:['Meadow','초원','草原'],
+ headwater:['Cascades','상류 낙차','上流の段差'],brookside:['Brookside','물가','川辺'],roots:['Bank','흙둑','土手'],crown:['Crown','수관','樹冠'],
+ square:['Well','우물','井戸'],lane:['Lane','마을길','村の道'],farm:['Farm','농가','農家'],plan:['Plan','평면','平面'],
+ architecture:['Buildings','건물 시트','建築一覧'],clay:['Clay','무채색','クレイ'],albedo:['Surface colour','표면색','表面色'],
+ wire:['Wireframe','와이어프레임','ワイヤー'],uv:['UV checker','UV 격자','UV チェック'],light:['Lighting','조명','照明'],ao:['Screen AO','화면 차폐','画面空間 AO'],'sky-visibility':['Open sky','하늘 차폐','天空の可視性']
+};
+const modes=[['Art → 6.3','원화 → 6.3','原画 → 6.3'],['6.2 → 6.3','6.2 → 6.3','6.2 → 6.3'],['Early 6.3 → 6.3','초기 6.3 → 6.3','初期 6.3 → 6.3'],['Render passes','렌더 단계','描画パス']];
+const hints=[['Compare compositions. Objects need not overlap.','구도 비교용입니다. 두 그림의 위치가 정확히 겹치지는 않습니다.','構図の比較用です。配置は完全には一致しません。'],['Fixed camera. The cottage, shed and oak moved in the new layout.','고정 카메라입니다. 새 배치에서 집, 창고, 참나무 위치가 바뀌었습니다.','カメラは固定です。家、納屋、オークの位置が変わりました。'],['Same camera at the early 6.3 milestone.','6.3 초기 보존본과 동일한 카메라입니다.','6.3 初期保存版と同じカメラです。'],['One capture per diagnostic pass.','같은 시점에서 진단 단계와 최종 화면을 비교합니다.','同一視点で各描画パスと完成画面を比較できます。']];
+const base=['brookside','headwater','village','shallows','cottage','shed','ruin','ruin-creek','meadow','roots'];
+const sets=[['village','architecture'],base,[...base,'crown','square','lane','farm','plan'],['clay','wire','uv','albedo','light','ao','sky-visibility']];
+let lang=0;
+function fill(id,items,labels,preferred){
+ const control=$(id);control.replaceChildren();
+ items.forEach((item,i)=>control.add(new Option(labels[i][lang],item)));
+ if(items.includes(preferred))control.value=preferred;
+}
+function camera(){
+ const m=+$('mode').value,k=$('scene').value;
+ const ratio=m!==0?1.5:(k==='village'?2:16/9);
+ const a=[k==='village'?'design/village-ssot.png':'design/architecture.png','screens/6.2/'+k+'.png','../../preserved/first-model/comparison-views/'+k+'.png','screens/passes/'+k+'.png'][m];
+ const b=m===0?'screens/overview/'+k+'.png':m===3?'screens/passes/final.png':'screens/6.3/'+k+'.png';
+ $('stage').style.width='min(100%, '+(71*ratio)+'vh)';$('stage').style.aspectRatio=ratio;
+ $('first').src=a;$('last').src=b;$('srcA').href=a;$('srcB').href=b;
+ $('left').textContent=[modes[0][lang].split(' →')[0],'6.2',modes[2][lang].split(' →')[0],names[k][lang]][m];
+ $('note').textContent=hints[m][lang];
+}
+function choices(){
+ const values=sets[+$('mode').value];
+ fill('scene',values,values.map(v=>names[v]),$('scene').value);camera();
+}
+function localize(){
+ lang=$('lang').selectedIndex;document.documentElement.lang=$('lang').value;
+ fill('mode',['0','1','2','3'],modes,$('mode').value);choices();
+}
+$('lang').value=['ko','ja'].includes(location.hash.slice(1))?location.hash.slice(1):'en';
+$('lang').onchange=localize;$('scene').onchange=camera;$('mode').onchange=choices;
+$('slide').oninput=()=>$('stage').style.setProperty('--w',$('slide').value+'%');
+$('reset').onclick=()=>{$('slide').value=50;$('slide').oninput()};
+function move(step){let c=$('scene');c.selectedIndex=(c.selectedIndex+step+c.length)%c.length;camera()}
+$('back').onclick=()=>move(-1);$('next').onclick=()=>move(1);localize();
+</script>
+</html>

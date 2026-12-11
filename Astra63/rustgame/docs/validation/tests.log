@@ -1,0 +1,27 @@
+running 10 tests
+test brook::water_uv_tracks_drop_length ... ok
+test camera::camera_stays_finite_and_above_ground ... ok
+test checks::assembled_mesh_and_joint_references_are_valid ... meadow: 256880 triangles
+bridge, plaza and fences: 36255 triangles
+riverbed: 125798 triangles
+plants and gardens: 341303 triangles
+homes: 196088 triangles
+woodland: 346349 triangles
+hills: 296868 triangles
+airborne details: 280 triangles
+total 1700785 triangles, 330.89 MiB
+1599821 faces in opaque. Zero area after world transformation: 0
+100964 faces in stream. Zero area after world transformation: 0
+ok
+test checks::both_scores_cover_the_frame_clock ... ok
+test checks::grade_is_finite_and_preserves_neutral_luminance_order ... ok
+test checks::presets_and_tracking_shots ... Camera min terrain clearance 1.1926 m, largest within-shot step 0.0529 m
+ok
+test terrain::tests::water_follows_the_channel_and_the_well_is_level ... ok
+45 trees, 346349 triangles, 1746 animated bones, 2700 frames, maximum collar gap 0.00000964 m, length error 0.00000462 m, displacement 0.2840 m, frame step 0.0077 m
+test trees::rig::tests::attachment_and_bone_lengths ... ok
+test trees::rig::tests::brookside_chimney_sightline ... ok
+test trees::rig::tests::damped_recoil ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.64s
+
