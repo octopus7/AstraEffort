@@ -7,13 +7,22 @@
 `Astra63/Princess`에서 Node.js 18 이상으로 아래 명령을 실행합니다. 별도의 패키지 설치는 필요 없습니다.
 
 ```sh
-node tools/check.cjs
 node tools/site.cjs
+node tools/check.cjs
 ```
 
 **배포 폴더는 `dist`입니다.** Git 연동 방식이면 루트 디렉터리를 `Astra63/Princess`, 빌드 명령을 `node tools/site.cjs`, 출력 디렉터리를 `dist`로 지정합니다. 직접 업로드할 때는 `dist` 안의 파일과 하위 경로를 그대로 사용합니다.
 
-빌드 스크립트는 HTML 1개, JS 4개와 GLB 18개를 복사하고 각 파일의 크기가 25MiB 이내인지 확인합니다. 예상 밖의 파일이 배포 폴더에 있으면 복사를 중단합니다. Blender 작업 원본, 참고 PNG, 제작 스크립트와 프리뷰는 배포 목록에서 제외합니다. 크기 기준은 [Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/)와 [Workers](https://developers.cloudflare.com/workers/platform/limits/) 문서에서 확인할 수 있습니다.
+빌드 스크립트는 GLB 파일 크기를 측정해 `sizes.js`를 갱신합니다. HTML 2개, JS 6개와 GLB 18개를 복사하고 각 파일의 크기가 25MiB 이내인지 확인합니다. 예상 밖의 파일이 배포 폴더에 있으면 복사를 중단합니다. Blender 작업 원본, 참고 PNG, 제작 스크립트와 프리뷰는 배포 목록에서 제외합니다. 크기 기준은 [Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/)와 [Workers](https://developers.cloudflare.com/workers/platform/limits/) 문서에서 확인할 수 있습니다.
+
+## 시작 안내와 데이터 사용량
+
+`index.html`을 첫 화면으로 사용합니다. 안내 화면에서는 약 18KB의 HTML과 스크립트만 읽습니다. 저장된 계절과 옷차림에 맞는 모델 용량을 계산하며, 모델 파일에 크기를 조회하는 요청도 보내지 않습니다. **게임 시작**을 누르면 `play.html`로 이동해 렌더러와 모델을 불러옵니다. `play.html`로 직접 접속하면 바로 로딩됩니다.
+
+- 기본 여름 정원과 물빛 산들바람으로 시작하면 약 22.4MB입니다. 저장된 계절과 의상에 따라 최대 약 26.8MB입니다.
+- 다른 의상은 한 벌에 약 2.1~3.7MB이며, 옷장과 일기장은 현재 페이지에 보일 의상을 함께 불러옵니다. 안내 화면에서 옷장 탭을 처음 열 때 필요한 추가 용량을 펼쳐 볼 수 있습니다.
+- 다른 정원은 계절마다 약 3.3~3.9MB입니다. 같은 게임 세션에서 불러온 모델은 재사용합니다.
+- 표시는 모델 원본 크기 기준입니다. 1MB는 1,000,000바이트이며 실제 전송량은 압축과 캐시에 따라 달라집니다. 모델을 교체한 뒤에는 빌드 명령을 다시 실행하세요.
 
 파일로 직접 열 때는 폴더 선택을 지원하는 브라우저에서 `index.html`이 있는 폴더를 고릅니다. 파일 내용은 기기에서만 읽습니다. 게임은 처음에 인물, 건물, 가구, 해당 계절의 정원과 착용 중인 의상만 불러옵니다. 옷장과 일기장에서는 현재 펼친 페이지에 있는 모델을 추가로 불러와 메모리에서 썸네일을 만듭니다.
 
@@ -58,6 +67,7 @@ python -B tools/seasons.py
 python -B tools/winter_rose.py Cranberry
 python -B tools/winter_meadow.py Library
 python -B tools/winter_midnight.py Frost
+node tools/site.cjs
 node tools/check.cjs
 blender -b --factory-startup -t 6 --python-exit-code 1 -P tools/salon.py -- ./preview season=Winter suit=Cranberry prefix=Winter room final
 blender -b --factory-startup -t 6 --python-exit-code 1 -P tools/salon.py -- ./preview winter wardrobe

@@ -4,7 +4,9 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 const {readScene,separateClothes} = require("../scene.js");
 const {suits,seasons} = require("../catalog.js");
-const {newGame,act,saveData,restore,allModels,modelPath,requiredModels,cardsFor} = require("../game.js");
+const {newGame,act,saveData,restore,allModels,modelPath,requiredModels,cardsFor,loadingEstimate} = require("../game.js");
+const vm = require("node:vm");
+const measured = {};
 
 assert.equal(suits.length,12);
 assert.equal(seasons.length,4);
@@ -12,6 +14,7 @@ assert.equal(new Set(allModels).size,18);
 for (const id of allModels) {
   const file=fs.readFileSync(path.join(__dirname,"..",modelPath(id)));
   assert.ok(file.length<=25*1024**2);
+  measured[id]=file.length;
   const {doc:d,bytes}=readScene(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength));
   let triangles=0;
   for (const img of d.images || []) {
@@ -143,3 +146,50 @@ press("close","wardrobe","rack0","suit0","equip");
 assert.equal(state.equipped,0);
 assert.equal(requiredModels(state).length,4);
 console.log("Season selection, legacy saves, 8 winter looks and lazy model lists passed.");
+
+// Run only the actual entry page scripts. No network, renderer or storage writes
+// are available here. A restored page must also refresh after Back navigation.
+assert.deepEqual(require("../sizes.js"),measured,"Run node tools/site.cjs to refresh model sizes");
+const read=file=>fs.readFileSync(path.join(__dirname,"..",file),"utf8");
+const landing=read("index.html");
+assert.match(landing,/<form action="play\.html">/);
+assert.doesNotMatch(landing,/\.glb|<canvas|<iframe|<img|prefetch|preload/i);
+const fields=Object.fromEntries([...landing.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,{}]));
+const handlers={};
+let stored=null;
+const context=vm.createContext({
+  window:{addEventListener:(event,fn)=>{handlers[event]=fn;}},
+  localStorage:{getItem:()=>stored},
+  document:{getElementById:id=>fields[id]}, location:{protocol:"https:"}
+});
+const scripts=[];
+for (const [,file,js] of landing.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g)) {
+  if (file) scripts.push(file);
+  vm.runInContext(file?read(file):js,context);
+}
+assert.deepEqual(scripts,["catalog.js","sizes.js","game.js"]);
+const sum=ids=>ids.reduce((n,id)=>n+measured[id],0);
+const mb=bytes=>(bytes/1e6).toFixed(1);
+for (const [season,{name}] of seasons.entries()) {
+  for (const [equipped,look] of suits.entries()) {
+    const s={...newGame(),season,equipped,preview:equipped};
+    const ids=requiredModels(s),estimate=loadingEstimate(s);
+    assert.equal(estimate.initial,sum(ids));
+    assert.equal(estimate.base+estimate.garden+estimate.equipped,estimate.initial);
+    stored=saveData(s);
+    handlers.pageshow();
+    assert.equal(fields.start.disabled,false);
+    assert.equal(fields.total.textContent,mb(sum(ids)));
+    assert.equal(fields.look.textContent,name+" 정원 · "+look.name);
+    act(s,"wardrobe");
+    for (let tab=0;tab<3;tab++) {
+      act(s,"rack"+tab);
+      const more=requiredModels(s).filter(id=>!ids.includes(id));
+      assert.equal(fields["rack"+tab].textContent,"+ "+mb(sum(more))+" MB");
+    }
+  }
+}
+stored="bad save";
+handlers.storage();
+assert.equal(fields.total.textContent,mb(sum(requiredModels(newGame()))));
+console.log("Lightweight entry, restored sessions and first-use bytes for 48 looks and 144 tabs passed.");
