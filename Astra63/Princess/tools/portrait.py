@@ -1,0 +1,180 @@
+"""Sculpted profile, facial linework and procedural face paint."""
+import numpy as np
+
+from mesh import PI, g, grid, mix, rgb, smooth, spline, texture
+
+# Y, temple/jaw half-width, front, back.
+PROFILE = [
+    (-326, 2, -32, -36), (-316, 66, 36, -109), (-283, 126, 98, -177),
+    (-228, 169, 154, -221), (-169, 184, 184, -242), (-101, 185, 193, -248),
+    (-63, 181, 191, -242), (-21, 176, 184, -229), (20, 171, 183, -207),
+    (55, 162, 180, -177), (78, 149, 177, -154), (103, 134, 176, -121),
+    (125, 115, 171, -80), (145, 88, 159, -29), (163, 57, 155, 27),
+    (178, 25, 149, 83), (186, 8, 137, 111), (187.5, .6, 124, 122)
+]
+
+
+def profile(y):
+    return np.moveaxis(spline([k[1:] for k in PROFILE], 0, [k[0] for k in PROFILE], y), -1, 0)
+
+
+def sculpt(x, y, c, front, rear):
+    # Soft cheek plane and a low bridge flowing into a small, upturned nose.
+    # Flatten the front without expanding the rear of the skull.
+    z = front - .5*(front-rear)*(1-c)*(1-.54*c*np.maximum(0.,1+np.minimum(c,0))*g(y-15,203))
+    u = np.abs(x)
+    relief = (9*g(u-99, 45)*g(y-44,38) - 9*g(u-86,53)*g(y,38)
+              + 12*g(u,24)*g(y-28,62) + 20*g(u,17)*g(y-57,15)
+              + 4*g(u,29)*g(y-62,11) + 5*g(u,36)*g(y-113,13))
+    return z + smooth(0,.35,c)*relief
+
+
+def face_z(x,y):
+    w,f,r = profile(y)
+    return sculpt(x,y,np.sqrt(np.maximum(0, 1-(x/w)**2)),f,r)
+
+
+def head():
+    def surface(t,y):
+        w,f,r = profile(y[:,0])[:, :, None]
+        x = w*np.sin(t)
+        return x, y, sculpt(x, y, np.cos(t), f, r)
+
+    t,y = np.meshgrid(np.linspace(-PI,PI,1536),np.linspace(PROFILE[0][0],PROFILE[-1][0],1024))
+    x,_,z = surface(t,y)
+    a = np.abs(x)
+    edge = smooth(.65,1.55,np.abs(t))
+    skin = mix('fff0e4','f4bfac',edge*.8)
+    skin = mix(skin, 'ffe8d5', .36*g(x,128)*g(y-65,110))
+    skin = mix(skin, 'ca8180', np.maximum(.69*smooth(1.33,2.35,np.abs(t)),
+                                       .8*smooth(137,198,y)*smooth(.39,2,np.abs(t))))
+    # Fringe shadow, eyelid warmth and diffuse cheek colour.
+    under = 1-smooth(-97,-53,y-13*np.cos(x/30))
+    skin = mix(skin,'eab1a5', .62*under)
+    skin = mix(skin,'d78f86',.19*g(a-101,65)*g(y+31,26))
+    skin = mix(skin,'ff9689',.51*g(a-107,49)*g(y-62,26))
+    skin = mix(skin,'ffb4a1',.24*g(a-100,57)*g(y-50,16))
+    for i in range(5):
+        skin = mix(skin,'cf756d',.39*g(a-86-7*i+.52*(y-61),1.06)*g(y-61-(i%2)*1.8,7.2))
+    skin = mix(skin,'ffb2a5',.33*g(x,18)*g(y-64,13))
+    skin = mix(skin,'bf7461',.38*g(x-2,4)*g(y-66,4))
+    skin = mix(skin,'fffef5',.87*g(x+2,3)*g(y-55,3.7))
+    skin = mix(skin,'e69685',.23*g(x,39)*g(y-120,6))
+    skin = mix(skin,'fffdf0',.95*g(x,7)*g(y-128,2.9))
+    skin = mix(skin,'fff8dc',.96*g(a-123,4.1)*g(y-47,1.9))
+    texture('Porcelain',skin)
+    # Concentrate loops on the visible face and the short bridge of the nose.
+    angles = np.r_[np.linspace(0,.22,10,endpoint=False),np.linspace(.22,PI/2,21,endpoint=False),
+                   np.linspace(PI/2,PI,10)]
+    t, y = np.meshgrid(np.r_[-angles[:0:-1],angles],np.r_[
+        np.linspace(-326,-80,12,endpoint=False),np.linspace(-80,30,15,endpoint=False),
+        np.linspace(30,80,14,endpoint=False),np.linspace(80,140,11,endpoint=False),
+        np.linspace(140,187.5,11)])
+    p = np.stack(surface(t,y),axis=-1)
+    uv = np.stack((t/(2*PI)+.5, (y+326)/513.5),-1)
+    grid('01 • Face',p,'ffffff',uv,'Porcelain',True,(2.9,'613844'))
+
+
+def stroke(knots, color, side=1, lift=2., name='04 • Expression', count=20):
+    x,y,w = spline(knots,count).T
+    w = np.maximum(.06,w)
+    dx,dy = np.gradient(x),np.gradient(y)
+    f = (w / np.hypot(dx,dy))[:,None] * np.linspace(-1,1,3)
+    u,v = x[:,None]-dy[:,None]*f, y[:,None]+dx[:,None]*f
+    p = np.stack((u*side,v,face_z(u,v)+lift),-1)
+    if isinstance(color,tuple):
+        color = mix(*color, np.linspace(0,1,count)[:,None])
+    grid(name,p,color,flip=side==1)
+
+
+def eye_paint(side):
+    x,y = np.meshgrid(np.linspace(44,151,768),np.linspace(-44,44,640))
+    dx,dy = (x-88.8)/29, (y+0.7)/35
+    r = np.hypot(dx,dy)
+    a = np.arctan2(dy,dx*side)
+    col = mix('293564','76c5ee',smooth(-.43, .88,dy))
+    col = mix(col,'4894d1', g(r-.66,.2)*.44)
+    col = mix(col,'bdf8ff',.9*g(r-.76,.25)*smooth(.1,.65,dy))
+    col = mix(col,'eeffff',.65*g(dx,.35)*g(dy-.72,.16))
+    # Faceted radial flecks around the pupil.
+    fiber = (.5+.5*np.sin(27*a+2*np.sin(a*12)+r*1.4))**7
+    col = mix(col,'d4fcff',.38*fiber*g(r-.73,.2))
+    col = mix(col,'112344',.97*smooth(.82,.99,r))
+    col = mix(col,'21203f',.85*smooth(-.18,-.95,dy))
+    pupil = np.hypot(dx/.36,dy/.45)
+    col = mix(col,'182248',smooth(1.13,.91,pupil))
+    col = mix(col,'38588d',g(dx,.23)*g(dy-.14,.29))
+    col = mix(col,'a8d0ff',.84*g(dx-.025,.10)*g(dy+.016,.106))
+    col = mix(col,'87b7fe',.69*g(r-.64,.049)*g(dy+.61,.15))
+    col = mix(col,'1773bc',.4*g(dx*side-.37,.29)*g(dy+.33,.11))
+    sclera = mix('fffefa','bbaabd',smooth(5,-25,y)*.78)
+    sclera = mix(sclera,'dbc6c3', .45*smooth(13,-1,np.minimum(x-44,151-x)))
+    col = mix(sclera,col,smooth(1.014,.987,r))
+    for cx,cy,rx,ry,tint in [
+        (75,-15,6.9,6,'ffffff'), (97,-9,2.8,2.8,'bddeff'),
+        (109,12,3.2,3.4,'efffff'), (67,18,3.3,2.1,'ffffff'),
+        (112,17,1.6,1.7,'ffffff'), (81,-22,1.6,1.5,'fffaff'),
+        (98,27,2.3,1.5,'e5ffff')]:
+        d = np.hypot((side*(x-88.8)+88.8-cx+.31*(y-cy))/rx, (y-cy)/ry)
+        col = mix(col,tint,.4*g(d,1.6))
+        col = mix(col,tint,smooth(1.08,.83,d))
+    texture('Lagoon '+str(side),col)
+
+
+def eyes(side):
+    x,upper,lower = spline([
+        (46,-9,-8.8),(54,-19,18),(69,-28,32),(90,-33,35),
+        (110,-31,32),(126,-25,26),(139,-14,15),(146,-2,-1.8)
+    ],41).T
+    t = np.linspace(0,1,20)[:,None]
+    v = upper*(1-t)+lower*t
+    u = np.broadcast_to(x,v.shape)
+    bulge = 9*np.sin(t*PI)**.85*np.sin(PI*(x-46)/100)**.74
+    z = face_z(u,v) + 1.25 + bulge
+    uv = np.stack(((u-44)/107,(v+44)/88),-1)
+    grid('02 • Eyes',np.stack((side*u,v,z),-1),'ffffff',uv,'Lagoon '+str(side),flip=side<0)
+    def line(points,c,lift=3):
+        stroke(points,c,side,lift,'03 • Lashes')
+    line([(43,-10,.1),(52,-24,2.7),(68,-35,4.4),(92,-39,5.4),(112,-37,6),
+          (129,-29,7.1),(141,-15,8.3),(146,-4,6),(132,18,.3)],
+         ('271b29','50252b'),4)
+    line([(48,-11,.2),(63,-26,2.6),(89,-34,3.75),(115,-31,4.1),
+          (131,-22,5.8),(140,-6,5.4),(137,7,.3)],'39202a',4.6)
+    line([(137,-16,.1),(144,-8,4.1),(150,-4,3.6),(159,-3,.14)],'4d2826',5)
+    for xx,yy,l in [(133,-25,13),(141,-17,15),(119,-34,11),(113,-36,7)]:
+        line([(xx-5,yy+2,.12),(xx,yy,2),(xx+6,yy-1,1.2),(xx+l,yy-5,.1)],'57322f',5.1)
+    line([(48,-37,.1),(64,-47,1.6),(84,-50,1.8),(103,-48,.1)],'a05947')
+    line([(53,21,.05),(64,31,.72),(86,35,.84),(104,33,.3),(116,30,.05)],'ae685b')
+    for xx,yy in [(120,29),(126,26),(131,22)]:
+        line([(xx-1,yy-1,.25),(xx,yy,1.05),(xx+2,yy+2,.05)],'713d34')
+    line([(43,-92,.2),(70,-96,2.8),(95,-94,3.1),(122,-87,2.4),(150,-72,.1)],
+         ('a77568','795464'))
+
+
+def expression():
+    stroke([(-34,110,.1),(-31,113,1.9),(-22,117,1.26),(-9,119,.64),
+            (2,119.8,.21),(17,118,1),(30,114,1.67),(35,109,.1)],'74372f',count=33)
+    stroke([(0,61,.1),(-1.5,64,1.15),(-.4,68,.94),(1.2,70,.1)],'b07b69')
+
+
+def ear(side):
+    theta, r = np.meshgrid(np.linspace(-PI, PI, 33),np.linspace(.01, 1, 12))
+    h = 45*r*np.sin(theta)
+    w = 28*r*np.cos(theta)-.22*h
+    depth = 17*g(r-.77,.21) - 6*r + 6*g(r-.35,.18)
+    p = np.stack((side*(170+.76*w+.65*depth),30+h,18-.65*w+.76*depth),-1)
+    col = mix('d8887c','ffe5d4',smooth(.5,.78,r))
+    col = mix(col,'cc7c70',.5*smooth(.87,1,r))
+    grid('01 • Face',p,col,seam=True,outline=(1.8,'8a4c49'),flip=side>0)
+    p[:,:,2] -= 16*np.sqrt(1-r*r)
+    p[:,:,0] -= side*13*np.sqrt(1-r*r)
+    grid('01 • Face',p,'edb6a2',seam=True,flip=side<0)
+
+
+def make_face():
+    head()
+    for side in (-1,1):
+        eye_paint(side)
+        eyes(side)
+        ear(side)
+    expression()
