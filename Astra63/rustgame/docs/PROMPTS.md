@@ -19,6 +19,8 @@ These are condensed user instructions in production order. The Korean section re
 | Film and music | Shorten the proposed 90 seconds to 45. Compose to the camera progression while retaining the musical style. |
 | Art authority | Save a generated village design. Keep records of both generations. The user's Nano Banana 3 image is the single source of truth. Stop using the earlier study. Use the separate sheet for buildings. |
 | Preservation and documentation | Keep the existing model files for a later comparison. Use the spelling `Astra63`. Organize the improvement report as original art → 6.2 → 6.3, include the user's prompts and provide English by default with Korean and Japanese editions. |
+| Villagers | Design work clothes over a real capture of the village. Model the three residents from that study in parallel using Astra 6.3 Max. Give each a natural route through the village. |
+| Daily life | Add chimney smoke and other signs of daily life, then film the residents. Boots should raise dust on dirt and leave ripples in puddles that mirror the sky. |
 
 <a id="ko"></a>
 
@@ -38,6 +40,8 @@ These are condensed user instructions in production order. The Korean section re
 | 영상과 음악 | “90초는좀 긴데 45초는 무리인가?”, “음악도 그 흐름에 맞춰 작곡원해 음악풍은 유지”라는 요청으로 길이와 음악의 방향이 정해졌다. |
 | 기준 이미지 | 새 마을 조감도를 생성해 저장한 뒤 직접 제공한 나노바나나 3 그림을 “이버전을 SSOT로 사용한다 이전 버전은 보지마”라고 지정했다. 두 생성 이력은 함께 보존하고 “건물은 이거 참고한다”라고 한 별도 시트를 세부 형태에 우선했다. |
 | 보존과 문서 | “파일유지하고 나중에 비교할거야”, “A대문자”에 따라 경로를 `Astra63`으로 맞췄다. 보고서에는 “원화 -> 6.2 -> 6.3(현재버전)” 순서와 사용자 지시 요약을 넣는다. 영어를 기본 파일로 두고 한국어와 일본어에는 언어 코드를 붙인다. |
+| 주민 | “실제 월드를 캡쳐한 이미지 기반으로” 복식 시안을 만들고 “이 시안대로 주민 3명 모델링하고 실제 마을 안에서 각자 자연스럽게 돌아다니도록 구현해줘”라고 했다. “Astra 6.3 Max 설정으로 병렬 제작”을 지정했다. |
+| 생활감과 발걸음 | 굴뚝 등 생활감이 느껴지는 이펙트와 인물 중심 연출을 요청했다. “흙땅을 밟을땐 발걸음 먼지처리도 원해”, “길에는 물웅덩도 있고 하늘이 반사되는 거울같은 느낌 밟으면 파문이 인다”라고 했다. |
 
 <a id="ja"></a>
 
@@ -56,11 +60,14 @@ These are condensed user instructions in production order. The Korean section re
 | 映像と音楽 | 当初案の 90 秒を 45 秒にする。曲調を保ちながら映像の流れに合わせて作曲する。 |
 | 参照画像 | 新しい村の鳥瞰図を生成して保存する。両方の制作履歴を残し、ユーザー提供の Nano Banana 3 版だけを配置の基準とする。先の案は以降参照しない。建物の形には別の資料を使う。 |
 | 保存と記録 | 初期モデルのファイルを後日比較できるよう保管する。表記は大文字 A の `Astra63`。原画 → 6.2 → 6.3 の順で改善内容と依頼文をまとめ、英語を標準にして韓国語版と日本語版を添える。 |
+| 住民 | 実際の村の画面に合わせて衣装を提案し、採用した案から住民 3 人を Astra 6.3 Max で並行制作する。それぞれが自然に村を歩くようにする。 |
+| 暮らしと足元 | 煙突の煙など暮らしの気配を足してから住民を中心にした映像を撮る。土の道で足元にほこりが舞い、空を映す水たまりを踏むと波紋が広がるようにする。 |
 
 ## Source records · 생성 자료 · 生成記録
 
 - [Village studies, current image and provenance](design/README.md)
 - [Original texture-generation instructions and source paintings](../assets/materials/SOURCES.md)
 - [Composition and camera cues](../tools/music/README.md)
+- [Villager costume study, game capture and generation prompt](design/villagers/README.md)
 
 The village generation prompt in the design record belongs to the archived study. The exact prompt used with Nano Banana 3 was not provided.

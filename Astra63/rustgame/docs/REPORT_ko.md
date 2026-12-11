@@ -3,6 +3,8 @@
 [English](REPORT.md) · [한국어](REPORT_ko.md) · [日本語](REPORT_ja.md)  
 [▶ 45초 본편](media/where-the-rill-bends.mp4) · [비교 슬라이더](compare.html#ko) · [물과 나무의 움직임 12초](media/detail-motion.mp4) · [실행 방법](../README.md)
 
+[▶ 세 주민의 아침 보기](media/morning-rounds.mp4) · [주민 모델과 발걸음](#residents)
+
 **다리를 건너면 우물이 보이고, 우물에서 네 집의 현관까지 길이 이어진다.** 6.2에서 다듬은 개울가의 눈높이를 지키면서, 카메라를 들어 올리면 마을 전체의 관계가 읽히도록 다시 설계했다. 이 문서의 게임 화면은 Windows용 Rust 렌더러에서 촬영했다.
 
 ## 1 · 원화 → 6.2 → 6.3
@@ -116,3 +118,34 @@
 6.3의 핵심 지시는 “모델링은 완전히 새로 한다 텍스쳐링이나 셰이더 까지”, “가지기반으로 자연스럽게 흔들리게”, “다른 집 3채”, “중앙에 우물”이었다. 이후 45초에 맞춘 작곡과 연출, 배치 원화 지정, 건물 시트 적용, 초기 파일 보존을 요청했다.
 
 [사용자 지시 전체 흐름](PROMPTS.md#ko) · [텍스처 생성문](../assets/materials/SOURCES.md) · [건물](../src/buildings.rs) · [나뭇가지](../src/trees/rig.rs) · [물길](../src/brook.rs) · [색보정 LUT](../assets/grade/Rill.cube) · [WGSL](../src/village.wgsl)
+
+<a id="residents"></a>
+
+## 8 · 마을 사람들의 아침
+
+[45초 영상 보기](media/morning-rounds.mp4) · [복식 시안과 생성문](design/villagers/README.md) · [카메라 연출](../src/morning.rs) · [우물 광장 전후 슬라이더](compare.html#ko/residents)
+
+| 주민을 넣기 전 게임 화면 | 복식 시안으로 생성한 이미지 | 주민을 넣은 게임 화면 |
+| --- | --- | --- |
+| [![이전 광장](design/villagers/square-capture.png)](design/villagers/square-capture.png) | [![복식 시안](design/villagers/square-villagers-v1.png)](design/villagers/square-villagers-v1.png) | [![주민이 있는 광장](screens/residents/well.png)](screens/residents/well.png) |
+
+양쪽은 우물 카메라로 게임 시작 3초 시점에 촬영했다. 가운데 시안에서 옷 색과 실루엣, 인물의 비례를 가져왔다. 세 사람은 각각 고유한 3D 모델과 관절 20개를 쓴다. 짐을 든 손은 손잡이를 따라가고, 발은 화면에 보이는 흙길과 돌바닥, 다리의 실제 높이를 따라간다.
+
+| [약초상](screens/residents/herbalist.png) | [물 운반인](screens/residents/carrier.png) | [농부](screens/residents/farmer.png) |
+| --- | --- | --- |
+| ![땋은 머리와 약초 바구니](screens/residents/herbalist.png) | ![한 손에 든 나무 물통](screens/residents/carrier.png) | ![밀짚모자와 채소 상자](screens/residents/farmer.png) |
+| 서쪽 길과 북쪽 집, 우물 · 60.9초 | 개울가 집과 다리, 폐허의 아치, 우물 · 55.6초 | 동쪽 농가와 텃밭, 광장 · 46.3초 |
+
+세 사람은 각자 정해진 경로를 반복하면서 중간에 멈추고 주변을 돌아본다. 물건은 계속 들고 다닌다. **R**로 한 명씩 따라가거나 **N**으로 주민 중심의 13컷 영상을 볼 수 있다. 기존 음악에 맞춰 컷마다 마을의 시점을 골랐다. 운반인을 가까이 보여주는 네 번째 컷은 조금 느리게 재생한다.
+
+| 5~7.5초 · 개울가로 가는 길 | 24~26.5초 · 흙길에서 돌바닥으로 | 30.5~34.5초 · 텃밭 옆 |
+| --- | --- | --- |
+| ![물에 비친 장화와 파문](screens/residents/ripples.png) | ![약초상 발밑의 흙먼지](screens/residents/dust.png) | ![농부가 지나는 웅덩이](screens/residents/puddle.png) |
+
+마른 흙을 디디면 먼지와 작은 흙 알갱이가 잠깐 떠오른다. 나무판자와 돌에는 먼지가 생기지 않는다. 길 위 웅덩이 네 곳은 하늘을 비추고, 화면 안에 보이는 장화나 울타리는 화면의 깊이 정보를 이용해 반사한다. 화면 밖으로 나간 물체의 반사는 하늘로 이어진다. 발이 물에 닿으면 물방울이 튀고 잔물결이 퍼지다 사라진다. 오른쪽 사진은 같은 웅덩이를 별도 카메라로 가까이 찍었다.
+
+[지붕 위 굴뚝 연기](screens/residents/chimney.png) · [바람에 흔들리는 빨래](screens/residents/washline.png) · [울타리에 앉은 제비](screens/residents/swallows.png) · [물가를 나는 제비](screens/residents/flight.png)
+
+155초 동안 초당 60회 보행 자세를 검사했다. 두 주민이 가장 가까워진 거리는 2.00m였다. 양쪽 신발에서 지면과 가장 가까운 지점의 높이 차는 −7.8~+15.6mm였다. 별도로 90초 동안 확인한 결과 웅덩이 네 곳 모두에서 발 디딤을 감지했다. 앞 절의 성능 측정과 기존 영상은 주민을 추가하기 전의 기록이다.
+
+[보행과 지면 반응 테스트](validation/residents.log) · [Windows 실행 확인](validation/residents-windows.log) · [1080p 60fps 영상과 스테레오 오디오](validation/morning.json) · [동선](../src/people/walk.rs) · [발과 지면의 접촉](../src/people/footing.rs)

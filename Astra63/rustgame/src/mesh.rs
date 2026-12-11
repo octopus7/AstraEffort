@@ -26,6 +26,10 @@ pub enum Mat {
     WellWater,
     Path,
     Backdrop,
+    Skin,
+    Cloth,
+    Hair,
+    Puddle,
 }
 
 pub fn rgb(hex: u32) -> Vec3 {

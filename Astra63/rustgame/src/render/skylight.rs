@@ -82,7 +82,8 @@ impl Sky {
                 pass.set_pipeline(&r.cast.pipe);
                 pass.set_bind_group(0, &r.cast.group, &[]);
                 for b in &r.solid {
-                    if !culled(b, light) {
+                    // Moving people must not leave permanent shadows in the sky field.
+                    if b.actor.is_none() && !culled(b, light, b.center) {
                         pass.set_vertex_buffer(0, b.buffer.slice(..));
                         pass.draw(0..b.count, 0..1);
                     }

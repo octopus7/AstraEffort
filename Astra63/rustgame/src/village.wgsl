@@ -1,7 +1,8 @@
 // Rill, daylight
 struct Frame {
     vp:mat4x4f, inv:mat4x4f, light:mat4x4f, mirror:mat4x4f,
-    eye_time:vec4f, sun_mode:vec4f, lens:vec4f, viewport:vec4f, flue:vec4f,
+    eye_time:vec4f, sun_mode:vec4f, lens:vec4f, viewport:vec4f,
+    flues:array<vec4f,4>,steps:array<vec4f,12>,
 }
 @group(0) @binding(0) var<uniform> f:Frame;
 @group(0) @binding(1) var<storage,read> joints:array<mat4x4f>;
@@ -67,7 +68,23 @@ fn posed(v:Input,view:mat4x4f)->Hit{
     var p=v.p;var n=v.n;
     let m=v.motion;
     let t=f.eye_time.w;
-    if(m.x< -2.5){
+    if(m.x< -4.5){
+        let pivot=vec3f(0.161,2.873,-8.726);
+        let d=p-pivot;
+        let a=0.038*sin(t*2.93)+0.023*sin(t*1.78+0.13);
+        let b=0.029*sin(t*3.18+0.19);
+        p=pivot+vec3f(d.x*cos(a)-d.y*sin(a),d.x*sin(a)+d.y*cos(a),d.z);
+        p=vec3f(p.x,pivot.y+(p.y-pivot.y)*cos(b)-d.z*sin(b),pivot.z+d.z*cos(b)+(p.y-pivot.y)*sin(b));
+        n=normalize(n+vec3f(-n.y*a,n.x*a-n.z*b,n.y*b));
+    }else if(m.x< -3.5){
+        let w=m.z+2.43*t;
+        let a=m.w*m.y*m.y*(0.48+0.39*gust(p,t));
+        let r=2.13*w+0.68*t;
+        let d=a*(0.68+0.5*sin(w)+0.22*sin(r));
+        let bend=a*(0.50*cos(w)+0.469*cos(r));
+        p+=vec3f(0.66,0.22,0.82)*d;
+        n+=sign(dot(n,vec3f(0.399,0.,0.917)))*vec3f(4.22*bend,2.55*d+1.67*bend,-1.84*bend);
+    }else if(m.x< -2.5){
         let age=fract(m.y+t*m.z);
         let scale=smoothstep(0.,0.145,age)*(1.-smoothstep(0.68,1.,age));
         let a=age*17.62+m.y*13.;
@@ -151,6 +168,10 @@ fn surface(h:Hit,n:vec3f,k:i32)->vec3f{
             c+=(vein*0.034+stipple)*vec3f(1.,0.893,0.463);
             c*=vec3f(0.92,0.98,0.97);
         }
+    }else if(k==26 || k==27){
+        // Soft paint mottling in rest UVs. The weave travels with the garment.
+        let dye=noise(uv*21.4)+0.44*noise(uv*87.1)-0.72;
+        c*=1.+0.078*dye;
     }else if(k==15){c+=0.044*rough;
     }else if(k==20){c*=0.91+0.09*sin(217.*uv.y+49.*uv.x);}
     if(k>0 && k!=13 && k!=14){
@@ -201,6 +222,7 @@ fn shade(h:Hit,is_reflection:bool)->vec4f{
     var base=surface(h,n,k);
     var nl=max(0.,dot(n,sun));
     if(leaf){nl=0.20+0.6*nl+0.2*abs(dot(n,sun));}
+    if(k==25){nl=clamp(0.29+0.71*dot(n,sun),0.,1.);}
     let vis=shadow(p,n);
     let sky_amount=0.57+0.43*n.y;
     let bounce=vec3f(0.31,0.202,0.136)*(1.-sky_amount);
@@ -225,10 +247,20 @@ fn shade(h:Hit,is_reflection:bool)->vec4f{
     let spec=pow(max(dot(normalize(sun+v),n),0.),select(19.,63.,k==10));
     var c=base*base*(ambient+sunlight*(0.88+0.173*sky_occ));
     c+=vis*spec*select(0.028,0.234,k==10)*vec3f(1.1,0.91,0.68);
+    if(k==25 && mode==0){
+        c+=base*base*(vec3f(0.17,0.104,0.075)+vec3f(0.13,0.052,0.026)*rim);
+    }
+    if(k==27 && mode==0){c+=base*vec3f(0.18,0.115,0.045)*vis*rim;}
     if(leaf){c+=base*vec3f(0.176,0.179,0.026)*vis*rim;}
     if((k==11||k==22)&&mode!=2){
         c*=vec3f(0.43,0.568,0.52);
-        let r=reflect(-v,n);
+        var r=reflect(-v,n);
+        if(k==22){
+            let ray=p.xz-vec2f(0.159,-8.673);
+            let wet=sin(length(ray)*46.-6.8*f.eye_time.w);
+            r=reflect(-v,normalize(n+vec3f(wet*ray.x,0.,wet*ray.y)*0.26));
+            c+=smoothstep(0.82,1.,wet)*vec3f(0.016,0.044,0.049);
+        }
         c=mix(c,sky(r),0.031+0.391*rim)+vec3f(0.03,0.049,0.046);
     }
     if(mode==5){c=0.52*(ambient+sunlight);}
@@ -250,6 +282,10 @@ fn color_at(uv:vec2f)->vec4f{return textureSampleLevel(beauty,linear_filter,uv,0
 @vertex fn stream(v:Input)->Hit{
     let t=f.eye_time.w;
     var p=v.p;
+    if(v.c.a*255.>27.5){
+        var edges=vec3f(0);edges[v.i%3u]=1.;
+        return Hit(f.vp*vec4f(p,1),p,v.n,v.uv,v.c,v.data,edges);
+    }
     let drop=v.c.a*255.>17.5;
     if(drop){
         let u=fract(v.data.x+t*v.data.w);
@@ -267,6 +303,61 @@ fn caustics(q:vec2f,t:f32)->f32{
     let c=sin(dot(q,vec2f(-7.6,9.45))+t*1.27);
     return pow(max(0.,1.-abs(a+b*0.73+c*0.49)*0.86),5.);
 }
+// Shallow, locally horizontal puddles. Reconstruct the bed, reflect the same
+// procedural sky, and trace short screen-space rays for legs and nearby props.
+fn stillwater(h:Hit,view:vec3f,uv:vec2f)->vec3f{
+    let p=h.p;
+    let bed=unproject(uv,depth_at(h.clip.xy));
+    let low=color_at(uv).rgb;
+    let depth=max(0.,p.y-bed.y);
+    var slope=vec2f(0.);
+    var glint=0.;
+    for(var i=0;i<12;i++){
+        let strike=f.steps[i];
+        let age=strike.w-1.;
+        if(age>=0. && abs(strike.y-p.y)<0.03){
+            let delta=p.xz-strike.xz;
+            let d=length(delta);
+            let x=d-0.94*age;
+            // The first three crests decelerate and dissipate towards the lip.
+            let u=68.*x-16.*x*x;
+            let wake=exp(-58.*(x+0.066)*(x+0.066)-age*1.96)*smoothstep(0.,0.065,age);
+            slope+=delta/max(0.015,d)*(0.182*wake*sin(u));
+            glint+=pow(max(0.,cos(u)),5.)*wake;
+        }
+    }
+    let normal=normalize(vec3f(slope.x,1.,slope.y));
+    let r=reflect(-view,normal);
+    let base_sky=sky(r);
+    let sky_blue=mix(vec3f(0.255,0.548,0.843),vec3f(1.34,1.35,1.26),smoothstep(0.50,0.961,base_sky.r));
+    var mirror=mix(base_sky,sky_blue,0.61);
+    // Limited to nearby surfaces. Off-screen reflections return to open sky.
+    var last=-1.;
+    for(var j=1;j<=24;j++){
+        let d=0.023*f32(j)+0.009*f32(j*j);
+        let here=p+r*d;
+        let q=f.vp*vec4f(here,1.);
+        let s=q.xy/q.w*vec2f(0.5,-0.5)+0.5;
+        if(q.w<0.08 || any(abs(s-0.5)>vec2f(0.499))){break;}
+        let z=depth_at(s*f.viewport.xy);
+        let sample_p=unproject(s,z);
+        let gap=q.w-(f.vp*vec4f(sample_p,1.)).w;
+        if(gap>=0. && last<0. && gap<0.19+0.16*d && sample_p.y>p.y+0.022){
+            let alpha=1.-smoothstep(0.41,0.50,max(abs(s.x-0.5),abs(s.y-0.5)));
+            mirror=mix(mirror,color_at(s).rgb,0.92*alpha);
+            break;
+        }
+        last=gap;
+    }
+    let bank=length(h.uv)+(noise(p.xz*12.5)-0.5)*0.115+0.049*sin(h.uv.x*6.73-h.uv.y);
+    let coverage=1.-smoothstep(0.91,1.06,bank);
+    let edge=smoothstep(0.0004,0.009,depth)*coverage;
+    let weight=(0.675+0.316*pow(1.-max(0.,dot(view,normal)),3.))*edge;
+    let mud=mix(low,low*vec3f(0.51,0.51,0.48),smoothstep(0.,0.004,depth)*(1.-smoothstep(0.96,1.11,bank)));
+    mirror*=mix(vec3f(0.60,0.704,0.81),vec3f(0.96,0.97,0.98),shadow(p,vec3f(0,1,0)));
+    let highlight=glint*vec3f(0.57,0.73,0.82)*smoothstep(0.,0.005,depth);
+    return mix(mud,mirror,weight)+highlight*coverage;
+}
 @fragment fn water(h:Hit)->@location(0) vec4f{
     let p=h.p;
     let n=normalize(h.n);
@@ -275,7 +366,8 @@ fn caustics(q:vec2f,t:f32)->f32{
     let d=h.data;
     let view=normalize(f.eye_time.xyz-p);
     let mode=i32(f.sun_mode.w);
-    if(h.c.a*255.>17.5){return vec4f(0.98,1.32,1.24,1);}
+    if(h.c.a*255.>27.5 && mode==0){return vec4f(stillwater(h,view,uv),1);}
+    if(h.c.a*255.>17.5 && h.c.a*255.<18.5){return vec4f(0.98,1.32,1.24,1);}
     if(mode==1){
         let e=h.edges/max(fwidth(h.edges),vec3f(0.00001));
         let line=smoothstep(0.34,1.18,min(e.x,min(e.y,e.z)));
@@ -335,26 +427,95 @@ fn caustics(q:vec2f,t:f32)->f32{
     col=mix(col,vec3f(0.847,1.081,1.054)*(0.58+0.59*vis),clamp(foam+bank*0.224,0.,1.));
     return vec4f(mist(col,length(f.eye_time.xyz-p),p),1);
 }
-// A diffuse smoke trail formed from moving, soft 3-D puffs. The opaque
-// depth and camera ray keep it behind tree branches, dormers and the flue.
+// Four independently stoked hearths. Track emitted smoke in world space and
+// integrate only the part of each soft puff between the eye and scene depth.
 fn plume(p:vec3f)->f32{
     let eye=f.eye_time.xyz;
     let v=normalize(p-eye);
-    let ray=f.flue.xyz-eye;
     let distance=length(p-eye);
-    if(length(cross(ray,v))>3.01||dot(ray,v)>distance+2.45){return 0.;}
     var density=0.;
-    for(var i=0;i<15;i++){
-        let u=fract(f.eye_time.w*0.298+f32(i)/15.);
-        let age=3.35*u;
-        let t=f.eye_time.w-age;
-        let shift=vec3f(u*(0.32+0.82*u+0.112*sin(t*2.4)),1.94*u,0.173*u*sin(t*3.)+0.24*u);
-        let center=ray+shift;
-        let r=0.066+0.28*u;
-        let miss=length(center-v*clamp(dot(v,center),0.,distance))/r;
-        density+=(1.-smoothstep(0.,1.,miss))*(1.-smoothstep(0.185,1.,u))*0.245;
+    for(var k=0;k<4;k++){
+        let base=f.flues[k];
+        let ray=base.xyz-eye;
+        let seed=f32(k)*5.82;
+        let bound=ray+vec3f(0.67,1.15,0.13);
+        if(length(cross(bound,v))>2.24||dot(bound,v)>distance+2.34||dot(bound,v)< -2.34){continue;}
+        let lifetime=4.57+0.32*sin(seed);
+        for(var i=0;i<17;i++){
+            let u=fract(f.eye_time.w/lifetime+f32(i)/17.+seed*0.92);
+            let birth=f.eye_time.w-lifetime*u;
+            let curl=u*(0.216*sin(seed+birth*2.01)+0.074*cos(birth*5.4));
+            let pull=0.4+0.21*gust(base.xyz,birth);
+            let shift=vec3f(pull*u*(0.37+1.47*u)+curl,2.46*u+0.116*sin(birth*2.2)*u,0.242*u+0.18*u*sin(seed+birth*2.28));
+            let center=ray+shift;
+            let r=0.114+0.425*u+0.044*sin(seed+birth*4.06)*u;
+            let miss=length(center-v*clamp(dot(v,center),0.,distance))/r;
+            let fire=0.50+0.50*smoothstep(-0.44,0.78,sin(seed+birth*1.07)+0.45*sin(birth*3.72));
+            let alpha=(1.-smoothstep(0.,1.,miss))*(1.-smoothstep(0.14,1.,u))*smoothstep(0.,0.064,u);
+            density+=base.w*alpha*fire*0.39;
+        }
     }
-    return min(density,0.39);
+    return 1.-exp(-density);
+}
+
+// Small depth-tested quads in scene units. A boot touching mud emits either
+// a fan of refractive-looking droplets or sunlit powder, never both.
+struct Fleck {
+    @builtin(position) clip:vec4f,
+    @location(0) local:vec2f,
+    @location(1) tint:vec4f,
+    @location(2) seed:vec2f,
+}
+@vertex fn motes(@builtin(vertex_index) i:u32,@builtin(instance_index) j:u32)->Fleck{
+    let step=f.steps[j/11u];
+    let age=abs(step.w)-1.;
+    let wet=step.w>0.;
+    let index=f32(j%11u);
+    let seed=step.xz+index*vec2f(0.741,1.527);
+    let a=hash(seed);
+    let b=hash(seed+3.2);
+    let c=hash(seed+8.7);
+    let theta=index*2.39+0.75*a;
+    let turn=vec2f(sin(theta),cos(theta));
+    let corner=array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(1,1),vec2f(-1,-1),vec2f(1,1),vec2f(-1,1))[i];
+    var spot=step.xyz;
+    var radius=0.;
+    var paint=vec4f(0.);
+    var ratio=1.;
+    if(age>=0.){
+        if(wet){
+            let lift=1.08+0.73*b;
+            let q=turn*(0.073+age*(0.48+0.47*c));
+            spot+=vec3f(q.x,0.009+age*(lift-5.4*age),q.y);
+            radius=(0.006+0.0091*c)*(1.-smoothstep(0.18,0.39,age));
+            ratio=1.4;
+            paint=vec4f(1.48,1.71,1.77,0.90);
+        }else{
+            let u=clamp((age-0.046*c)/(0.51+0.39*b),0.,1.);
+            let q=turn*(0.061+0.19*u*a);
+            let rise=0.017+0.207*u*b;
+            spot+=vec3f(q.x+u*u*0.23,rise,q.y+0.04*u);
+            let soft=index<6.;
+            radius=select(0.007+0.013*a,(0.053+0.139*u)*(0.67+0.57*a),soft);
+            let fade=smoothstep(0.,0.103,u)*(1.-smoothstep(0.135,1.,u));
+            let dust=mix(vec3f(0.54,0.287,0.141),vec3f(1.23,0.973,0.62),0.7*b+u*0.3);
+            paint=vec4f(dust,fade*select(0.72,0.335,soft));
+            if(!soft){spot.y+=0.135*sin(3.14*u);}
+        }
+    }
+    var q=f.vp*vec4f(spot,1.);
+    let span=radius*length(vec3f(f.vp[0].y,f.vp[1].y,f.vp[2].y));
+    q+=vec4f(corner*vec2f(f.viewport.y/f.viewport.x,ratio)*span,0.,0.);
+    if(paint.a<0.002||radius<=0.){q=vec4f(-2.,-2.,-2.,1.);}
+    return Fleck(q,corner,paint,vec2f(a,select(0.,1.,wet)));
+}
+@fragment fn particles(h:Fleck)->@location(0) vec4f{
+    var w=length(h.local);
+    if(h.seed.y<0.5){
+        w+=0.4*(noise(h.local*3.4+h.seed.x*35.)-0.5);
+    }
+    let opacity=1.-smoothstep(0.0+0.53*h.seed.y,1.,w);
+    return vec4f(h.tint.rgb,h.tint.a*opacity);
 }
 struct Fullscreen {
     @builtin(position) p:vec4f, @location(0) uv:vec2f,

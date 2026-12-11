@@ -205,6 +205,7 @@ impl Shop<'_> {
         self.round(e + X * 0.061, e + X * 0.243, 0.041, 0xb7804b, Mat::Wood);
         self.round(e + X * 0.238, e + X * 0.256, 0.035, brass, Mat::Metal);
 
+        let first = self.m.vertices.len();
         let bucket = vec3(0.159, 0.665, 0.177);
         self.cooper(bucket, 0.179, 0.298, true, true);
         let mut bail = Vec::new();
@@ -229,6 +230,9 @@ impl Shop<'_> {
                 0xaa804d,
                 Mat::Rope,
             );
+        }
+        for v in &mut self.m.vertices[first..] {
+            v.motion = [-5., 0., 0., 0.];
         }
     }
 }

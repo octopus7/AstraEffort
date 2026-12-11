@@ -126,6 +126,9 @@ pub fn shore(x: f32, z: f32) -> f32 {
     off.abs() - width(x, off > 0.)
 }
 pub fn height(x: f32, z: f32) -> f32 {
+    crate::street::surface(vec2(x, z), dry_height(x, z))
+}
+pub fn dry_height(x: f32, z: f32) -> f32 {
     let p = vec2(x, z);
     let r = river(x);
     let near = z > r;
@@ -192,7 +195,7 @@ pub fn height(x: f32, z: f32) -> f32 {
             let blend = smooth(1.06, -0.03, site_dist(p, s)) * smooth(0., 0.53, edge);
             ground = ground.lerp(s.3, blend);
         }
-        ground = ground.lerp(1.45, smooth(3.63, 2.51, p.distance(WELL)));
+        ground = ground.lerp(1.45, smooth(4.48, 2.51, p.distance(WELL)));
         let garden = (p - vec2(8.50, -9.42)).abs() - vec2(1.87, 0.97);
         ground = ground.lerp(1.769, smooth(0.625, 0., garden.max(Vec2::ZERO).length()));
         for end in SPAN {

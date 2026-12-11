@@ -1,7 +1,11 @@
 mod buildings;
 mod mesh;
+mod morning;
+mod street;
+mod swallows;
 mod terrain;
 mod trees;
+mod washline;
 use glam::*;
 
 pub fn wind(p: Vec3, t: f32) -> Vec3 {
@@ -48,6 +52,8 @@ fn world() -> (mesh::Mesh, mesh::Mesh, trees::Forest) {
     report("plants and gardens", &mut m);
     buildings::build(&mut m);
     report("homes", &mut m);
+    washline::build(&mut m);
+    report("washline", &mut m);
     let forest = trees::build(&mut m);
     report("woodland", &mut m);
     hills::build(&mut m);
@@ -56,6 +62,7 @@ fn world() -> (mesh::Mesh, mesh::Mesh, trees::Forest) {
     report("airborne details", &mut m);
     let mut surface = mesh::Mesh::default();
     brook::build(&mut surface);
+    street::build(&mut surface);
     println!(
         "total {} triangles, {:.2} MiB",
         last + surface.vertices.len() / 3,
@@ -67,6 +74,7 @@ fn world() -> (mesh::Mesh, mesh::Mesh, trees::Forest) {
 #[cfg(test)]
 mod checks;
 
+mod people;
 mod player;
 fn main() {
     match std::env::args().nth(1).as_deref() {

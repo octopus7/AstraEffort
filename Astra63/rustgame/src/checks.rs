@@ -30,7 +30,7 @@ fn assembled_mesh_and_joint_references_are_valid() {
                     v.p,
                     v.pigment[3]
                 );
-                assert_eq!(matches!(v.pigment[3], 17 | 18), water);
+                assert_eq!(matches!(v.pigment[3], 17 | 18 | 28), water);
                 assert_eq!(v.pigment[3], face[0].pigment[3]);
                 if v.motion[0] >= 0. {
                     assert!(v.motion[0] < joint_count as f32 && v.motion[1] < joint_count as f32);

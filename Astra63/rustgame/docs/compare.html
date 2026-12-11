@@ -46,6 +46,7 @@ footer{margin-top:1.5vh;color:#b9cfc6;justify-content:space-between}
 <script>
 const $=s=>document.getElementById(s);
 const names={
+ empty:['Empty square','주민 추가 전','住民を加える前'],costumes:['Costume study','복식 시안','衣装案'],
  village:['Village','마을','村'],shallows:['Shallows','얕은 물','浅瀬'],cottage:['Cottage','개울가 집','川辺の家'],shed:['Shed','창고','納屋'],
  ruin:['Arch','폐허','遺構'],'ruin-creek':['From the stream','물에서 본 폐허','流れから見た遺構'],meadow:['Meadow','초원','草原'],
  headwater:['Cascades','상류 낙차','上流の段差'],brookside:['Brookside','물가','川辺'],roots:['Bank','흙둑','土手'],crown:['Crown','수관','樹冠'],
@@ -53,10 +54,14 @@ const names={
  architecture:['Buildings','건물 시트','建築一覧'],clay:['Clay','무채색','クレイ'],albedo:['Surface colour','표면색','表面色'],
  wire:['Wireframe','와이어프레임','ワイヤー'],uv:['UV checker','UV 격자','UV チェック'],light:['Lighting','조명','照明'],ao:['Screen AO','화면 차폐','画面空間 AO'],'sky-visibility':['Open sky','하늘 차폐','天空の可視性']
 };
-const modes=[['Art → 6.3','원화 → 6.3','原画 → 6.3'],['6.2 → 6.3','6.2 → 6.3','6.2 → 6.3'],['Early 6.3 → 6.3','초기 6.3 → 6.3','初期 6.3 → 6.3'],['Render passes','렌더 단계','描画パス']];
+const modes=[['Art → 6.3','원화 → 6.3','原画 → 6.3'],['6.2 → 6.3','6.2 → 6.3','6.2 → 6.3'],['Early 6.3 → 6.3','초기 6.3 → 6.3','初期 6.3 → 6.3'],['Render passes','렌더 단계','描画パス'],['Residents','주민','住民']];
 const hints=[['Compare compositions. Objects need not overlap.','구도 비교용입니다. 두 그림의 위치가 정확히 겹치지는 않습니다.','構図の比較用です。配置は完全には一致しません。'],['Fixed camera. The cottage, shed and oak moved in the new layout.','고정 카메라입니다. 새 배치에서 집, 창고, 참나무 위치가 바뀌었습니다.','カメラは固定です。家、納屋、オークの位置が変わりました。'],['Same camera at the early 6.3 milestone.','6.3 초기 보존본과 동일한 카메라입니다.','6.3 初期保存版と同じカメラです。'],['One capture per diagnostic pass.','같은 시점에서 진단 단계와 최종 화면을 비교합니다.','同一視点で各描画パスと完成画面を比較できます。']];
+const residentNotes={
+ empty:['Same camera at 3 seconds, before and after adding residents.','시작 3초 시점에 같은 카메라로 촬영한 주민 추가 전후입니다.','住民を加える前と後を同じカメラで開始 3 秒後に撮影しました。'],
+ costumes:['Generated costume study on the left, game capture on the right.','왼쪽은 이미지 생성 복식 시안, 오른쪽은 실제 게임 화면입니다.','左は画像生成による衣装案、右は実際のゲーム画面です。']
+};
 const base=['brookside','headwater','village','shallows','cottage','shed','ruin','ruin-creek','meadow','roots'];
-const sets=[['village','architecture'],base,[...base,'crown','square','lane','farm','plan'],['clay','wire','uv','albedo','light','ao','sky-visibility']];
+const sets=[['village','architecture'],base,[...base,'crown','square','lane','farm','plan'],['clay','wire','uv','albedo','light','ao','sky-visibility'],['empty','costumes']];
 let lang=0;
 function fill(id,items,labels,preferred){
  const control=$(id);control.replaceChildren();
@@ -65,13 +70,17 @@ function fill(id,items,labels,preferred){
 }
 function camera(){
  const m=+$('mode').value,k=$('scene').value;
- const ratio=m!==0?1.5:(k==='village'?2:16/9);
- const a=[k==='village'?'design/village-ssot.png':'design/architecture.png','screens/6.2/'+k+'.png','../../preserved/first-model/comparison-views/'+k+'.png','screens/passes/'+k+'.png'][m];
- const b=m===0?'screens/overview/'+k+'.png':m===3?'screens/passes/final.png':'screens/6.3/'+k+'.png';
+ const residents=m===4;
+ const ratio=residents ? 16/9 : m!==0 ? 1.5 : (k==='village'?2:16/9);
+ const a=[k==='village'?'design/village-ssot.png':'design/architecture.png','screens/6.2/'+k+'.png','../../preserved/first-model/comparison-views/'+k+'.png','screens/passes/'+k+'.png',k==='empty'?'design/villagers/square-capture.png':'design/villagers/square-villagers-v1.png'][m];
+ const b=residents?'screens/residents/well.png':m===0?'screens/overview/'+k+'.png':m===3?'screens/passes/final.png':'screens/6.3/'+k+'.png';
  $('stage').style.width='min(100%, '+(71*ratio)+'vh)';$('stage').style.aspectRatio=ratio;
  $('first').src=a;$('last').src=b;$('srcA').href=a;$('srcB').href=b;
- $('left').textContent=[modes[0][lang].split(' →')[0],'6.2',modes[2][lang].split(' →')[0],names[k][lang]][m];
- $('note').textContent=hints[m][lang];
+ $('left').textContent=residents?names[k][lang]:[modes[0][lang].split(' →')[0],'6.2',modes[2][lang].split(' →')[0],names[k][lang]][m];
+ $('right').textContent=residents?['Game','게임 화면','ゲーム画面'][lang]:'6.3';
+ $('first').alt=$('left').textContent;$('last').alt=$('right').textContent;
+ $('film').href=residents?'media/morning-rounds.mp4':'media/where-the-rill-bends.mp4';
+ $('note').textContent=(residents?residentNotes[k]:hints[m])[lang];
 }
 function choices(){
  const values=sets[+$('mode').value];
@@ -79,13 +88,18 @@ function choices(){
 }
 function localize(){
  lang=$('lang').selectedIndex;document.documentElement.lang=$('lang').value;
- fill('mode',['0','1','2','3'],modes,$('mode').value);choices();
+ fill('mode',modes.map((_,i)=>String(i)),modes,$('mode').value);choices();
 }
-$('lang').value=['ko','ja'].includes(location.hash.slice(1))?location.hash.slice(1):'en';
+const [language,section,view]=location.hash.slice(1).split('/');
+$('lang').value=['ko','ja'].includes(language)?language:'en';
 $('lang').onchange=localize;$('scene').onchange=camera;$('mode').onchange=choices;
 $('slide').oninput=()=>$('stage').style.setProperty('--w',$('slide').value+'%');
 $('reset').onclick=()=>{$('slide').value=50;$('slide').oninput()};
 function move(step){let c=$('scene');c.selectedIndex=(c.selectedIndex+step+c.length)%c.length;camera()}
 $('back').onclick=()=>move(-1);$('next').onclick=()=>move(1);localize();
+if(section==='residents'){
+ $('mode').value='4';choices();
+ if(view==='costumes'){$('scene').value=view;camera()}
+}
 </script>
 </html>

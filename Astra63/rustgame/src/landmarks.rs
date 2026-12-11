@@ -266,8 +266,10 @@ pub fn paving(m: &mut Mesh, rng: &mut Rng, study: bool) {
         };
         let rot =
             Quat::from_rotation_arc(UP, normal(x, z)) * Quat::from_rotation_y(rng.unit() * TAU);
+        // Flatten the exposed tops of the most trodden cobbles.
+        let wear = smooth(0., -0.36, d) * (l * 0.131 + 0.004);
         m.rock(
-            ground(q),
+            ground(q) - Vec3::Y * wear,
             vec3(l, l * 0.205 + 0.012, l * 0.68),
             rot,
             rng.unit() * 22.,

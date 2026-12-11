@@ -1,4 +1,4 @@
-use crate::{camera::Camera, mesh::*, palette, trees::Forest};
+use crate::{camera::Camera, mesh::*, palette, people, trees::Forest};
 use glam::*;
 use wgpu::{util::DeviceExt, *};
 mod skylight;
@@ -18,7 +18,8 @@ struct Params {
     sun_mode: Vec4,
     lens: Vec4,
     viewport: Vec4,
-    flue: Vec4,
+    flues: [Vec4; 4],
+    steps: [Vec4; crate::street::IMPACTS],
 }
 struct Layer {
     tex: Texture,
@@ -68,9 +69,10 @@ fn pipeline(
         attributes: &ATTRS,
     });
     let post = vs == "screen";
+    let particles = vs == "motes";
     let targets = [Some(ColorTargetState {
         format,
-        blend: None,
+        blend: particles.then_some(BlendState::ALPHA_BLENDING),
         write_mask: ColorWrites::ALL,
     })];
     let pipe = d.create_render_pipeline(&RenderPipelineDescriptor {
@@ -80,7 +82,7 @@ fn pipeline(
             module,
             entry_point: Some(vs),
             compilation_options: Default::default(),
-            buffers: if post {
+            buffers: if post || particles {
                 &[]
             } else {
                 std::slice::from_ref(&layout)
@@ -89,7 +91,7 @@ fn pipeline(
         primitive: PrimitiveState::default(),
         depth_stencil: (!post).then_some(DepthStencilState {
             format: DEPTH,
-            depth_write_enabled: Some(true),
+            depth_write_enabled: Some(!particles),
             depth_compare: Some(CompareFunction::LessEqual),
             stencil: StencilState::default(),
             bias: if vs == "caster" {
@@ -131,6 +133,7 @@ struct Batch {
     count: u32,
     center: Vec3,
     extent: Vec3,
+    actor: Option<usize>,
 }
 fn batches(device: &Device, mesh: Mesh) -> Vec<Batch> {
     // Keep triangles intact and together in small world cells. Large and small
@@ -170,12 +173,13 @@ fn batches(device: &Device, mesh: Mesh) -> Vec<Batch> {
                 count: part.len() as u32,
                 center: (hi + lo) * 0.5,
                 extent: (hi - lo) * 0.5 + pad,
+                actor: None,
             });
         }
     }
     result
 }
-fn culled(b: &Batch, vp: Mat4) -> bool {
+fn culled(b: &Batch, vp: Mat4, center: Vec3) -> bool {
     let t = vp.transpose();
     let w = t.w_axis;
     [
@@ -187,7 +191,7 @@ fn culled(b: &Batch, vp: Mat4) -> bool {
         w - t.z_axis,
     ]
     .iter()
-    .any(|p| p.dot(b.center.extend(1.)) + p.truncate().abs().dot(b.extent) < 0.)
+    .any(|p| p.dot(center.extend(1.)) + p.truncate().abs().dot(b.extent) < 0.)
 }
 pub struct Renderer {
     pub d: Device,
@@ -196,6 +200,7 @@ pub struct Renderer {
     params: Buffer,
     bones: Buffer,
     forest: Forest,
+    pub people: Option<people::Village>,
     solid: Vec<Batch>,
     water: Vec<Batch>,
     shadow: Layer,
@@ -209,6 +214,7 @@ pub struct Renderer {
     mirror: Pass,
     lit: Pass,
     liquid: Pass,
+    dust: Pass,
     post: Pass,
     srgb: bool,
 }
@@ -315,6 +321,7 @@ impl Renderer {
                 (9, S(&linear)),
             ],
         );
+        let dust = pipeline(&d, &shader, "motes", Some("particles"), HDR, &light[..1]);
         let post = pipeline(
             &d,
             &shader,
@@ -334,7 +341,44 @@ impl Renderer {
         } else {
             crate::world()
         };
-        let solid = batches(&d, mesh);
+        let people = (!sheet).then(|| people::Village::new(&mesh));
+        let mut solid = batches(&d, mesh);
+        if people.is_some() {
+            let first = forest.pose(0.).len();
+            for role in people::ROLES {
+                let offset = people::Village::offset(first, role);
+                let model = people::model(role, offset);
+                let count = model.vertices.len() as u32;
+                println!("{}: {} triangles", role.name(), count / 3);
+                solid.push(Batch {
+                    buffer: d.create_buffer_init(&util::BufferInitDescriptor {
+                        label: Some(role.name()),
+                        contents: bytemuck::cast_slice(&model.vertices),
+                        usage: BufferUsages::VERTEX,
+                    }),
+                    count,
+                    center: Vec3::Y * 0.88,
+                    extent: vec3(1.08, 1.24, 1.08),
+                    actor: Some(offset),
+                });
+            }
+            let mut birds = Mesh::default();
+            let first_bird = first + people::JOINTS;
+            crate::swallows::build(&mut birds, first_bird);
+            birds.finish_range(0);
+            println!("swallows: {} triangles", birds.vertices.len() / 3);
+            solid.push(Batch {
+                buffer: d.create_buffer_init(&util::BufferInitDescriptor {
+                    label: Some("Swallows"),
+                    contents: bytemuck::cast_slice(&birds.vertices),
+                    usage: BufferUsages::VERTEX,
+                }),
+                count: birds.vertices.len() as u32,
+                center: Vec3::ZERO,
+                extent: Vec3::splat(18.),
+                actor: Some(first_bird),
+            });
+        }
         let water = batches(&d, surface);
         println!("{} opaque cells, {} stream cells", solid.len(), water.len());
         let result = Self {
@@ -344,6 +388,7 @@ impl Renderer {
             params,
             bones,
             forest,
+            people,
             solid,
             water,
             shadow,
@@ -357,6 +402,7 @@ impl Renderer {
             mirror,
             lit,
             liquid,
+            dust,
             post,
             srgb: format.is_srgb(),
         };
@@ -391,11 +437,19 @@ impl Renderer {
                 camera.fade,
                 if self.srgb { 1. } else { 0. },
             ),
-            flue: crate::terrain::FLUE.extend(1.),
+            flues: crate::street::chimneys(),
+            steps: self
+                .people
+                .as_ref()
+                .map_or([Vec4::ZERO; crate::street::IMPACTS], |v| v.impacts(time)),
             viewport: vec4(self.size.width as f32, self.size.height as f32, 0.075, 180.),
         };
         self.q.write_buffer(&self.params, 0, bytemuck::bytes_of(&p));
-        let pose = self.forest.pose(time);
+        let mut pose = self.forest.pose(time);
+        if let Some(people) = &self.people {
+            people.animate(time, &mut pose);
+            crate::swallows::animate(time, &mut pose);
+        }
         assert!(pose.len() <= 4096);
         self.q
             .write_buffer(&self.bones, 0, bytemuck::cast_slice(&pose));
@@ -441,9 +495,16 @@ impl Renderer {
                 out.draw(0..3, 0..1);
                 return 1;
             }
+            if std::ptr::eq(pass, &self.dust) {
+                out.draw(0..6, 0..crate::street::IMPACTS as u32 * 11);
+                return 1;
+            }
             let mut count = 0;
             for b in meshes {
-                if !culled(b, matrix) {
+                let center = b
+                    .actor
+                    .map_or(b.center, |i| pose[i].transform_point3(b.center));
+                if !culled(b, matrix, center) {
                     out.set_vertex_buffer(0, b.buffer.slice(..));
                     out.draw(0..b.count, 0..1);
                     count += 1;
@@ -497,6 +558,17 @@ impl Renderer {
             &self.water,
             vp,
         );
+        if mode == 0 && p.steps.iter().any(|s| s.w != 0.) {
+            calls += draw(
+                encoder,
+                &self.dust,
+                Some(&self.pool.view),
+                Some(&self.final_depth),
+                false,
+                &[],
+                vp,
+            );
+        }
         calls + draw(encoder, &self.post, Some(view), None, true, &[], vp)
     }
 }

@@ -1,0 +1,43 @@
+    Finished `release` profile [optimized] target(s) in 3.14s
+     Running unittests src\main.rs (target\release\deps\rustgame-26f93db9b08a1447.exe)
+
+running 16 tests
+test brook::water_uv_tracks_drop_length ... ok
+test camera::camera_stays_finite_and_above_ground ... ok
+test checks::assembled_mesh_and_joint_references_are_valid ... meadow: 256880 triangles
+bridge, plaza and fences: 36196 triangles
+riverbed: 125800 triangles
+plants and gardens: 341306 triangles
+homes: 196088 triangles
+washline: 17048 triangles
+woodland: 346349 triangles
+hills: 296868 triangles
+airborne details: 280 triangles
+total 1717971 triangles, 334.23 MiB
+1616815 faces in opaque. Zero area after world transformation: 0
+101156 faces in stream. Zero area after world transformation: 0
+ok
+test checks::both_scores_cover_the_frame_clock ... ok
+test checks::grade_is_finite_and_preserves_neutral_luminance_order ... ok
+test checks::presets_and_tracking_shots ... Camera min terrain clearance 1.1926 m, largest within-shot step 0.0529 m
+ok
+test people::tests::impacts_match_the_ground_and_reach_each_puddle ... 90s dry steps by resident [67, 59, 73], water impacts by pool [7, 14, 8, 5]
+ok
+test people::tests::morning_camera_and_clock_stay_continuous_inside_each_cut ... ok
+test people::tests::outfits_have_complete_skinning_and_local_bounds ... herbalist 75447 triangles
+carrier 63150 triangles
+farmer 61215 triangles
+ok
+test people::tests::walked_routes_and_carrying_contacts ... cycles [60.858, 55.62, 46.284]
+155s travel [96.78569, 104.61824, 70.24318] m, peak speeds [1.4691826, 1.4740767, 1.2822634] m/s
+closest residents 2.004 m, building clearance 0.283 m, sole gaps -0.0078..0.0156 m
+ok
+test swallows::tests::bird_joints_follow_the_existing_palette_and_stay_continuous ... ok
+test terrain::tests::water_follows_the_channel_and_the_well_is_level ... ok
+45 trees, 346349 triangles, 1746 animated bones, 2700 frames, maximum collar gap 0.00000964 m, length error 0.00000462 m, displacement 0.2840 m, frame step 0.0077 m
+test trees::rig::tests::attachment_and_bone_lengths ... ok
+test trees::rig::tests::brookside_chimney_sightline ... ok
+test trees::rig::tests::damped_recoil ... ok
+test washline::pinned_tops_and_free_hems_clear_the_lane ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.16s

@@ -3,6 +3,8 @@
 [English](REPORT.md) · [한국어](REPORT_ko.md) · [日本語](REPORT_ja.md)  
 [▶ 本編 45 秒](media/where-the-rill-bends.mp4) · [スライダーで比較](compare.html#ja) · [水と木の動き 12 秒](media/detail-motion.mp4) · [起動方法](../README.md)
 
+[▶ 村人たちの朝を見る](media/morning-rounds.mp4) · [住民と足元の表現](#residents)
+
 **橋を渡ると井戸が見え、そこから四軒の玄関へ道が伸びる。** 6.2 で作り込んだ水辺の視点を残し、カメラが上がるにつれて村全体のつながりが見えてくるように設計した。ゲーム画面は Windows 版の Rust レンダラーで撮影した。
 
 ## 1 · 原画 → 6.2 → 6.3
@@ -116,3 +118,34 @@
 6.3 では形状、テクスチャ、シェーダーの新規制作と、枝を基準にした揺れ、異なる家をさらに三軒、中央の井戸、段差の水の改善を求められた。その後に 45 秒の演出と作曲、配置原画の指定、建築資料の適用、初期ファイルの保存が追加された。
 
 [依頼の全記録](PROMPTS.md#ja) · [素材生成の指示文](../assets/materials/SOURCES.md) · [建築](../src/buildings.rs) · [枝の制御](../src/trees/rig.rs) · [水の流れ](../src/brook.rs) · [色調整 LUT](../assets/grade/Rill.cube) · [WGSL](../src/village.wgsl)
+
+<a id="residents"></a>
+
+## 8 · 村人たちの朝
+
+[45 秒の映像](media/morning-rounds.mp4) · [衣装案と生成時の指示文](design/villagers/README.md) · [カメラの演出](../src/morning.rs) · [井戸の前で比較](compare.html#ja/residents)
+
+| 住民を加える前のゲーム画面 | 画像生成による衣装案 | 3 人を加えたゲーム画面 |
+| --- | --- | --- |
+| [![元の広場](design/villagers/square-capture.png)](design/villagers/square-capture.png) | [![衣装案](design/villagers/square-villagers-v1.png)](design/villagers/square-villagers-v1.png) | [![井戸の前を歩く住民](screens/residents/well.png)](screens/residents/well.png) |
+
+左右の画面はゲーム開始から 3 秒後に同じ井戸のカメラで撮影した。中央の案をもとに服の色や輪郭、体の比率を決めた。3 人はそれぞれ専用の 3D モデルと 20 個の関節を持つ。荷物を持つ手は取っ手を追い、靴は描画に使う土の道や石畳、橋板の高さに合わせて動く。
+
+| [薬草売り](screens/residents/herbalist.png) | [水運びの男性](screens/residents/carrier.png) | [農家の若者](screens/residents/farmer.png) |
+| --- | --- | --- |
+| ![三つ編みと薬草の籠](screens/residents/herbalist.png) | ![木の手桶](screens/residents/carrier.png) | ![麦わら帽子と野菜の木箱](screens/residents/farmer.png) |
+| 西の道と北の家、井戸を巡る 60.9 秒 | 川辺の家と橋、廃墟のアーチ、井戸を巡る 55.6 秒 | 東の農家と畑、広場を巡る 46.3 秒 |
+
+それぞれが決められた道を繰り返し歩き、途中で立ち止まったり周囲を見たりする。荷物は手に持ったままにしている。**R** で 1 人ずつ追跡し、**N** で住民を中心にした全 13 カットの映像を再生できる。元の音楽に合わせて各カットで村の時刻を選び、水運びの男性に寄る第 4 カットは少し速度を落とした。
+
+| 5～7.5 秒・川辺へ続く道 | 24～26.5 秒・土から石畳へ | 30.5～34.5 秒・畑のそば |
+| --- | --- | --- |
+| ![足元に広がる波紋](screens/residents/ripples.png) | ![靴の周りの土ぼこり](screens/residents/dust.png) | ![水面に映る靴](screens/residents/puddle.png) |
+
+乾いた土を踏むと細かい土とほこりが舞う。橋板や石の上では舞わない。道にある 4 か所の水たまりには空が映り、近くの靴や柵は画面の奥行き情報を使って映り込む。画面の外では空の反射に戻る。水を踏むとしぶきが上がり、波紋が広がって消える。右の写真は同じ水たまりを別のカメラで捉えたもの。
+
+[煙突から上る煙](screens/residents/chimney.png) · [風に揺れる洗濯物](screens/residents/washline.png) · [柵にとまったツバメ](screens/residents/swallows.png) · [岸を飛ぶツバメ](screens/residents/flight.png)
+
+155 秒間、毎秒 60 回姿勢を調べたところ、住民どうしの最短距離は 2.00 m だった。左右の靴底で地面に最も近い点の高低差は −7.8～+15.6 mm に収まった。別の 90 秒間の検査では 4 か所すべてで着水を検出した。前節の性能測定と元の映像は住民を加える前の記録。
+
+[歩行と着地のテスト](validation/residents.log) · [Windows 実行記録](validation/residents-windows.log) · [1080p60 の映像とステレオ音声](validation/morning.json) · [経路](../src/people/walk.rs) · [足と地面の接触](../src/people/footing.rs)

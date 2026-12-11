@@ -100,7 +100,7 @@ impl Studio {
         )
         .unwrap();
     }
-    fn movie(&self, out: &Path, proof: bool) {
+    fn movie(&self, out: &Path, proof: bool, morning: bool) {
         let mut cmd = Command::new("ffmpeg");
         let fps = if proof { 24 } else { 60 };
         cmd.args([
@@ -171,6 +171,8 @@ impl Studio {
                     preset([8, 16, 7, 17][i as usize / 72]),
                     (i % 72) as f32 / 24.,
                 )
+            } else if morning {
+                crate::morning::shot(self.r.people.as_ref().unwrap(), i as f32 / 60.)
             } else {
                 let t = i as f32 / 60.;
                 (film(t), t)
@@ -209,8 +211,8 @@ pub fn run() {
     }
     let dir = Path::new(arg);
     let (w, h) = match action {
-        "--film" => (1920, 1080),
-        "--preview" => (800, 450),
+        "--film" | "--morning" => (1920, 1080),
+        "--preview" | "--morning-preview" => (800, 450),
         "--design" => (2880, 1440),
         "--models" => (2720, 1530),
         _ => (1200, 800),
@@ -221,12 +223,96 @@ pub fn run() {
         number("--scale", 1),
         action == "--models",
     );
-    if action == "--film" || action == "--motion" {
-        studio.movie(dir, action == "--motion");
+    if matches!(action, "--film" | "--motion" | "--morning") {
+        studio.movie(dir, action == "--motion", action == "--morning");
         return;
     }
     std::fs::create_dir_all(dir).unwrap();
     match action {
+        "--morning-preview" => {
+            let village = studio.r.people.as_ref().unwrap();
+            for (i, cut) in crate::morning::CUTS.windows(2).enumerate() {
+                if let Some(k) = option("--only")
+                    && !k.split(',').any(|n| n.parse::<usize>() == Ok(i + 1))
+                {
+                    continue;
+                }
+                for (j, at) in [0.035, 0.31, 0.60, 0.975].into_iter().enumerate() {
+                    let sec = cut[0] + (cut[1] - cut[0]) * at;
+                    let (mut camera, t) = crate::morning::shot(village, sec);
+                    camera.fade = 1.;
+                    studio.still(dir, &format!("cut-{:02}-{j}", i + 1), camera, t, 0);
+                }
+            }
+        }
+        "--life" => {
+            use glam::vec3;
+            let cottage = crate::terrain::FLUE;
+            for (name, cam, t) in [
+                (
+                    "washline",
+                    Camera::look(vec3(-7.49, 3.42, -3.79), vec3(-9.27, 2.53, -7.49), 37.),
+                    1.3,
+                ),
+                (
+                    "ridge",
+                    Camera::orbit(vec3(-0.02, 4.13, -8.84), 1.04, 0.29, 0.18),
+                    10.,
+                ),
+                (
+                    "swallows",
+                    Camera::orbit(vec3(3.18, 1.89, -1.42), 0.86, -0.14, 0.22),
+                    1.25,
+                ),
+                (
+                    "flight",
+                    Camera::orbit(vec3(2.071, 2.552, -0.537), 0.94, -1.70, 0.28),
+                    5.55,
+                ),
+                (
+                    "chimney",
+                    Camera::orbit(cottage + glam::Vec3::Y * 0.48, 5.02, 0.48, 0.19),
+                    2.71,
+                ),
+                ("well", preset(11), 3.),
+                (
+                    "puddle",
+                    Camera::orbit(vec3(4.58, 1.49, -10.36), 2.4, -1.32, 0.46),
+                    2.65,
+                ),
+                ("panorama", preset(13), 5.6),
+            ] {
+                studio.still(dir, name, cam, t, 0);
+            }
+        }
+        "--residents" => {
+            let t = option("--time").map_or(3., |s| s.parse().expect("time in seconds"));
+            let mode = number("--mode", 0);
+            let village = studio.r.people.as_ref().unwrap();
+            studio.still(dir, "square", preset(11), t, mode);
+            for role in crate::people::ROLES {
+                let (focus, yaw) = village.focus(role, t);
+                let sign = if role == crate::people::Role::Herbalist {
+                    1.
+                } else {
+                    -1.
+                };
+                let angle = option("--angle").map_or(sign * 0.49, |v| v.parse().unwrap());
+                let orbit = Camera::orbit(focus, 3.24, yaw + angle, 0.191);
+                studio.still(dir, role.name(), orbit, t, mode);
+                if args.iter().any(|s| s == "--detail") {
+                    let cam = Camera::orbit(
+                        focus + glam::Vec3::Y * 0.50,
+                        1.02,
+                        yaw + angle * 0.64,
+                        0.087,
+                    );
+                    studio.still(dir, &format!("{}-face", role.name()), cam, t, mode);
+                    let cam = Camera::orbit(focus, 3.18, yaw + 2.71, 0.23);
+                    studio.still(dir, &format!("{}-back", role.name()), cam, t, mode);
+                }
+            }
+        }
         "--preview" => {
             for (i, shot) in SHOTS.windows(2).enumerate() {
                 for (j, k) in [0.03, 0.5, 0.96].into_iter().enumerate() {

@@ -49,7 +49,10 @@ struct Live {
     config: SurfaceConfiguration,
     renderer: Renderer,
     clock: Instant,
+    paused: Option<Instant>,
+    follow: Option<crate::people::Role>,
     cinema: Option<Instant>,
+    morning: bool,
     camera: Camera,
     mode: u32,
     left: bool,
@@ -58,7 +61,7 @@ struct Live {
     silent: bool,
     frames: usize,
 }
-const HELP: &str = "Rill   ·   1–0 Views    V Village    W Well    T Crown    P Plan    C Film    M Music    F Shading    Esc Exit";
+const HELP: &str = "Rill   ·   N Morning    R Residents    Space Pause    1–0 Views    V Village    W Well    C Film    M Music    F Shading    Esc Exit";
 impl Live {
     fn new(events: &ActiveEventLoop, smoke: bool) -> Self {
         let attrs = Window::default_attributes()
@@ -91,7 +94,10 @@ impl Live {
             config,
             renderer,
             clock: Instant::now(),
+            paused: None,
+            follow: None,
             cinema: None,
+            morning: false,
             camera: preset(13),
             mode: 0,
             left: false,
@@ -108,7 +114,11 @@ impl Live {
         }
         self.cinema = cinematic.then(Instant::now);
         self.window.set_title(if cinematic {
-            "Where the Rill Bends    •    45 s    •    C Return"
+            if self.morning {
+                "Morning Rounds    •    45 s    •    N Return"
+            } else {
+                "Where the Rill Bends    •    45 s    •    C Return"
+            }
         } else {
             HELP
         });
@@ -122,8 +132,11 @@ impl Live {
         self.surface.configure(&self.renderer.d, &self.config);
     }
     fn key(&mut self, key: Key) {
-        if key == Key::KeyC {
-            self.playback(self.cinema.is_none());
+        if matches!(key, Key::KeyC | Key::KeyN) {
+            let desired = key == Key::KeyN;
+            let start = self.cinema.is_none() || desired != self.morning;
+            self.morning = desired;
+            self.playback(start);
             return;
         }
         if key == Key::KeyM {
@@ -137,6 +150,34 @@ impl Live {
         }
         if self.cinema.is_some() {
             self.playback(false);
+        }
+        if key == Key::Space {
+            let now = Instant::now();
+            if let Some(paused) = self.paused.take() {
+                self.clock += now - paused;
+            } else {
+                self.paused = Some(now);
+            }
+            return;
+        }
+        if key == Key::KeyR {
+            use crate::people::Role::*;
+            let role = match self.follow {
+                None => Herbalist,
+                Some(Herbalist) => Carrier,
+                Some(Carrier) => Farmer,
+                Some(Farmer) => Herbalist,
+            };
+            self.follow = Some(role);
+            let (p, facing) = self
+                .renderer
+                .people
+                .as_ref()
+                .unwrap()
+                .focus(role, self.now());
+            let angle = if role == Herbalist { 0.55 } else { -0.55 };
+            self.camera = Camera::orbit(p, 3.75, facing + angle, 0.256);
+            return;
         }
         let n = match key {
             Key::Digit1 => 0,
@@ -170,7 +211,14 @@ impl Live {
             }
             _ => return,
         };
+        self.follow = None;
         self.camera = preset(n);
+    }
+    fn now(&self) -> f32 {
+        self.paused
+            .unwrap_or_else(Instant::now)
+            .duration_since(self.clock)
+            .as_secs_f32()
     }
     fn cursor(&mut self, p: Vec2) {
         let Some(last) = self.last.replace(p) else {
@@ -186,6 +234,7 @@ impl Live {
             c.elevation = (c.elevation + d.y * 0.0048).clamp(0.048, 1.569);
         }
         if self.right {
+            self.follow = None;
             let right = vec3(c.yaw.cos(), 0., -c.yaw.sin());
             let up = (c.eye() - c.target).normalize().cross(right);
             let k = 2. * c.radius * (c.fov.to_radians() * 0.5).tan() / self.config.height as f32;
@@ -211,9 +260,21 @@ impl Live {
         {
             self.playback(false);
         }
-        let t = self.cinema.unwrap_or(self.clock).elapsed().as_secs_f32();
-        let mut c = if self.cinema.is_some() {
+        let t = self
+            .cinema
+            .map_or_else(|| self.now(), |start| start.elapsed().as_secs_f32());
+        let mut scene_time = t;
+        let mut c = if self.cinema.is_some() && self.morning {
+            let (camera, simulation) =
+                crate::morning::shot(self.renderer.people.as_ref().unwrap(), t);
+            scene_time = simulation;
+            camera
+        } else if self.cinema.is_some() {
             film(t)
+        } else if let Some(role) = self.follow {
+            let village = self.renderer.people.as_ref().unwrap();
+            self.camera.target = village.focus(role, t).0;
+            village.observer(self.camera)
         } else {
             self.camera
         };
@@ -232,7 +293,7 @@ impl Live {
             &mut enc,
             &view,
             c,
-            t,
+            scene_time,
             self.mode,
             self.config.width as f32 / self.config.height as f32,
         );
@@ -260,9 +321,16 @@ impl ApplicationHandler for App {
                 Key::KeyV,
                 Key::Digit8,
                 Key::KeyW,
+                Key::Space,
+                Key::KeyR,
+                Key::KeyR,
+                Key::KeyR,
+                Key::Space,
                 Key::KeyF,
                 Key::KeyC,
                 Key::KeyC,
+                Key::KeyN,
+                Key::KeyN,
                 Key::Digit0,
             ] {
                 live.key(key);

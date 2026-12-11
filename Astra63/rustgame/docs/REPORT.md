@@ -3,6 +3,8 @@
 [English](REPORT.md) · [한국어](REPORT_ko.md) · [日本語](REPORT_ja.md)  
 [▶ 45-second film](media/where-the-rill-bends.mp4) · [Comparison slider](compare.html#en) · [12-second motion study](media/detail-motion.mp4) · [Run the scene](../README.md)
 
+[▶ See the three residents at work](media/morning-rounds.mp4) · [Residents and footfalls](#residents)
+
 **Across the bridge, a well marks the way to four front doors.** The new layout keeps the low view across the water that framed 6.2. As the camera rises, the paths reveal how the houses fit together. The game images in this report were captured with the Windows Rust renderer.
 
 ## 1 · Original art → 6.2 → 6.3
@@ -116,3 +118,34 @@ The initial requests called for a continuous transition between grass, earth and
 For 6.3 the user asked for fresh geometry, textures and shaders, branch-based motion, three additional distinct homes, a central well and smoother falls. Subsequent requests set a 45-second score and camera sequence, designated the layout and building references, and asked to keep the first model files.
 
 [Full request history](PROMPTS.md#en) · [Texture prompts](../assets/materials/SOURCES.md) · [Architecture](../src/buildings.rs) · [Tree rig](../src/trees/rig.rs) · [Stream](../src/brook.rs) · [Colour LUT](../assets/grade/Rill.cube) · [WGSL](../src/village.wgsl)
+
+<a id="residents"></a>
+
+## 8 · Morning Rounds
+
+[Watch the 45-second film](media/morning-rounds.mp4) · [Original costume brief](design/villagers/README.md) · [Camera cues](../src/morning.rs) · [Compare at the well](compare.html#en/residents)
+
+| Empty square in the game | Generated costume study | Three models in the game |
+| --- | --- | --- |
+| [![Earlier capture](design/villagers/square-capture.png)](design/villagers/square-capture.png) | [![Costume study](design/villagers/square-villagers-v1.png)](design/villagers/square-villagers-v1.png) | [![Square at three seconds](screens/residents/well.png)](screens/residents/well.png) |
+
+The two game captures use the same well camera at three seconds. The middle image guided the clothes, silhouettes and proportions. Each resident has a separate 3D mesh and 20 animated joints. The hands follow the load, and the boots use the same terrain, paving and bridge triangles as the renderer.
+
+| [Herbalist](screens/residents/herbalist.png) | [Water carrier](screens/residents/carrier.png) | [Grower](screens/residents/farmer.png) |
+| --- | --- | --- |
+| ![Herb basket and braid](screens/residents/herbalist.png) | ![Wooden pail](screens/residents/carrier.png) | ![Straw hat and produce crate](screens/residents/farmer.png) |
+| West lane, northern house and well · 60.9 s | Cottage, bridge, ruined arch and well · 55.6 s | Eastern farm, beds and square · 46.3 s |
+
+These are independent, repeating errands with stops and glances. Routes are authored, and the residents keep their loads. Press **R** to follow each one or **N** for the 13-shot film. The edit reuses the original score and chooses a moment from the village clock for each shot. The carrier's portrait plays at reduced speed.
+
+| 5–7.5 s · On the cottage road | 24–26.5 s · At the paving | 30.5–34.5 s · Near the garden |
+| --- | --- | --- |
+| ![The boot disturbs the reflection](screens/residents/ripples.png) | ![Dust under the herbalist's shoe](screens/residents/dust.png) | ![The grower's reflected boot](screens/residents/puddle.png) |
+
+Dry footfalls raise a brief puff with grains of soil. A step on wood or stone stays quiet. The four shallow pools reflect the sky and use screen-space rays for nearby objects. Outside the frame, the reflection falls back to sky. A foot touching water sends out fading rings and a small spray. The right-hand still is a separate close-up of the same pool.
+
+[Smoke above the roofs](screens/residents/chimney.png) · [Laundry in the wind](screens/residents/washline.png) · [Swallows on the fence](screens/residents/swallows.png) · [Flight over the bank](screens/residents/flight.png)
+
+The 155-second walking test sampled 60 poses per second. The closest pair stayed 2.00 m apart. The smallest gap across the two soles ranged from −7.8 to +15.6 mm. All four pools registered steps during a separate 90-second test. The earlier benchmark and tour describe the village before this update.
+
+[Walking and impact tests](validation/residents.log) · [Windows playback](validation/residents-windows.log) · [1080p60 film and stereo audio](validation/morning.json) · [Walking routes](../src/people/walk.rs) · [Ground contact](../src/people/footing.rs)
