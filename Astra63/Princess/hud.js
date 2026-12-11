@@ -1,12 +1,7 @@
 "use strict";
 
 // Both the game and the offline proof sheet use these drawing operations.
-const suits = [
-  {key:"Aqua", name:"물빛 산들바람", tone:"#5dbaba", line:"바람이 불 때마다 레이스가 살랑거려요."},
-  {key:"Rose", name:"장미의 티타임", tone:"#d87c93", line:"장미차에 작은 설탕도 두 조각 넣을까요?"},
-  {key:"Meadow", name:"데이지 소풍", tone:"#daa241", line:"정원으로 가요! 꽃으로 반지를 만들어 드릴게요."},
-  {key:"Midnight", name:"별빛 무도회", tone:"#55649e", line:"오늘 밤 첫 곡은 저랑 같이 춰 주실래요?"}
-];
+const {suits,seasons}=typeof module==="undefined" ? salonCatalog : require("./catalog.js");
 
 function drawHUD(ctx, width, height, state, thumbs, hover="") {
   const actions = [];
@@ -134,6 +129,37 @@ function drawHUD(ctx, width, height, state, thumbs, hover="") {
     for(let i=0;i<8;i++)at(0,0,1,()=>diamond(0,-39,2.6,"#fffac7"),i*Math.PI/4);
     sparkle(-23,16,5);
   }
+  function seasonIcon(i) {
+    if (i===1) {sun();return;}
+    medallion(43);
+    const palette=[["#de748d","#ffdebb"],null,["#a84336","#ffb945"],["#496b9c","#a9e3eb"]][i];
+    dot(0,0,36,gradient(-35,70,...palette),"#835332",1.2);
+    if (i===0) {
+      for (let n=0;n<5;n++) at(0,0,1,()=>{
+        path([[0,0],[-15,-12,-12,-34,0,-24],[12,-34,15,-12,0,0]],gradient(-25,25,"#fffeeb","#ffd1d7"),"#fffbe4",1.7);
+        path([[0,-2],[2,-13]],null,"#d77582",1.3);
+        dot(2,-13,1.7,gold);
+      },n*Math.PI*.4);
+      dot(0,0,5,"#ffd569","#b55357");
+    } else if (i===2) {
+      at(0,-1,1,()=>{
+        path([[0,-30],[7,-12],[14,-18],[13,-4],[26,-11],[22,1],[29,3],
+          [10,13],[16,18],[0,16],[-16,18],[-10,13],[-29,3],[-22,1],[-26,-11],
+          [-13,-4],[-14,-18],[-7,-12],[]],gradient(-24,43,"#fff5a2","#ff933c","#c13220"),cream,1.4);
+        for(const p of [[0,-23],[-19,-3],[19,-3]])path([[0,12],p],null,"#ffdf8e",1.6);
+        path([[0,10],[0,27]],null,cream,2.6);
+      },.38);
+    } else {
+      for(let n=0;n<6;n++)at(0,0,1,()=>{
+        path([[0,0],[0,-25]],null,white,3);
+        path([[-7,-18],[0,-12],[7,-18]],null,white,2.5);
+        diamond(0,-25,4,white);
+      },n*Math.PI/3);
+      dot(0,0,5,"#92b6df",white,1.9);
+    }
+    for(let j=0;j<8;j++)at(0,0,1,()=>diamond(0,-39,2.6,cream),j*Math.PI/4);
+    sparkle(-22,19,5,white);sparkle(22,-19,4,white);
+  }
   function book() {
     at(0,0,1,()=>{
       box(-24,-21,40,50,5,"#7d4734","#653b23",2);
@@ -244,11 +270,14 @@ function drawHUD(ctx, width, height, state, thumbs, hover="") {
   }
   function scrim() {box(0,0,W,H,0,"#26182d56");}
   function status(){
-    at(compact?13:30,compact?14:27,compact?.72:1,()=>{
+    const season=seasons[state.season], x0=compact?13:30,y0=compact?14:27,size=compact?.72:1;
+    const hot=action("seasons","계절 바꾸기 · 현재 "+season.name,x0,y0,263*size,94*size);
+    at(x0,y0,size,()=>{
       plaque(27,3,236,70);
-      text("여름 "+state.day+"일",138,38,23,ink,700,"center",true,89);
-      text("맑음",222,39,16,deep);
-      diamond(191,38,3.5,gold);
+      text(season.name+" "+state.day+"일",134,38,23,ink,700,"center",true,89);
+      text(season.weather,209,39,16,deep);
+      diamond(182,38,3.5,gold);
+      path([[234,35],[240,41],[246,35]],null,hot?teal:gold,2.5);
       plaque(30,62,184,34,true);
       text("엘리제",92,79.5,15,cream);
       for(let i=0;i<5;i++){
@@ -256,7 +285,7 @@ function drawHUD(ctx, width, height, state, thumbs, hover="") {
         if(i<state.hearts)heart(x,80,.44);
         else dot(x,80,3.5,"#ffffff4d","#ffedbc9a");
       }
-      at(42,41,1,sun);
+      at(42,41,hot?1.055:1,()=>seasonIcon(state.season));
     });
     const r=compact?20:25;
     const x=W-(compact?31:52),y=compact?38:51;
@@ -288,6 +317,10 @@ function drawHUD(ctx, width, height, state, thumbs, hover="") {
       box(x+4,y+h-35,w-8,31,[1,1,10,10],selected?teal:"#f8e9cf");
       text(name,cx,y+h-19,15,selected?white:ink,700,"center",true,w-17);
     }
+    if (suits[i].winter) {
+      dot(x+14,y+14,11,deep,cream,1.5);
+      text(String(i-3),x+14,y+15,13,white);
+    }
     if(i===state.equipped){
       dot(x+w-14,y+14,12,teal,cream,2);
       path([[x+w-19,y+14],[x+w-15,y+18],[x+w-9,y+10]],null,white,2.2);
@@ -295,23 +328,32 @@ function drawHUD(ctx, width, height, state, thumbs, hover="") {
   }
   function dressingRoom() {
     box(0,0,W,H,0,"#30203012");
-    const x=compact ? 9 : W-438, y=compact?H-252:(H-666)/2;
-    const w=compact?W-18:402,h=compact?242:666, mid=x+w/2;
+    const x=compact ? 9 : W-438, y=compact?H-308:(H-666)/2;
+    const w=compact?W-18:402,h=compact?298:666, mid=x+w/2;
     const cx=compact?W/2:x/2;
     const bottom=compact?y:H;
     const cy=bottom/2;
-    const fit=Math.min((bottom-38)/(H*.66), (compact?W-18:x-90)/(H*.41));
+    // A 1.83 m vertical frame at the fitting camera's 2.55 m distance
+    // includes the pompom and the front and back hems throughout a full turn.
+    const fit=Math.min((bottom-38)*2.55/(H*1.83), (compact?W-18:x-90)/(H*.43));
+    const rack=Math.floor(state.preview/4);
     panel(x,y,w,h);
     small("close","옷장 닫기",x+w-20,y+21,21);
+    const tabW=(w-52)/3,tabY=y+(compact?78:106);
+    ["기본","겨울 1–4","겨울 5–8"].forEach((title,i)=>{
+      const tx=mid+(i-1)*tabW,active=rack===i;
+      const hot=action("rack"+i,title,tx-tabW/2,tabY-20,tabW,40,active);
+      box(tx-tabW/2+3,tabY-17,tabW-6,34,15,active?teal:hot?white:"#fff4dc",active?deep:gold,1.1);
+      text(title,tx,tabY+1,15,active?white:ink);
+    });
     if(compact) {
-      text("옷장",x+30,y+33,19,deep,700,"left");
+      text("옷장",x+54,y+34,18,deep,700,"left");
       text(suits[state.preview].name,mid+8,y+34,16,deep);
-      for(let i=0;i<4;i++)card(i,x+20+i*(w-33)/4,y+59,(w-33)/4-7,91);
-      button("equip",state.preview===state.equipped?"입고 있어요":"이대로 입기",mid,y+194,w-64,48,true);
+      for(let i=0;i<4;i++)card(i+rack*4,x+20+i*(w-33)/4,y+108,(w-33)/4-7,91);
+      button("equip",state.preview===state.equipped?"입고 있어요":"이대로 입기",mid,y+246,w-64,48,true);
     } else {
       header("나의 옷장",mid,y+56);
-      text("드레스  ·  4",mid,y+108,14,"#906332",600,"center",false);
-      for(let i=0;i<4;i++)card(i,x+28+i%2*180,y+131+Math.floor(i/2)*205,166,191);
+      for(let i=0;i<4;i++)card(i+rack*4,x+28+i%2*180,y+133+Math.floor(i/2)*205,166,191);
       text(suits[state.preview].line,mid,y+552,15,ink,600,"center",true,350);
       button("equip",state.preview===state.equipped?"입고 있어요":"이대로 입기",mid,y+606,276,55,true);
     }
@@ -319,6 +361,24 @@ function drawHUD(ctx, width, height, state, thumbs, hover="") {
     small("left","왼쪽으로 돌리기",cx-dx,cy,23,"spinL");
     small("right","오른쪽으로 돌리기",cx+dx,cy,23,"spinR");
     return {cx:cx/W,cy:cy/H,f:fit};
+  }
+  function calendar() {
+    scrim();
+    const w=Math.min(W-32,476),x=(W-w)/2,y=(H-474)/2;
+    panel(x,y,w,474);
+    header("계절 바꾸기",W/2,y+58);
+    small("close","계절 선택 닫기",x+w-20,y+20,21);
+    seasons.forEach((season,i)=>{
+      const active=state.season===i;
+      const tw=(w-74)/2,tx=x+30+(i%2)*(tw+14),ty=y+110+Math.floor(i/2)*149;
+      const hot=action("season"+i,season.name,tx,ty,tw,136,active);
+      box(tx,ty,tw,136,18,active?enamel(ty,136,true):hot?white:"#fff6e4",gold,1.5);
+      box(tx+4,ty+4,tw-8,128,15,null,active?cream:"#d3b47d",.8);
+      at(tx+tw/2,ty+53,hot?.96:.88,()=>seasonIcon(i));
+      text(season.name,tx+tw/2,ty+110,20,active?cream:deep);
+      if(active) gem(tx+tw-17,ty+17,5,false);
+    });
+    text("날짜와 입고 있는 옷은 그대로 유지돼요.",W/2,y+432,15,ink,500,"center",false,w-58);
   }
   function talk() {
     const w=Math.min(W-40,790),x=(W-w)/2,y=H-171;
@@ -334,7 +394,7 @@ function drawHUD(ctx, width, height, state, thumbs, hover="") {
     scrim();
     const w=Math.min(W-36,570),x=(W-w)/2,y=(H-498)/2;
     panel(x,y,w,498);
-    header("여름 일기",W/2,y+55);
+    header("사계절 일기",W/2,y+55);
     small("close","일기장 닫기",x+w-22,y+22,21);
     const entries=state.history.slice().reverse();
     const page=state.page;
@@ -346,7 +406,7 @@ function drawHUD(ctx, width, height, state, thumbs, hover="") {
     for(const [i,entry] of entries.slice(page*4,page*4+4).entries()) {
       const row=y+96+i*81;
       c.drawImage(thumbs[entry.suit],x+31,row+5,64,64);
-      text("여름 "+entry.day+"일",x+104,row+21,14,"#8c5c32",500,"left",false);
+      text(seasons[entry.season].name+" "+entry.day+"일",x+104,row+21,14,"#8c5c32",500,"left",false);
       text(suits[entry.suit].name,x+104,row+49,17,deep,700,"left");
       if(entry.talked)heart(x+w-54,row+37,.75);
       path([[x+33,row+76],[x+w-33,row+76]],null,"#c39b6277");
@@ -379,6 +439,7 @@ function drawHUD(ctx, width, height, state, thumbs, hover="") {
   let layout=null;
   if(state.screen==="wardrobe") layout=dressingRoom();
   else if(state.screen==="photo") action("close","메뉴 다시 표시",0,0,W,H);
+  else if(state.screen==="seasons") calendar();
   else if(state.screen==="journal") journal();
   else if(state.screen==="settings")settings();
   else if(state.screen==="tomorrow"){
@@ -398,11 +459,11 @@ function drawHUD(ctx, width, height, state, thumbs, hover="") {
     command("talk","대화",d+(compact?87:114),y,speech);
     command("wardrobe","옷장",W-d-(compact?92:128),y-(compact?9:13),dressIcon,true);
     command("tomorrow","다음 날",W-d,y,moon);
-    if (state.toast){
-      const w=Math.min(W-40,366);
-      plaque(W/2-w/2,H-(compact?196:89),w,45,true);
-      text(state.toast,W/2,H-(compact?173:66),16,cream,700,"center",true,w-40);
-    }
+  }
+  if (state.toast) {
+    const w=Math.min(W-40,366),y=state.screen==="main"?H-(compact?196:89):20;
+    plaque(W/2-w/2,y,w,45,true);
+    text(state.toast,W/2,y+23,16,cream,700,"center",true,w-40);
   }
   c.restore();
   return {actions,layout};

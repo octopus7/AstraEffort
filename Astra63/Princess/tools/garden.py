@@ -26,10 +26,10 @@ STEM = 'Garden | Flower stems'
 BLOOM = 'Garden | French blue hydrangea'
 
 
-def grounds():
-    paint.sky()
+def grounds(season):
+    paint.sky(season)
     paint.paving()
-    paint.lawn()
+    paint.lawn(season)
     paint.foliage()
     uv = np.array([[[0.,1.],[1.,1.]],[[0.,0.],[1.,0.]]])
     surface('Garden | Far wood and summer clouds',
@@ -316,9 +316,9 @@ def boxwood():
     bough(np.array([-3.604,17.059,1.311]),np.array([.637,.717,.704]),.45,HEDGE,False)
 
 
-def garden():
+def garden(season='Summer'):
     R.seed(1831)
-    grounds()
+    grounds(season)
     railing(True)
     railing(False)
     hydrangeas()

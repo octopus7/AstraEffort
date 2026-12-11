@@ -26,7 +26,7 @@ def noise(shape, cell, seed):
     return np.array(Image.fromarray(n.astype('f')).resize((w,h),Image.Resampling.BICUBIC))
 
 
-def sky():
+def sky(season='Summer'):
     # The curved horizon is painted from back to front, starting with high cirrus.
     r = random.Random(286)
     size = (2304,1088)
@@ -69,10 +69,10 @@ def sky():
                 d = far.uniform(-1.24,1.24)
                 if q*q+d*d>1.47:
                     continue
-                u,v = px+size*q,py+size*d
+                tx,ty = px+size*q,py+size*d
                 c = tint((152,192,174),(231,231,171),light-d*.12+far.uniform(-.18,.21))
                 m = far.uniform(1.3,5.4)
-                draw.ellipse((u-m,v-m,u+m,v+m),c)
+                draw.ellipse((tx-m,ty-m,tx+m,ty+m),c)
     # Several misty tree lines. The nearest trees, hedges and flowers are separate meshes.
     for row,(level,shadow,leaf) in enumerate([
             (.683,(142,181,169),(206,224,202)),
@@ -100,6 +100,19 @@ def sky():
                                  tint(shadow,leaf,value+r.uniform(-.18,.23)))
     colors = np.asarray(layer.filter(ImageFilter.GaussianBlur(.81))).astype(float)
     colors += (noise((h,w),3,109)*1.2+noise((h,w),44,111)*2.9)[...,None]
+    if season!='Summer':
+        # Keep the soft strokes of the distant forest and the clouds separate.
+        light = np.clip((colors[...,1]-112)/133,0,1)
+        trees = smooth(2,32,colors[...,1]-colors[...,2])
+        if season=='Spring':
+            woods = mix('997492','ffe1e4',light)
+        elif season=='Autumn':
+            woods = mix('ae5f57','ffcc7e',light)
+            colors = mix(colors,'ffb783',.21+.45*v)
+        else:
+            woods = mix('50748b','f4f8ff',light)
+            colors = mix(colors,'7f9dc6',.36)
+        colors = mix(colors,woods,trees)
     texture('Garden / Blue hour of morning',colors)
 
 
@@ -165,7 +178,7 @@ def paving():
     texture('Garden / Warm limestone',stone)
 
 
-def lawn():
+def lawn(season='Summer'):
     h,w = 1024,1536
     x,y = np.meshgrid(np.linspace(-14,14,w),np.linspace(7.42,34,h))
     patch = noise((h,w),49,32)*.075+noise((h,w),12,84)*.036+noise((h,w),3,2)*.031
@@ -184,4 +197,9 @@ def lawn():
     gravel += (3*noise((h,w),2,712))[...,None]
     turf = mix(turf,'907b50',.42*smooth(.19,.02,distance+.27*patch))
     turf = mix(turf,gravel,smooth(.04,-.07,distance+.27*patch))
+    brightness = np.clip((turf[...,1]-133)/98,0,1)
+    if season=='Winter':
+        turf = mix('93acce','fffdff',brightness*.94+patch*.51)
+    elif season=='Autumn':
+        turf = mix('ae5842','ffd587',brightness+patch*.35)
     texture('Garden / Lemon grass and gravel',turf)

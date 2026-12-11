@@ -22,6 +22,8 @@ uniform vec4 camera;
 uniform vec2 turn;
 uniform vec2 shift;
 uniform vec3 icon;
+uniform vec3 light;
+uniform vec3 ribbon;
 out vec3 tint;
 out vec2 point;
 void main() {
@@ -33,7 +35,8 @@ void main() {
   gl_Position.xy += shift*d;
   if (icon.z>0.) gl_Position=vec4((pos.x-icon.x)*icon.z,(pos.y-icon.y)*icon.z,-pos.z,1.);
   point = uv;
-  tint = color.rgb;
+  tint = color.rgb * light;
+  if (ribbon.r>0.) tint = vec3(color.r)+max(0.,color.g-color.r)*ribbon;
 }`;
 const fragment = `#version 300 es
 precision highp float;
@@ -69,6 +72,9 @@ function renderer(canvas) {
   const rotation = gl.getUniformLocation(program,"turn");
   const shift = gl.getUniformLocation(program,"shift");
   const icon = gl.getUniformLocation(program,"icon");
+  const illumination = gl.getUniformLocation(program,"light");
+  const satin = gl.getUniformLocation(program,"ribbon");
+  gl.uniform3f(illumination,1,1,1);
   const white = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D,white);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
@@ -110,16 +116,20 @@ function renderer(canvas) {
     }));
   }
 
-  function paint(parts) {
-    for (const {vao,indices,texture} of parts) {
+  function paint(parts,ribbon) {
+    for (const {name,vao,indices,texture} of parts) {
+      const recolor=ribbon && name.startsWith("10 ");
+      if (recolor) gl.uniform3fv(satin,ribbon);
       gl.bindVertexArray(vao);
       gl.bindTexture(gl.TEXTURE_2D,texture);
       gl.drawElements(gl.TRIANGLES,indices.count,indices.componentType,indices.byteOffset || 0);
+      if (recolor) gl.uniform3f(satin,0,0,0);
     }
   }
 
   // Render the front of the actual garment once. Icons live only in memory.
-  function thumbnail(parts) {
+  function thumbnail(dress) {
+    const parts=dress.filter(p=>!p.name.includes("| Footwear") && !p.name.includes("| Accessory"));
     const target = document.createElement("canvas");
     target.width = target.height = canvas.width = canvas.height = 384;
     const range = [0,1].map(i => [
@@ -134,7 +144,7 @@ function renderer(canvas) {
     return target;
   }
 
-  function draw({background,actor,dress,angle,full,zoom,layout}) {
+  function draw({background,light,actor,dress,ribbon,angle,full,zoom,layout}) {
     const w=canvas.width, h=canvas.height;
     gl.viewport(0,0,w,h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -142,16 +152,20 @@ function renderer(canvas) {
     gl.uniform2f(rotation,1,0);
     gl.uniform2f(shift,0,0);
     gl.uniform4f(camera,2*focal/w,2*focal/h,distance,height);
-    for (const group of background) paint(group);
+    gl.uniform3fv(illumination,light);
+    if (background[0]) paint(background[0]);
+    if (background[1]) paint(background[1]);
+    gl.uniform3f(illumination,1,1,1);
+    if (background[2]) paint(background[2]);
     gl.uniform2f(rotation,Math.cos(angle),Math.sin(angle));
     if (layout) {
       // The fitting view has a separate camera. Room depths do not apply to it.
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.uniform4f(camera,2*layout.f*h/w,2*layout.f,2.55,.76);
+      gl.uniform4f(camera,2*layout.f*h/w,2*layout.f,2.55,.745);
       gl.uniform2f(shift,left,top);
     }
     if (actor) {
-      paint(actor);
+      paint(actor,ribbon);
       paint(dress);
     }
   }
@@ -168,7 +182,8 @@ function separateClothes(parts) {
   const base=[], aqua=[];
   for (const p of parts) (/^(17|18|19) /.test(p.name) ? aqua : base).push(p);
   if (!base.length || !aqua.length) throw Error("전신 모델에서 기본 의상을 찾지 못했습니다.");
-  return {base,aqua};
+  const winterBase=base.filter(p=>!/^(15|16) /.test(p.name));
+  return {base,winterBase,aqua};
 }
 
 if (typeof module !== "undefined") module.exports = {readScene,separateClothes,projection,vertex,fragment};

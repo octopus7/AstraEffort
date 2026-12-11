@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#185358">
-  <title>엘리제의 여름 · Princess</title>
+  <title>엘리제의 사계절 · Princess</title>
   <style>
     *{box-sizing:border-box}
     body{margin:0;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#d2e3de,#70858f);color:#493f39;font:15px/1.65 "Malgun Gothic",sans-serif}
@@ -25,16 +25,17 @@
   </style>
 </head>
 <body>
-  <canvas id="view" aria-label="여름 응접실. 좌우 드래그나 방향키로 회전, 휠로 확대 또는 축소" tabindex="0"></canvas>
+  <canvas id="view" aria-label="응접실. 좌우 드래그나 방향키로 회전, 휠로 확대 또는 축소" tabindex="0"></canvas>
   <canvas id="hud" aria-hidden="true"></canvas>
   <div id="controls" role="group" aria-label="게임 메뉴"></div>
   <div id="live" role="status" aria-live="polite"></div>
   <dialog id="notice" open>
-    <h1>엘리제의 여름</h1>
-    <div id="message">여름 응접실을 준비하고 있어요.</div>
-    <progress id="progress" value="0" max="7"></progress>
+    <h1>엘리제의 사계절</h1>
+    <div id="message">응접실을 준비하고 있어요.</div>
+    <progress id="progress" value="0" max="4"></progress>
     <input type="file" id="files" webkitdirectory multiple hidden aria-label="Princess 폴더 선택">
   </dialog>
+  <script src="catalog.js"></script>
   <script src="scene.js"></script>
   <script src="hud.js"></script>
   <script src="game.js"></script>

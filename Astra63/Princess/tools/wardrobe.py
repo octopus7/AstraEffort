@@ -4,6 +4,9 @@ from mesh import PARTS, ROOT, export
 
 
 def save_outfit(name):
+    from winter_shoes import LOOKS, footwear
+    if name in LOOKS:
+        footwear(name)
     if not PARTS or not all(part.startswith(name+' | ') for part in PARTS):
         raise ValueError('Group names should start with '+name+' | ')
     for groups in PARTS.values():
