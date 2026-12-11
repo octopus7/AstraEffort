@@ -79,7 +79,8 @@ def grid(name, p, color, uv=None, paint='Ink', seam=False, outline=None, flip=Fa
     c = np.broadcast_to(rgb(color), p.shape).copy()
     if uv is None:
         uv = np.zeros((h,w,2))
-    PARTS[name][paint].append((p, normal, c, uv, tris))
+    # Adjacent garment panels may be views of the same source array.
+    PARTS[name][paint].append((p.copy(), normal, c, uv, tris))
     if outline:
         width, tint = outline
         offset = p + normal * np.asarray(width)[...,None]
@@ -117,7 +118,8 @@ def export(filename):
             if paint not in mats:
                 pbr = dict(metallicFactor=0., roughnessFactor=1.)
                 if paint in IMAGES:
-                    img = add('images', name=paint, mimeType='image/png', bufferView=buffer(IMAGES[paint]))
+                    mime = 'image/jpeg' if IMAGES[paint].startswith(b'\xff\xd8') else 'image/png'
+                    img = add('images', name=paint, mimeType=mime, bufferView=buffer(IMAGES[paint]))
                     pbr['baseColorTexture'] = dict(index=add('textures', sampler=0, source=img))
                 mats[paint] = add('materials', name=paint, pbrMetallicRoughness=pbr,
                                   extensions={'KHR_materials_unlit':{}})
@@ -146,6 +148,9 @@ def export(filename):
     while len(blob)%4:
         blob.append(0)
     root['buffers'] = [dict(byteLength=len(blob))]
+    if not root['textures']:
+        for unused in ('textures','images','samplers'):
+            del root[unused]
     desc = json.dumps(root,separators=(',',':')).encode()
     desc += b' '*(-len(desc)%4)
     with open(ROOT / filename, 'wb') as f:
