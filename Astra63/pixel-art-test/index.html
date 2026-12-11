@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111317">
+  <title>Sprite Lab · 엘프 궁수의 걷기</title>
+  <link rel="icon" type="image/png" href="./assets/sprig.png">
+  <link rel="stylesheet" href="./lab.css">
+  <script src="./lab.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="wordmark" href="./index.html" aria-label="Sprite Lab 처음으로">
+        <img src="./assets/sprig.png" width="37" height="32" alt="">
+        <span lang="en">Sprite Lab</span>
+      </a>
+      <nav class="utilities" aria-label="도구">
+        <button type="button" id="keys" aria-label="단축키" title="단축키 (?)">
+          <i class="icon keyboard" aria-hidden="true"></i><span>단축키</span>
+        </button>
+        <a id="solo" href="./scene.html?frames=12#rowan" target="_blank" rel="noopener">
+          <i class="icon window" aria-hidden="true"></i>장면만 보기
+        </a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1 class="sr-only">엘프 궁수 걷기 애니메이션</h1>
+    <div class="selector">
+      <div class="cast" role="group" aria-label="캐릭터 선택">
+        <button type="button" data-hero="rowan" aria-pressed="true">
+          <span class="portrait"><img src="./assets/rowan-12.png" alt=""></span>
+          <span class="actor-name">숲의 궁수<small>픽셀아트</small></span>
+        </button>
+        <button type="button" data-hero="bloom" aria-pressed="false">
+          <span class="portrait"><img src="./assets/bloom-12.png" alt=""></span>
+          <span class="actor-name">금발 궁수<small>애니 일러스트</small></span>
+        </button>
+        <button type="button" data-hero="petal" aria-pressed="false">
+          <span class="portrait"><img src="./assets/petal-12.png" alt=""></span>
+          <span class="actor-name">금발 궁수 SD<small>픽셀아트</small></span>
+        </button>
+      </div>
+      <div class="sampling">
+        <span id="frame-label">프레임 수</span>
+        <div class="steps" role="group" aria-labelledby="frame-label">
+          <button type="button" data-count="4" aria-pressed="false">4</button>
+          <button type="button" data-count="6" aria-pressed="false">6</button>
+          <button type="button" data-count="8" aria-pressed="false">8</button>
+          <button type="button" data-count="12" aria-pressed="true">12</button>
+        </div>
+      </div>
+    </div>
+
+    <section class="player" aria-label="보행 미리보기">
+      <div id="stage" class="stage" role="img" aria-label="숲의 궁수가 오른쪽으로 걷는 장면">
+        <img class="landscape" alt="" fetchpriority="high">
+        <div class="shadow"></div>
+        <div class="walker"><img class="strip" alt="" draggable="false"></div>
+        <div class="motes" aria-hidden="true" id="motes"></div>
+        <p class="load-error" role="alert" hidden>이미지를 불러오지 못했습니다. <button type="button" id="retry">다시 로드</button></p>
+      </div>
+      <div class="transport">
+        <div class="playback">
+          <button id="play" class="play" type="button" aria-label="일시정지" title="일시정지 (Space)">
+            <i class="icon pause" aria-hidden="true"></i>
+          </button>
+          <button id="previous" class="icon-button" type="button" aria-label="이전 프레임" title="이전 프레임 (←)">
+            <i class="icon skip previous" aria-hidden="true"></i>
+          </button>
+          <button id="next" class="icon-button" type="button" aria-label="다음 프레임" title="다음 프레임 (→)">
+            <i class="icon skip" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="position">
+          <input id="scrub" type="range" aria-label="프레임 위치" min="1" max="12" value="1">
+          <span class="counter"><b id="current">01</b><span>/</span><span id="total">12</span></span>
+        </div>
+        <div class="options">
+          <div class="popup-control">
+            <button type="button" id="speed" class="rate" aria-expanded="false" aria-controls="rates" aria-label="재생 속도">
+              <span id="speed-value">1×</span><i class="icon caret" aria-hidden="true"></i>
+            </button>
+            <div class="popover" id="rates" role="group" aria-label="재생 속도 선택" hidden>
+              <button type="button" data-speed=".5" aria-pressed="false">0.5×</button>
+              <button type="button" data-speed="1" aria-pressed="true">1×</button>
+              <button type="button" data-speed="1.5" aria-pressed="false">1.5×</button>
+              <button type="button" data-speed="2" aria-pressed="false">2×</button>
+            </div>
+          </div>
+          <div class="backgrounds" role="group" aria-label="배경">
+            <button type="button" data-bg="scene" class="icon-button" aria-pressed="true" aria-label="풍경 배경" title="풍경 배경">
+              <i class="icon scenery" aria-hidden="true"></i>
+            </button>
+            <button type="button" data-bg="grid" class="icon-button" aria-pressed="false" aria-label="투명 격자" title="투명 격자">
+              <i class="icon checker" aria-hidden="true"></i>
+            </button>
+          </div>
+          <button id="fullscreen" class="icon-button" type="button" aria-label="전체 화면" title="전체 화면 (F)">
+            <i class="icon maximize" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="sheets" aria-labelledby="sheet-title">
+      <div class="sheet-head">
+        <div class="sheet-heading">
+          <h2 id="sheet-title">스프라이트 시트</h2>
+          <span id="cell-info">64 × 64 px</span>
+        </div>
+        <div class="actions">
+          <button class="compare action" id="compare" type="button" aria-pressed="false" aria-label="전체 비교" title="전체 비교">
+            <i class="icon layers" aria-hidden="true"></i><span>전체 비교</span>
+          </button>
+          <div class="exports">
+            <a class="action save" id="download" href="./assets/rowan-12.png" download>
+              <i class="icon download" aria-hidden="true"></i><span>PNG 저장</span>
+            </a>
+            <a class="action save" id="low-res" href="./assets/bloom-12-64.png" download hidden>64px PNG</a>
+            <a class="action save" id="gif" href="./assets/petal-12.gif" download hidden>GIF 저장</a>
+          </div>
+        </div>
+      </div>
+      <div id="sheets"></div>
+    </section>
+    <noscript>애니메이션과 프레임 비교를 사용하려면 브라우저에서 자바스크립트를 켜세요.</noscript>
+  </main>
+  <dialog id="shortcuts" aria-labelledby="shortcuts-title">
+    <div class="dialog-title">
+      <h2 id="shortcuts-title">키보드 단축키</h2>
+      <form method="dialog">
+        <button type="submit" class="icon-button" aria-label="닫기"><i class="icon close" aria-hidden="true"></i></button>
+      </form>
+    </div>
+    <dl>
+      <div><dt>재생 · 일시정지</dt><dd><kbd>Space</kbd></dd></div>
+      <div><dt>한 프레임씩 이동</dt><dd><kbd>←</kbd><kbd>→</kbd></dd></div>
+      <div><dt>캐릭터 선택</dt><dd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dd></div>
+      <div><dt>배경 전환</dt><dd><kbd>B</kbd></dd></div>
+      <div><dt>전체 화면</dt><dd><kbd>F</kbd></dd></div>
+      <div><dt>단축키 보기</dt><dd><kbd>?</kbd></dd></div>
+    </dl>
+  </dialog>
+</body>
+</html>

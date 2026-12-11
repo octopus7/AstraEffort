@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0b0f">
+  <title>걷기 · Sprite Lab</title>
+  <link rel="icon" type="image/png" href="./assets/sprig.png">
+  <link rel="stylesheet" href="./lab.css">
+  <script src="./lab.js" defer></script>
+</head>
+<body class="solo">
+  <main class="stage" id="stage" role="img" aria-label="엘프 궁수가 오른쪽으로 걷는 장면">
+    <img class="landscape" alt="" fetchpriority="high">
+    <div class="shadow"></div>
+    <div class="walker"><img class="strip" alt="" draggable="false"></div>
+    <div class="motes" aria-hidden="true" id="motes"></div>
+    <p class="load-error" role="alert" hidden>이미지를 불러오지 못했습니다. <button type="button" id="retry">다시 로드</button></p>
+  </main>
+</body>
+</html>
