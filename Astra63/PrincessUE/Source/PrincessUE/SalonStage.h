@@ -1,0 +1,83 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Animation/AnimInstance.h"
+#include "GameFramework/Actor.h"
+#include "SalonStage.generated.h"
+
+USTRUCT()
+struct FLook
+{
+    GENERATED_BODY()
+    UPROPERTY() int32 Suit=0;
+    UPROPERTY() int32 Pose=0;
+    UPROPERTY() int32 Eye=0;
+    UPROPERTY() int32 Mouth=0;
+    UPROPERTY() int32 Brow=0;
+    bool Valid() const
+    {
+        return uint32(Suit)<12 && uint32(Pose)<12 && uint32(Eye)<5 && uint32(Mouth)<19 && uint32(Brow)<9;
+    }
+};
+
+UCLASS()
+class USalonMotion : public UAnimInstance
+{
+    GENERATED_BODY()
+public:
+    FQuat Rotations[8];
+    USalonMotion();
+    virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
+    virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* Proxy) override;
+};
+
+struct FSmile
+{
+    FVector4 Weights;
+    int32 Decal;
+    double Ink;
+};
+
+struct FPreset
+{
+    FQuat Joints[8];
+    FVector2D Spread;
+    double Fist;
+    FVector4 Lids;
+    FVector2D Brows;
+    double Blush;
+    FVector2D Gaze;
+    FSmile Smile;
+};
+
+UCLASS()
+class ASalonStage : public AActor
+{
+    GENERATED_BODY()
+public:
+    ASalonStage();
+    virtual void PostRegisterAllComponents() override;
+    virtual void BeginPlay() override;
+    virtual void Tick(float Seconds) override;
+    virtual void CalcCamera(float Seconds, FMinimalViewInfo& Out) override;
+    void Display(const FLook& Next, int32 SeasonIndex, const bool* Shown, bool ForceActor);
+    void PreparePortraitStudio();
+    double Angle=0, Zoom=1;
+    bool Full=false, Still=false;
+    enum class EFrame { Main, Fitting, Poses, Mouth, Brows };
+    EFrame Frame=EFrame::Main;
+    FVector2D Pan=FVector2D::ZeroVector;
+
+    UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Pivot;
+    UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<USkeletalMeshComponent>> Pieces;
+    UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> Room;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<class UCameraComponent> Camera;
+private:
+    void Animate(double Seconds);
+    TSharedPtr<class FSalonResolution,ESPMode::ThreadSafe> Resolution;
+    FLook Look;
+    FPreset Current,From;
+    double Elapsed=1, BlinkIn=3.2, Spin=0;
+    bool DoubleBlink=false, ShowActor=true;
+    UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Irises;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Skin;
+};
