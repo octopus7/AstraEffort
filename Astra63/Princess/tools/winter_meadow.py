@@ -127,6 +127,7 @@ def library():
     rib(name,[(0,251,-6,28,27),(0,253,-6,38,37),(0,264,-6,39,39),
               (0,280,-5,41,43),(0,292,-3,48,48),(0,299,-2,44,46)],27,tilt=2)
     # Balloon sleeves with narrowed ribbed wrists.
+    name = 'Library | Sleeves'
     for s in (-1,1):
         z = 15 if s>0 else 28
         p = stack([(70,284,-3,4,6),(77,288,-3,17,20),(80,301,-3,25,28),
@@ -222,11 +223,11 @@ def sleeves(group,cloth,ink):
                  'Laurel braid',flip=s<0,seam=True)
 
 
-def gloves():
+def gloves(spread=False):
     """Resew the glove shells over the model's posed fingers."""
-    group = 'Alpine | Riding gloves'
+    group = 'Alpine | Riding gloves'+(' (spread)' if spread else '')
     for s in (-1,1):
-        figure.limbs(s)
+        figure.limbs(s,spread)
         for key in (figure.ARMS,figure.HANDS,figure.LEGS):
             surfaces = PARTS.pop(key)['Ink']
             if key==figure.LEGS:
@@ -326,8 +327,9 @@ def duffle():
         oval(coat,q[3,j]-[0,0,2],[5,5,2.5],cocoa,(.61,dark))
     for s in (-1,1):
         line(coat,p[30:,s*2],1.,'af642f',guide=(1,0,0))
-    sleeves(coat,honey,gold_ink)
+    sleeves('Alpine | Sleeves',honey,gold_ink)
     gloves()
+    gloves(True)
 
 
 def snowflake(draw,x,y,r,tint,width):
@@ -636,7 +638,7 @@ def mantle():
         line(group,p[:,8],1.18,'b68044',(1,0,0))
         line(group,p[-1],1.87,metal)
         line(group,p[48,8:],1.04,'b8874d')
-    sleeves(group,velvet,pine_ink)
+    sleeves('Pine | Sleeves',velvet,pine_ink)
 
 
 def capelet():

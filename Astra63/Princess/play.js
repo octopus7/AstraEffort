@@ -30,7 +30,7 @@ async function startGame() {
   const el=id=>document.getElementById(id);
   const canvas=el("view"), overlay=el("hud"), controls=el("controls");
   const ctx=overlay.getContext("2d");
-  const {upload,draw,thumbnail}=renderer(canvas);
+  const {upload,draw,thumbnail,portraits}=renderer(canvas);
   const read=await fileReader(),models=new Map(),thumbs=[];
   const notice=el("notice"),progress=el("progress");
   notice.oncancel=e=>e.preventDefault();
@@ -58,6 +58,15 @@ async function startGame() {
   await prepare(s);
   const {base,winterBase,aqua}=separateClothes(models.get("Princess"));
   const dressFor=i=>i===0?aqua:models.get(suits[i].key);
+  const bodyFor=i=>suits[i].winter?winterBase:base;
+  let cards=[],portraitSuit=-1,offset={x:0,y:0};
+  const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
+  let from=poseRig.poses[s.pose],target=from,started=-Infinity;
+  const duration=350;
+  function poseAt(now) {
+    const t=Math.max(0,Math.min(1,(now-started)/duration));
+    return poseRig.interpolate(from,target,t*t*(3-2*t));
+  }
   function save(){
     try {localStorage.setItem(SAVE_ID,saveData(s));s.saved=true;}
     catch {s.saved=false;}
@@ -93,8 +102,22 @@ async function startGame() {
     try {
       await prepare(next);
       for (const i of cardsFor(next)) thumbs[i] ||= thumbnail(dressFor(i));
+      if (next.screen==="poses" && portraitSuit!==next.equipped) {
+        cards=portraits(bodyFor(next.equipped),dressFor(next.equipped),suits[next.equipped].ribbon);
+        portraitSuit=next.equipped;
+      }
+      if (next.previewPose!==s.previewPose) {
+        const now=performance.now();
+        from=poseAt(now);
+        target=poseRig.poses[next.previewPose];
+        started=reduceMotion.matches?-Infinity:now;
+      }
       s=next;
-      if (before!==s.screen) hover="";
+      if (before!==s.screen) {
+        hover="";
+        drag=null;
+        offset={x:0,y:0,zoom:s.zoom};
+      }
       save();
       play(id);
     } catch(error) {
@@ -106,7 +129,9 @@ async function startGame() {
     }
     clearTimeout(timer);
     if(s.toast) timer=setTimeout(()=>{s.toast="";redraw(false);},2600);
-    el("live").textContent=s.toast || (s.screen==="talk"?s.line:s.screen==="wardrobe"?suits[s.preview].name:"");
+    el("live").textContent=s.toast || (s.screen==="talk"?s.line:s.screen==="wardrobe"?suits[s.preview].name:
+      s.screen==="poses"?gameCatalog.poses[s.previewPose]+" 포즈 미리보기":
+      s.screen==="photo"?"드래그로 구도 조절, 클릭 또는 Esc로 돌아가기":"");
     redraw();
   }
 
@@ -126,17 +151,20 @@ async function startGame() {
         controls.appendChild(b);
       }
       Object.assign(b.style,{left:a.x+"px",top:a.y+"px",width:a.w+"px",height:a.h+"px"});
+      b.style.pointerEvents=s.screen==="photo"?"none":"";
       b.setAttribute("aria-label",a.label);
       if(a.pressed===undefined)b.removeAttribute("aria-pressed");
       else b.setAttribute("aria-pressed",String(a.pressed));
     }
   }
 
-  function redraw(sceneChanged=true) {
+  let layout=null,hudChanged=true;
+  function redraw(sceneChanged=true,menuChanged=true) {
     changed ||= sceneChanged;
+    hudChanged ||= menuChanged;
     if (pending) return;
     pending=true;
-    requestAnimationFrame(()=>{
+    requestAnimationFrame(now=>{
       pending=false;
       const dpi=Math.min(2,devicePixelRatio);
       const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -146,43 +174,62 @@ async function startGame() {
         if (layer.width!==width || layer.height!==height) {
           layer.width=width;
           layer.height=height;
-          changed=true;
+          changed=hudChanged=true;
         }
       }
-      ctx.setTransform(overlay.width/w,0,0,overlay.height/h,0,0);
-      const {actions,layout}=drawHUD(ctx,w,h,s,thumbs,hover);
-      buttons(actions);
+      if (hudChanged) {
+        ctx.setTransform(overlay.width/w,0,0,overlay.height/h,0,0);
+        const hud=drawHUD(ctx,w,h,s,thumbs,hover,cards);
+        layout=hud.layout;
+        buttons(hud.actions);
+        hudChanged=false;
+      }
       if (changed) {
-        const season=gameCatalog.seasons[s.season],idx=layout?s.preview:s.equipped;
+        const season=gameCatalog.seasons[s.season],idx=s.screen==="wardrobe"?s.preview:s.equipped;
         const background=[...settingsNames.slice(1),season.key].map((id,i)=>s.visible[i+1]?models.get(id):null);
-        const body=suits[idx].winter?winterBase:base;
-        draw({background,light:season.light,actor:(s.visible[0]||layout)?body:null,ribbon:suits[idx].ribbon,
-              dress:dressFor(idx),angle:s.angle,full:s.full,zoom:s.zoom,layout});
+        const moving=now<started+duration;
+        const pose=moving||s.previewPose?poseAt(now):null;
+        draw({background,light:season.light,actor:(s.visible[0]||layout)?bodyFor(idx):null,ribbon:suits[idx].ribbon,
+              dress:dressFor(idx),angle:s.angle,full:s.full,layout,pose,offset,wide:s.pose===4,
+              zoom:s.screen==="photo"?offset.zoom:s.zoom});
         changed=false;
+        if (moving) redraw(true,false);
       }
     });
   }
   canvas.onpointerdown=e=>{
-    if (!["main","wardrobe"].includes(s.screen)) {click("close");return;}
+    if (!["main","wardrobe","poses","photo"].includes(s.screen)) {click("close");return;}
+    if (drag) return;
     canvas.setPointerCapture(e.pointerId);
-    drag={id:e.pointerId,x:e.clientX,angle:s.angle};
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle:s.angle,offset,moved:false};
   };
   canvas.onpointermove=e=>{
     if(drag?.id!==e.pointerId)return;
-    s.angle=drag.angle-(e.clientX-drag.x)*.012;
-    redraw();
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if (s.screen==="photo") {
+      if (!drag.moved && Math.hypot(dx,dy)<5) return;
+      drag.moved=true;
+      const clamp=x=>Math.min(.85,Math.max(-.85,x));
+      offset={zoom:offset.zoom,x:clamp(drag.offset.x+2*dx/canvas.clientWidth),
+              y:clamp(drag.offset.y-2*dy/canvas.clientHeight)};
+    } else s.angle=drag.angle-dx*.012;
+    redraw(true,false);
   };
-  canvas.onlostpointercapture=()=>{drag=null;};
+  canvas.onpointerup=e=>{
+    if (drag?.id===e.pointerId && s.screen==="photo" && !drag.moved) click("close");
+  };
+  canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null;};
   canvas.onwheel=e=>{
-    if(s.screen!=="main")return;
+    if(s.screen!=="main" && s.screen!=="photo")return;
     e.preventDefault();
-    s.zoom=Math.min(1.72,Math.max(.86,s.zoom*Math.exp(-.001*e.deltaY)));
+    const view=s.screen==="photo"?offset:s;
+    view.zoom=Math.min(1.72,Math.max(.86,view.zoom*Math.exp(-.001*e.deltaY)));
     redraw();
   };
   window.addEventListener("keydown",e=>{
     if(loading) return;
     if(e.key==="Escape" && s.screen!=="main") click("close");
-    else if(["main","wardrobe"].includes(s.screen) && ["ArrowLeft","ArrowRight"].includes(e.key)){
+    else if(["main","wardrobe","poses"].includes(s.screen) && ["ArrowLeft","ArrowRight"].includes(e.key)){
       e.preventDefault();
       s.angle+=e.key==="ArrowRight"?Math.PI/12:-Math.PI/12;
       redraw();

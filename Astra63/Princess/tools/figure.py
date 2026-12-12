@@ -93,23 +93,24 @@ def upper_body():
     grid(SKIN,p,tone,seam=True,outline=(.81,SKIN_INK))
 
 
-def limbs(s):
-    knots = [(72,291,-3,2,2),(77,296,-3,11,15),(80,308,-4,18,21),
-             (82,327,-4,19.6,22),(84,362,-4,18,19.6),(88,409,-7,15.6,17),
-             (94,444,-7,14.8,15.4),(99,461,-5,15.9,16),(108,486,0,15.5,16),
-             (124,530,9,12.3,12.5),(135,558,18,10,10.3),(140,573,23,9.9,10.4),
-             (144,585,26,10,9),(150,601,32,7,8),(155,607,33,.2,.2)]
-    if s==-1:
-        knots[-5:] = [(133,558,34,10,10),(137,574,48,10,10),
-                      (144,590,56,12,9),(151,599,59,9,8),(155,605,60,.1,.1)]
-    p = stack(knots,sides=19)
-    p[:,:,0] *= s
-    x,y,z = p.transpose(2,0,1)
-    warm = .32*g(y-460,16)+.26*g(y-594,18)
-    occlusion = .43*smooth(340,293,y)+.14*g(np.abs(x)-78,8)
-    grid(ARMS,p,skin(p,warm,occlusion),seam=True,flip=s<0,outline=(.87,SKIN_INK))
-    # An open hand and a hand lightly pinching the folds, each with separate digits.
-    if s>0:
+def hand(s, spread=False, name=HANDS):
+    if spread:
+        # Keep the wrist and the ring count of each digit. The open palm is a
+        # morph of the resting hand, also used as the last for both gloves.
+        origin = np.array([141,574,23] if s>0 else [-137,574,48])
+        along = unit(np.array([37.,56.,13.] if s>0 else [-32.,51.,16.]))
+        across = unit([0,0,1]-along*along[2])
+        def point(d,w,*r):
+            return (*origin+along*d+across*w,*r)
+        palm = [point(0,0,7,7),point(16,0,11,13),point(32,0,10,17),
+                point(42,0,7,17),point(47,0,1,8)]
+        fingers = [[point(16,7,6),point(24,15,6),point(30,21,4.8),
+                    point(38,26,3.8),point(41,27,.2)]]
+        for w,length,r in [(12,76,4.5),(4,80,4.6),(-4,76,4.2),(-12,67,3.6)]:
+            fingers.append([point(38,w,r),point(47,w*1.1,r*.95),
+                            point(51+.48*(length-51),w*1.36,r*.84),
+                            point(length-3,w*1.65,r*.73),point(length,w*1.68,.1)])
+    elif s>0:
         palm = [(141,574,23,5,6),(149,591,27,12,11),(160,606,31,12,11),
                 (166,615,32,9,10),(169,620,32,1,1)]
         fingers = [
@@ -127,9 +128,27 @@ def limbs(s):
             fingers.append([(-159+i*1.7,602,65-5*i,4.7-i*.3),
                 (-167+i*1.8,610,66-5*i,4-i*.23),(-169+i*2,621-i,65-5*i,3.8-i*.22),
                 (-162+i*1.9,627-i*2,64-i*5,3-i*.24),(-160+i*2,627-i*2,64-i*5,.15)])
-    pipe(HANDS,palm,'skin',(.69,SKIN_INK),sides=14)
+    pipe(name,palm,'skin',(.69,SKIN_INK),sides=14)
     for finger in fingers:
-        pipe(HANDS,finger,'skin',(.48,SKIN_INK),sides=9)
+        pipe(name,finger,'skin',(.48,SKIN_INK),sides=9)
+
+
+def limbs(s, spread=False):
+    knots = [(72,291,-3,2,2),(77,296,-3,11,15),(80,308,-4,18,21),
+             (82,327,-4,19.6,22),(84,362,-4,18,19.6),(88,409,-7,15.6,17),
+             (94,444,-7,14.8,15.4),(99,461,-5,15.9,16),(108,486,0,15.5,16),
+             (124,530,9,12.3,12.5),(135,558,18,10,10.3),(140,573,23,9.9,10.4),
+             (144,585,26,10,9),(150,601,32,7,8),(155,607,33,.2,.2)]
+    if s==-1:
+        knots[-5:] = [(133,558,34,10,10),(137,574,48,10,10),
+                      (144,590,56,12,9),(151,599,59,9,8),(155,605,60,.1,.1)]
+    p = stack(knots,sides=19)
+    p[:,:,0] *= s
+    x,y,z = p.transpose(2,0,1)
+    warm = .32*g(y-460,16)+.26*g(y-594,18)
+    occlusion = .43*smooth(340,293,y)+.14*g(np.abs(x)-78,8)
+    grid(ARMS,p,skin(p,warm,occlusion),seam=True,flip=s<0,outline=(.87,SKIN_INK))
+    hand(s,spread)
     # Knee, calf, taper to the ankle.
     p = stack([(40,661,-5,31,38),(41,707,-4,35,39),(39,746,-1,33,36),
                (38,781,1,29,31),(38,803,3,28,29),(39,821,2,28,28),
@@ -336,6 +355,7 @@ def build():
     upper_body()
     for side in [-1,1]:
         limbs(side)
+        hand(side,True,HANDS+' (spread)')
         sandal(side)
     eyelet()
     dress()

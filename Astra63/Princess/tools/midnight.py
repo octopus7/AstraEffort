@@ -5,13 +5,13 @@ directly into the glTF, including the embroidery and ombré fabric.
 """
 import numpy as np
 from PIL import Image, ImageDraw
-from mesh import PI, g, grid, mix, smooth, spline, texture, unit
+from mesh import PI, g, grid, mix, smooth, spline, texture, unit, mesh_group
 from figure import SUN, oval, pipe, stack
 
 SKIRT = 'Midnight | Sky atlas'
 SWAG = 'Midnight | Velvet train'
 BODICE = 'Midnight | Silk doublet'
-SLEEVES = 'Midnight | Puff sleeves'
+SLEEVES = 'Midnight | Sleeves'
 GOLD = 'Midnight | Goldwork'
 GEMS = 'Midnight | Star drops'
 INK = '151536'
@@ -396,6 +396,7 @@ def bodice():
     brooch((0,464,63),16)
 
 
+@mesh_group(SLEEVES)
 def sleeves():
     for s in (-1,1):
         p = stack([(74,284,-4,3,3),(76,288,-4,17,21),

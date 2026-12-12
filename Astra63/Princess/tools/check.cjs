@@ -3,7 +3,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 const {readScene,separateClothes} = require("../scene.js");
-const {suits,seasons} = require("../catalog.js");
+const {suits,seasons,poses} = require("../catalog.js");
+const rig = require("../pose.js");
 const {newGame,act,saveData,restore,allModels,modelPath,requiredModels,cardsFor,loadingEstimate} = require("../game.js");
 const vm = require("node:vm");
 const measured = {};
@@ -23,6 +24,10 @@ for (const id of allModels) {
     assert.equal(img.mimeType,data[0]===255?"image/jpeg":"image/png");
   }
   assert.equal(d.nodes.length,d.meshes.length);
+  if (modelPath(id).startsWith("outfits/")) {
+    const sleeve=d.meshes.find(m=>m.name===id+" | Sleeves");
+    assert.equal(rig.joint(sleeve.name),3);
+  }
   for (const node of d.nodes) {
     assert.deepEqual(Object.keys(node).sort(),["mesh","name"]);
     if (modelPath(id).startsWith("outfits/")) assert.ok(node.name.startsWith(id+" | "));
@@ -43,6 +48,16 @@ for (const id of allModels) {
           assert.ok(vals.every(Number.isFinite));
           assert.equal(vals.length,count*(name==="TEXCOORD_0"?2:3));
         }
+      }
+      if (/^14 |\| (Kidskin gloves|Riding gloves)$/.test(node.name)) {
+        assert.equal(rig.joint(node.name),3);
+        const delta=d.accessors[part.targets[0].POSITION],data=bytes(delta.bufferView);
+        assert.equal(delta.count,count);
+        assert.equal(delta.type,"VEC3");
+        assert.equal(delta.componentType,5126);
+        const values=new Float32Array(data.buffer,data.byteOffset,data.byteLength/4);
+        assert.equal(values.length,3*count);
+        assert.ok(values.every(Number.isFinite) && values.some(x=>Math.abs(x)>.01));
       }
       const ix=d.accessors[part.indices],b=bytes(ix.bufferView);
       const ib=ix.componentType===5123 ? Uint16Array : Uint32Array;
@@ -72,8 +87,49 @@ for (const id of allModels) {
   console.log(id,d.nodes.length,"meshes,",triangles,"triangles");
 }
 
+assert.equal(rig.poses.length,poses.length);
+assert.equal(rig.joint("01 • Face"),2);
+assert.equal(rig.joint("Cranberry | Accessory beret"),2);
+assert.equal(rig.joint("Cranberry | Princess coat"),1);
+assert.equal(rig.joint("Frost | Ermine capeline"),4);
+for (const a of rig.poses) for (const b of rig.poses) {
+  for (const t of [0,.25,.5,.75,1]) {
+    const {joints,spread}=rig.interpolate(a,b,t);
+    assert.equal(joints.length,32);
+    assert.ok(spread.every(v=>v>=0 && v<=1));
+    for(let i=0;i<32;i+=4) assert.ok(Math.abs(Math.hypot(...joints.slice(i,i+4))-1)<1e-5);
+  }
+}
 let state=newGame();
 const press=(...ids)=>ids.forEach(id=>act(state,id,suits));
+for (const [i] of poses.entries()) {
+  const before=state.pose;
+  press("poses","pose"+i);
+  assert.equal(state.previewPose,i);
+  assert.equal(restore(saveData(state)).pose,before);
+  press("close");
+  assert.equal(state.previewPose,before);
+  press("poses","pose"+i,"applyPose");
+  state=restore(saveData(state));
+  assert.equal(state.pose,i);
+  assert.equal(state.previewPose,i);
+  assert.equal(state.screen,"main");
+  for (const [equipped] of suits.entries()) {
+    const look={...state,equipped};
+    act(look,"poses");
+    assert.deepEqual(requiredModels(look),requiredModels({...look,screen:"main"}));
+  }
+}
+press("poses","pose72","close","wardrobe","suit1","equip","seasons","season2","camera","close");
+assert.equal(state.pose,poses.length-1);
+for(const pose of [undefined,null,"1",-1,7,1.5]) {
+  const old=restore(JSON.stringify({...JSON.parse(saveData(state)),pose}));
+  assert.equal(old.pose,0);
+  assert.equal(old.equipped,1);
+  assert.equal(old.season,2);
+}
+console.log("6 poses, transitions, hand morphs, clothing, preview, cancel and legacy saves passed.");
+state=newGame();
 for(const choice of [1,2,3,0]){
   const original=state.equipped;
   press("wardrobe","suit"+choice,"spinL");

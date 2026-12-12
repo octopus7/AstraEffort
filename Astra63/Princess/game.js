@@ -9,16 +9,17 @@ const allModels=[...settingsNames,...gardens,...clothingFiles];
 const SUMMER=1;
 const isSuit=i=>Number.isInteger(i) && i>=0 && i<gameCatalog.suits.length;
 const validSeason=i=>Number.isInteger(i) && i>=0 && i<gardens.length;
+const validPose=i=>Number.isInteger(i) && i>=0 && i<gameCatalog.poses.length;
 
 function newGame() {
   return {screen:"main",equipped:0,preview:0,day:1,hearts:1,talked:false,history:[],page:0,season:SUMMER,
     visible:[true,true,true,true],full:false,zoom:1,sound:false,angle:0,saved:true,
-    toast:"",line:""};
+    pose:0,previewPose:0,toast:"",line:""};
 }
 
 function saveData(s) {
-  const {equipped,day,hearts,talked,history,season,full,sound} = s;
-  return JSON.stringify({equipped,day,hearts,talked,history,season,full,sound});
+  const {equipped,day,hearts,talked,history,season,pose,full,sound} = s;
+  return JSON.stringify({equipped,day,hearts,talked,history,season,pose,full,sound});
 }
 
 function restore(raw) {
@@ -29,7 +30,9 @@ function restore(raw) {
   if (!v || !isSuit(v.equipped) || !Number.isSafeInteger(v.day) || v.day<1 ||
       !Number.isInteger(v.hearts) || v.hearts<0 || v.hearts>5 || !Array.isArray(v.history) ||
       !v.history.every(e=>e && isSuit(e.suit) && Number.isInteger(e.day) && typeof e.talked==="boolean")) return state;
+  const pose=validPose(v.pose)?v.pose:0;
   return Object.assign(state,{equipped:v.equipped,preview:v.equipped,day:v.day,hearts:v.hearts,
+    pose,previewPose:pose,
     season:validSeason(v.season)?v.season:SUMMER,talked:v.talked===true,
     history:v.history.map(e=>({...e,season:validSeason(e.season)?e.season:SUMMER})),
     full:v.full===true,sound:v.sound===true});
@@ -44,7 +47,21 @@ function act(s,id,clothes=gameCatalog.suits) {
   };
   if (id==="close") {
     if (s.screen==="wardrobe") leave();
-    else s.screen="main";
+    else {
+      s.previewPose=s.pose;
+      s.screen="main";
+    }
+  } else if (id==="poses") {
+    s.screen="poses";
+    s.previewPose=s.pose;
+  } else if (s.screen==="poses") {
+    if (/^pose\d+$/.test(id) && validPose(Number(id.slice(4)))) s.previewPose=Number(id.slice(4));
+    if (id==="applyPose") {
+      s.pose=s.previewPose;
+      s.visible[0]=true;
+      s.screen="main";
+      s.toast=gameCatalog.poses[s.pose]+" 포즈를 적용했어요.";
+    }
   } else if (id==="wardrobe") {
     s.screen="wardrobe";
     s.preview=s.equipped;

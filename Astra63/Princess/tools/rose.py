@@ -1,7 +1,7 @@
 """Roseraie. Sculpted tea roses, silk and broderie anglaise for Princess."""
 import numpy as np
 from PIL import Image, ImageDraw
-from mesh import PI, grid, texture, spline, g, mix, unit, smooth
+from mesh import PI, grid, texture, spline, g, mix, unit, smooth, mesh_group
 from figure import oval, pipe, metal, SUN
 
 SILK = 'Rose | Petal silk'
@@ -262,6 +262,7 @@ def bodice():
         thread(SASH,p[k],.93,metal)
 
 
+@mesh_group('Rose | Sleeves')
 def puff(s):
     rows=[(68,282,-4,1,1),(73,284,-4,12,16),(80,292,-3,23,27),
           (84,306,-2,31,34),(86,322,-1,32,36),(86,337,-3,29,30),

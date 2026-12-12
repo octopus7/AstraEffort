@@ -1,9 +1,9 @@
 "use strict";
 
 // Both the game and the offline proof sheet use these drawing operations.
-const {suits,seasons}=typeof module==="undefined" ? salonCatalog : require("./catalog.js");
+const {suits,seasons,poses}=typeof module==="undefined" ? salonCatalog : require("./catalog.js");
 
-function drawHUD(ctx, width, height, state, thumbs, hover="") {
+function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
   const actions = [];
   const compact = width/height < .98;
   const scale = compact ? Math.min(width/396,height/666) : Math.min(height/750,width/1040);
@@ -292,6 +292,7 @@ function drawHUD(ctx, width, height, state, thumbs, hover="") {
     small("settings","설정",x,y,r);
     small("camera","화면만 보기",x-r*2.37,y,r);
     small("sound",state.sound?"효과음 끄기":"효과음 켜기",x-r*4.74,y,r);
+    button("poses","포즈",x-r*1.19,y+r*2.43,r*4.45,r*1.82,true);
   }
 
   function card(i,x,y,w,h) {
@@ -335,7 +336,8 @@ function drawHUD(ctx, width, height, state, thumbs, hover="") {
     const cy=bottom/2;
     // A 1.83 m vertical frame at the fitting camera's 2.55 m distance
     // includes the pompom and the front and back hems throughout a full turn.
-    const fit=Math.min((bottom-38)*2.55/(H*1.83), (compact?W-18:x-90)/(H*.43));
+    const span=state.pose===4?.53:.43;
+    const fit=Math.min((bottom-38)*2.55/(H*1.83), (compact?W-18:x-90)/(H*span));
     const rack=Math.floor(state.preview/4);
     panel(x,y,w,h);
     small("close","옷장 닫기",x+w-20,y+21,21);
@@ -357,10 +359,43 @@ function drawHUD(ctx, width, height, state, thumbs, hover="") {
       text(suits[state.preview].line,mid,y+552,15,ink,600,"center",true,350);
       button("equip",state.preview===state.equipped?"입고 있어요":"이대로 입기",mid,y+606,276,55,true);
     }
-    const dx=Math.min(cx-32,Math.max(157,fit*H*.184));
+    const dx=Math.min(cx-32,Math.max(157,fit*H*(state.pose===4?.26:.184)));
     small("left","왼쪽으로 돌리기",cx-dx,cy,23,"spinL");
     small("right","오른쪽으로 돌리기",cx+dx,cy,23,"spinR");
-    return {cx:cx/W,cy:cy/H,f:fit};
+    return {cx:cx/W,cy:cy/H,f:fit,distance:2.55,height:.745};
+  }
+
+  function poseMenu() {
+    const w=compact?W-18:336,h=compact?294:626;
+    const x=compact?9:W-w-28,y=compact?H-h-9:(H-h)/2,mid=x+w/2;
+    panel(x,y,w,h);
+    small("close","포즈 취소",x+w-20,y+21,21);
+    if(compact) text("포즈",mid,y+31,21,deep);
+    else header("포즈",mid,y+46);
+    const cols=compact?3:2,step=(w-36)/cols,rise=compact?87:144;
+    poses.forEach((label,i)=>{
+      const selected=state.previewPose===i;
+      const l=x+22+i%cols*step,t=y+(compact?50:89)+Math.floor(i/cols)*rise;
+      const cw=step-8,ch=rise-8,cx=l+cw/2,bar=compact?22:29;
+      const hot=action("pose"+i,label,l,t,cw,ch,selected);
+      const edge=selected?teal:hot?gold:"#cfa969";
+      shade(()=>box(l,t,cw,ch,13,white,edge,selected?3:1.3),4,2);
+      box(l+3,t+3,cw-6,ch-6,10,gradient(t,ch,selected?"#b9e1d9":"#f3e1c4","#fff9ed"));
+      const d=ch-bar;
+      if(portraits[i]) c.drawImage(portraits[i],cx-d/2,t+1,d,d);
+      box(l+3,t+d,cw-6,bar-3,[1,1,10,10],selected?teal:hot?"#ffe4ad":"#f6e5c8");
+      text(label,cx,t+ch-bar/2,compact?14:16,selected?white:ink);
+      if(selected) {
+        dot(l+14,t+14,10,teal,cream,1.5);
+        path([[l+10,t+14],[l+13,t+17],[l+19,t+11]],null,white,2.1);
+      }
+    });
+    if(!compact) text("좌우로 끌어 돌려 보세요",mid,y+539,14,ink,500,"center",false);
+    button("applyPose","이 포즈로 선택",mid,y+(compact?249:579),w-64,compact?44:50,true);
+    // Reserve space for both outstretched arms without changing scale between poses.
+    const roomW=compact?W:x,roomH=compact?y:H;
+    const f=Math.min(1.44*roomH/H,(roomW-22)/(H*.74));
+    return {cx:roomW/(2*W),cy:roomH/(2*H),f,distance:1.72,height:1.045};
   }
   function calendar() {
     scrim();
@@ -438,6 +473,7 @@ function drawHUD(ctx, width, height, state, thumbs, hover="") {
   }
   let layout=null;
   if(state.screen==="wardrobe") layout=dressingRoom();
+  else if(state.screen==="poses") layout=poseMenu();
   else if(state.screen==="photo") action("close","메뉴 다시 표시",0,0,W,H);
   else if(state.screen==="seasons") calendar();
   else if(state.screen==="journal") journal();

@@ -18,16 +18,52 @@ const vertex = `#version 300 es
 layout(location=0) in vec3 pos;
 layout(location=1) in vec4 color;
 layout(location=2) in vec2 uv;
+layout(location=3) in vec3 openPalm;
+uniform vec2 spread;
 uniform vec4 camera;
 uniform vec2 turn;
 uniform vec2 shift;
 uniform vec3 icon;
 uniform vec3 light;
 uniform vec3 ribbon;
+uniform int joint;
+uniform vec4 joints[8];
 out vec3 tint;
 out vec2 point;
+// Use the same rotation field on the body, cloth, trim and their outlines.
+vec3 bend(vec3 p, vec3 pivot, vec4 rotation, float weight) {
+  vec4 q = normalize(mix(vec4(0.,0.,0.,1.), rotation.w<0. ? -rotation : rotation, weight));
+  vec3 d = p-pivot;
+  return p+2.*cross(q.xyz,cross(q.xyz,d)+q.w*d);
+}
+vec3 posed(vec3 p) {
+  if (joint==0) return p;
+  float torso = smoothstep(.78,1.05,p.y);
+  if (joint==2) {
+    p = bend(p,vec3(0.,1.225,-.012),joints[1],smoothstep(1.025,1.23,p.y));
+    torso = 1.;
+  } else if (joint==3 || joint==4) {
+    float side = p.x<0. ? -1. : 1.;
+    int arm = p.x<0. ? 2 : 5;
+    p.x *= side;
+    float y = p.y;
+    float shoulder = 1.-smoothstep(1.122,1.213,y);
+    if (joint==3) {
+      vec3 wrist = side<0. ? vec3(.198,.785,.069) : vec3(.200,.785,.033);
+      p = bend(p,wrist,joints[arm+2],1.-smoothstep(.757,.808,y));
+      p = bend(p,vec3(.139,.959,-.010),joints[arm+1],1.-smoothstep(.912,1.006,y));
+    } else {
+      shoulder *= smoothstep(.073,.18,p.x);
+    }
+    p = bend(p,vec3(.116,1.164,-.005),joints[arm],shoulder);
+    p.x *= side;
+    torso = 1.;
+  }
+  return bend(p,vec3(0.,.953,0.),joints[0],torso);
+}
 void main() {
-  vec3 p = vec3(pos.x*turn.x-pos.z*turn.y, pos.y, pos.x*turn.y+pos.z*turn.x);
+  vec3 a = posed(pos + openPalm*(pos.x<0. ? spread.x : spread.y));
+  vec3 p = vec3(a.x*turn.x-a.z*turn.y, a.y, a.x*turn.y+a.z*turn.x);
   float d = camera.z-p.z;
   const float near = 0.15, far = 100.0;
   gl_Position = vec4(p.x*camera.x, (p.y-camera.w)*camera.y,
@@ -68,12 +104,16 @@ function renderer(canvas) {
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
   gl.vertexAttrib4f(1,1,1,1,1);
+  gl.vertexAttrib3f(3,0,0,0);
   const camera = gl.getUniformLocation(program,"camera");
   const rotation = gl.getUniformLocation(program,"turn");
   const shift = gl.getUniformLocation(program,"shift");
   const icon = gl.getUniformLocation(program,"icon");
   const illumination = gl.getUniformLocation(program,"light");
   const satin = gl.getUniformLocation(program,"ribbon");
+  const joint = gl.getUniformLocation(program,"joint");
+  const joints = gl.getUniformLocation(program,"joints[0]");
+  const spread = gl.getUniformLocation(program,"spread");
   gl.uniform3f(illumination,1,1,1);
   const white = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D,white);
@@ -102,22 +142,23 @@ function renderer(canvas) {
     return doc.meshes.flatMap(mesh => mesh.primitives.map(part => {
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
-      ["POSITION","COLOR_0","TEXCOORD_0"].forEach((key,slot) => {
-        const id = part.attributes[key];
+      const attr=part.attributes;
+      [attr.POSITION,attr.COLOR_0,attr.TEXCOORD_0,part.targets?.[0].POSITION].forEach((id,slot) => {
         if (id === undefined) return;
         const a = bind(gl.ARRAY_BUFFER,id);
         gl.enableVertexAttribArray(slot);
-        gl.vertexAttribPointer(slot,[3,4,2][slot],a.componentType,!!a.normalized,0,a.byteOffset || 0);
+        gl.vertexAttribPointer(slot,[3,4,2,3][slot],a.componentType,!!a.normalized,0,a.byteOffset || 0);
       });
       const indices = bind(gl.ELEMENT_ARRAY_BUFFER,part.indices);
       const map = doc.materials[part.material].pbrMetallicRoughness.baseColorTexture;
       const {min,max} = doc.accessors[part.attributes.POSITION];
-      return {name:mesh.name,min,max,vao,indices,texture:map ? images[doc.textures[map.index].source] : white};
+      return {name:mesh.name,jointId:poseRig.joint(mesh.name),min,max,vao,indices,texture:map ? images[doc.textures[map.index].source] : white};
     }));
   }
 
-  function paint(parts,ribbon) {
-    for (const {name,vao,indices,texture} of parts) {
+  function paint(parts,ribbon,posed=false) {
+    for (const {name,jointId,vao,indices,texture} of parts) {
+      if (posed) gl.uniform1i(joint,jointId);
       const recolor=ribbon && name.startsWith("10 ");
       if (recolor) gl.uniform3fv(satin,ribbon);
       gl.bindVertexArray(vao);
@@ -144,13 +185,26 @@ function renderer(canvas) {
     return target;
   }
 
-  function draw({background,light,actor,dress,ribbon,angle,full,zoom,layout}) {
+  // Render only the currently worn outfit. No separate pose assets to load.
+  function portraits(actor,dress,ribbon) {
+    canvas.width=canvas.height=232;
+    return poseRig.poses.map((pose,i)=>{
+      const card=document.createElement("canvas");
+      card.width=card.height=canvas.width;
+      const layout={cx:.5,cy:.5,f:i===4?1.32:1.76,distance:1.72,height:1.15};
+      draw({background:[],light:[1,1,1],actor,dress,ribbon,angle:0,zoom:1,layout,pose});
+      card.getContext("2d").drawImage(canvas,0,0);
+      return card;
+    });
+  }
+
+  function draw({background,light,actor,dress,ribbon,angle,full,zoom,layout,pose,offset,wide}) {
     const w=canvas.width, h=canvas.height;
     gl.viewport(0,0,w,h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const {focal,distance,height,left,top} = projection(w,h,full,zoom,layout);
+    const {focal,distance,height,left,top} = projection(w,h,full,zoom,layout,wide);
     gl.uniform2f(rotation,1,0);
-    gl.uniform2f(shift,0,0);
+    gl.uniform2f(shift,offset?.x||0,offset?.y||0);
     gl.uniform4f(camera,2*focal/w,2*focal/h,distance,height);
     gl.uniform3fv(illumination,light);
     if (background[0]) paint(background[0]);
@@ -161,20 +215,32 @@ function renderer(canvas) {
     if (layout) {
       // The fitting view has a separate camera. Room depths do not apply to it.
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.uniform4f(camera,2*layout.f*h/w,2*layout.f,2.55,.745);
+      gl.uniform4f(camera,2*layout.f*h/w,2*layout.f,layout.distance,layout.height);
       gl.uniform2f(shift,left,top);
     }
     if (actor) {
-      paint(actor,ribbon);
-      paint(dress);
+      if (pose) {
+        gl.uniform4fv(joints,pose.joints);
+        // The padded mittens enclose the curled hand.
+        if (!dress.some(p=>p.name.endsWith("| Accessory mittens"))) gl.uniform2fv(spread,pose.spread);
+      }
+      paint(actor,ribbon,!!pose);
+      paint(dress,null,!!pose);
+      gl.uniform1i(joint,0);
+      gl.uniform2f(spread,0,0);
     }
   }
-  return {upload,draw,thumbnail};
+  return {upload,draw,thumbnail,portraits};
 }
 
-function projection(w,h,full,zoom,layout) {
-  return {focal:Math.min(h/765,w/430)*(full ? 823 : 1050)*zoom,
-          distance:full ? 2.6 : 1.72, height:full ? .86 : 1.055,
+function projection(w,h,full,zoom,layout,wide=false) {
+  // On a narrow main view the open arms need more width. Center the
+  // resulting full figure lower, without changing the room behind the menus.
+  const open=wide && !layout;
+  const frame=open?(full?450:780):430;
+  const portrait=open && w/h<.73;
+  return {focal:Math.min(h/765,w/frame)*(full ? 823 : 1050)*zoom,
+          distance:full ? 2.6 : 1.72, height:full||portrait ? .86 : 1.055,
           left:layout ? 2*layout.cx-1 : 0,top:layout ? 1-2*layout.cy : 0};
 }
 

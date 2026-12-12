@@ -2,6 +2,7 @@
 
 // Plain data so the Blender preview and the static page share the same palettes.
 const salonCatalog = {
+  "poses": ["기본", "손인사", "설렘", "생각 중", "환영", "목례"],
   "seasons": [
     {"key":"Spring","name":"봄","weather":"꽃비","light":[1.05,0.98,1.02],"line":"창가에 꽃잎이 내려앉았어요."},
     {"key":"Garden","name":"여름","weather":"맑음","light":[1,1,1],"line":"오늘은 수국이 유난히 파랗네요."},

@@ -5,6 +5,8 @@ import io
 import json
 import struct
 from collections import defaultdict
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +17,17 @@ PARTS = defaultdict(lambda: defaultdict(list))
 IMAGES = {}
 SCALE = np.array([.000418, -.000418, .000418])
 PI = np.pi
+_group = ContextVar('mesh_group', default=None)
+
+
+@contextmanager
+def mesh_group(name):
+    """Keep panels, seams and ornaments made by nested helpers on one joint."""
+    token = _group.set(name)
+    try:
+        yield
+    finally:
+        _group.reset(token)
 
 
 def unit(a):
@@ -63,6 +76,7 @@ def texture(name, colors):
 
 def grid(name, p, color, uv=None, paint='Ink', seam=False, outline=None, flip=False):
     """Regular rows of vertices with optional wrap and a thin inverted-hull outline."""
+    name = _group.get() or name
     h, w = p.shape[:2]
     dv = np.gradient(p, axis=0)
     du = np.gradient(p, axis=1)
@@ -112,7 +126,11 @@ def export(filename):
                    componentType={'f':5126,'B':5121,'H':5123,'I':5125}[dtype], type=typ, **extra)
 
     mats = {}
+    # Matching surfaces of a second hand shape become a glTF morph target.
     for name, groups in PARTS.items():
+        if name.endswith(' (spread)'):
+            continue
+        opened = PARTS.get(name+' (spread)')
         primitives = []
         for paint, surfaces in groups.items():
             if paint not in mats:
@@ -143,7 +161,15 @@ def export(filename):
                 attrs['TEXCOORD_0'] = acc(join(uvs,2),'f','VEC2')
             primitives.append(dict(attributes=attrs,material=mats[paint],
                 indices=acc(tri.ravel(),'H' if len(v)<65536 else 'I','SCALAR')))
+            if opened:
+                other = join([s[0] for s in opened[paint]])
+                delta = (other*SCALE).astype('f') - v
+                assert delta.shape==v.shape and np.isfinite(delta).all()
+                primitives[-1]['targets'] = [dict(POSITION=acc(delta,'f','VEC3',
+                    min=delta.min(0).tolist(),max=delta.max(0).tolist()))]
         mesh = add('meshes', name=name,primitives=primitives)
+        if opened:
+            root['meshes'][mesh].update(weights=[0.],extras=dict(targetNames=['Open palm']))
         root['scenes'][0]['nodes'].append(add('nodes',name=name,mesh=mesh))
     while len(blob)%4:
         blob.append(0)

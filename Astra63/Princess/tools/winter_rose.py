@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from figure import SUN, oval, pipe
-from mesh import PI, g, grid, mix, rgb, smooth, spline, texture, unit
+from mesh import PI, g, grid, mix, rgb, smooth, spline, texture, unit, mesh_group
 
 
 sin, cos = np.sin, np.cos
@@ -745,8 +745,9 @@ def create(name):
     TRIM=TAG+'Trimmings'
     pattern_maps()
     placket()
-    for side in [-1,1]:
-        sleeve(side)
+    with mesh_group(TAG+'Sleeves'):
+        for side in [-1,1]:
+            sleeve(side)
     pockets()
     pinch_fold()
     if CRANBERRY:

@@ -7,7 +7,7 @@ import sys
 import numpy as np
 import figure
 from figure import SUN, stack, oval, pipe
-from mesh import PI, PARTS, g, grid, mix, smooth, spline, unit
+from mesh import PI, PARTS, g, grid, mix, smooth, spline, unit, mesh_group
 from midnight import gold, skirt_point, trim
 import winter_midnight_paint as art
 
@@ -235,15 +235,15 @@ class Court:
             self.sash()
 
 
-    def gloves(self):
+    def gloves(self,spread=False):
         """Use the actual fingers as glove lasts. Keep the posed fingertips and
         finger gaps without changing the original character mesh or skin shader."""
-        group = self.name+' | Kidskin gloves'
+        group = self.name+' | Kidskin gloves'+(' (spread)' if spread else '')
         names = (figure.HANDS,figure.ARMS,figure.LEGS)
         if any(name in PARTS for name in names):
             raise RuntimeError('Generate clothing separately from the portrait.')
         for s in [-1,1]:
-            figure.limbs(s)
+            figure.limbs(s,spread)
         for name in names:
             model = PARTS.pop(name)
             if name==figure.LEGS:
@@ -550,9 +550,11 @@ class Court:
     def build(self):
         if self.ice:
             self.gloves()
+            self.gloves(True)
         self.skirt()
         self.torso()
-        self.sleeves()
+        with mesh_group(self.name+' | Sleeves'):
+            self.sleeves()
         if self.ice:
             self.capeline()
             self.snowpin()

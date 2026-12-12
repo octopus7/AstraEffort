@@ -124,6 +124,7 @@ def blouse():
 
     for s in (-1,1):
         # A soft puff over the shoulder rolls into a banded sleeve.
+        sleeve = 'Meadow | Sleeves'
         p = stack([(72,283,-3,3,4),(79,284,-3,15,16),(84,292,-3,23,25),
                    (85,307,-4,29,31),(87,328,-4,31,33),(87,345,-4,29,30),
                    (86,354,-4,25,26),(85,359,-4,20.5,21.5)],sides=48)
@@ -138,19 +139,19 @@ def blouse():
             shadow = .26*g(y-360,9)+.38*g(y-290,15)+.18*smooth(.1,-.93,ripple)
             shadow += .3*g(np.abs(p[...,0])-66,14)
             return mix(poplin(n),'8f7481',np.minimum(.64,shadow))
-        grid(SHIRT,p,shade,seam=True,flip=s<0,outline=(.81,WHITE))
+        grid(sleeve,p,shade,seam=True,flip=s<0,outline=(.81,WHITE))
         p = stack([(85,356,-4,22,23),(85,358,-4,23,24),(85,367,-4,23,24),
                    (85,370,-4,21,22)],steps=2,sides=32)
         p[...,0] *= s
-        grid(SHIRT,p,sage,seam=True,flip=s<0,outline=(.74,GREEN))
+        grid(sleeve,p,sage,seam=True,flip=s<0,outline=(.74,GREEN))
         for row in (2,-3):
-            edge(SHIRT,p[row],.57,'f5db81')
+            edge(sleeve,p[row],.57,'f5db81')
         a,v = np.meshgrid(np.linspace(-PI,PI,73),np.linspace(0,1,5))
         w = 21+5*v+v*2*np.cos(14*a)
         p = np.stack([s*(85+w*np.sin(a)),367+13*v+1.6*v*np.cos(14*a),
                       -4+(w+1)*np.cos(a)],-1)
-        grid(SHIRT,p,poplin,seam=True,flip=s<0,outline=(.59,WHITE))
-        daisy(SHIRT,np.array([s*96,363,17]),6,s*.51)
+        grid(sleeve,p,poplin,seam=True,flip=s<0,outline=(.59,WHITE))
+        daisy(sleeve,np.array([s*96,363,17]),6,s*.51)
 
     # Both halves of the rounded collar share the profile of the blouse.
     for s in (-1,1):
