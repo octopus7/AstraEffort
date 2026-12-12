@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>빛과 물 비교 · rustcraft</title>
+<style>
+* { box-sizing:border-box }
+:root {
+  font:16px/1.6 "Segoe UI","Malgun Gothic",sans-serif;
+  --ink:#f2f7f4; --dim:#a4b8b9; --tide:#79ead8; --rule:#2d4144;
+  color:var(--ink); background:#0c191d;
+}
+body { margin:0 auto; width:min(93%,1640px,max(1070px,172vh)); padding-block:clamp(18px,3.5vh,52px) }
+header,nav,.mark,.step,.buttons,.source { display:flex; align-items:center }
+header,.step,.source { justify-content:space-between }
+header { margin-bottom:clamp(18px,3.3vh,42px) }
+.mark { gap:10px; font:750 24px/1 "Segoe UI",sans-serif; letter-spacing:-1px }
+.mark small { font:600 11px/1.4 "Segoe UI",sans-serif; letter-spacing:2.2px; color:var(--dim); margin:4px 0 0 7px }
+nav { gap:26px; font-size:14px; font-weight:600 }
+a,button { color:inherit; text-decoration:none }
+nav a { display:flex; gap:7px; align-items:center }
+nav svg { color:var(--tide); width:12px; height:13px }
+time,.num { font:14px "Cascadia Mono",Consolas,monospace; color:var(--dim) }
+button { cursor:pointer; border:0; background:transparent; font:inherit; padding:0 }
+a:hover,button:hover { color:var(--tide) }
+:focus-visible { outline:3px solid var(--tide); outline-offset:4px }
+main { display:grid; grid-template-columns:minmax(0,1fr) clamp(240px,21%,310px); column-gap:clamp(24px,3vw,52px) }
+#frame { position:relative; aspect-ratio:16/9; overflow:hidden; background:#1e3639; align-self:center; --split:42%; border-radius:5px }
+#frame > img { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+#left { clip-path:inset(0 calc(100% - var(--split)) 0 0) }
+#frame input { position:absolute; inset:0; width:100%; height:100%; cursor:ew-resize; opacity:0; margin:0; touch-action:pan-y }
+#frame:focus-within { outline:3px solid var(--tide); outline-offset:4px }
+.rule { position:absolute; top:0; bottom:0; left:var(--split); transform:translateX(-50%); background:#fff; width:2px; pointer-events:none; box-shadow:0 0 3px #1118 }
+.handle { width:44px; height:44px; border-radius:50%; background:#f4fcf9; display:grid; place-items:center; color:#123337; box-shadow:0 2px 12px #0a202977; position:absolute; left:clamp(22px,var(--split),100% - 22px); top:50%; transform:translate(-50%,-50%); pointer-events:none }
+#frame:hover .handle { background:var(--tide) }
+.tag { position:absolute; top:16px; border-radius:3px; color:white; background:#0c191ddd; font-size:13px; line-height:2.2; padding:0 11px; pointer-events:none }
+#a { left:16px }
+#b { right:16px }
+aside { padding:4px 0; display:flex; flex-direction:column; justify-content:space-between; word-break:keep-all }
+.step { margin-bottom:24px }
+.num { font-size:15px; letter-spacing:2px }
+#number,.kicker { color:var(--tide) }
+.buttons { gap:9px }
+.buttons button { width:38px; height:38px; display:grid; place-items:center; border:1px solid #506163; border-radius:50% }
+.buttons button:hover { border-color:currentColor }
+.kicker { margin:0; font-size:13px; font-weight:600 }
+h1 { margin:4px 0 16px; font-size:clamp(26px,2.4vw,38px); line-height:1.26; letter-spacing:-.05em }
+#copy { color:#cadaDA; margin:0; font-size:clamp(14px,1.1vw,17px); line-height:1.82 }
+.hint { margin:24px 0 0; font-size:13px; color:var(--dim) }
+.source { padding-top:16px; margin-top:12px; border-top:1px solid var(--rule); font-size:13px }
+.source button { border-bottom:1px solid #658484; padding:3px 0 }
+#rail { display:grid; grid-template-columns:repeat(8,1fr); gap:clamp(8px,1vw,16px); margin-top:clamp(20px,4vh,52px) }
+#rail button { font-size:14px; text-align:left; color:var(--dim); font-weight:600; min-width:0 }
+#rail img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:3px; opacity:.71; margin-bottom:8px }
+#rail [aria-pressed=true] img { outline:2px solid var(--tide); outline-offset:3px }
+#rail [aria-pressed=true],#rail button:hover { color:var(--tide) }
+#rail [aria-pressed=true] img,#rail button:hover img { opacity:1 }
+footer { display:flex; flex-wrap:wrap; gap:10px 20px; color:var(--dim); font-size:13px; margin-top:24px; padding:16px 0 8px; border-top:1px solid var(--rule) }
+footer a:first-of-type { margin-left:auto }
+@media (max-width:960px) {
+  main { grid-template-columns:1fr; gap:20px }
+  aside { display:grid; grid-template-columns:auto min-content; column-gap:20px; padding:0 }
+  .step { grid-area:1/2; flex-direction:column; align-items:end; justify-content:start; gap:8px; margin:0 }
+  .hint { margin-top:12px }
+  .hint,.source { grid-column:1/-1 }
+  h1 { margin:3px 0 8px }
+  #rail { grid-template-columns:repeat(4,1fr); row-gap:16px }
+  .mark small { display:none }
+}
+@media (max-width:590px) {
+  .mark { gap:6px; font-size:20px }
+  nav { font-size:13px; gap:14px }
+  nav time { display:none }
+  #rail button { font-size:12px }
+  #rail img { margin-bottom:6px }
+  aside { column-gap:12px }
+  .tag { top:8px; padding:0 7px; font-size:11px }
+  #a { left:8px }
+  #b { right:8px }
+  .handle { width:34px; height:34px }
+  footer a:first-of-type { margin-left:0 }
+  footer span { width:100% }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="mark">
+    <svg width="34" height="38" viewBox="0 0 17 19" shape-rendering="crispEdges" aria-hidden="true">
+      <path fill="#79ead8" d="M8 0h1v2h2v1h2v1H4V3h2V2h2zM1 16h5v1h5v-1h5v1h-4v1H5v-1H1z"/>
+      <path fill="#ffb455" d="M6 5h5v3H6zM1 5h3v1H1zm12 0h3v1h-3z"/>
+      <path fill="#fff4d8" d="M7 5h2v3H7zM6 9h5v4h1v2H5v-2h1z"/>
+      <path fill="#f07b59" d="M4 8h9v2H4zM5 12h7v2H5z"/>
+    </svg>rustcraft <small>TIDEGLASS ISLANDS</small>
+  </div>
+  <nav aria-label="영상 보기">
+    <a href="media/tideglass.mp4"><svg viewBox="0 0 12 12"><path fill="currentColor" d="M1 0l10 6-10 6z"/></svg>풍경<time datetime="PT49S">0:49</time></a>
+    <a href="media/fieldwork.mp4"><svg viewBox="0 0 12 12"><path fill="currentColor" d="M1 0l10 6-10 6z"/></svg>플레이<time datetime="PT42S">0:42</time></a>
+  </nav>
+</header>
+<main>
+  <div id="frame">
+    <img id="right" src="screenshots/22/overlook.png" alt="산호 등대와 노을이 물결에 비친 부두">
+    <img id="left" src="screenshots/01/overlook.png" alt="초기 부두와 단색 수면">
+    <span id="a" class="tag"></span><span id="b" class="tag"></span>
+    <span class="rule"></span>
+    <span class="handle"><svg width="24" height="18" viewBox="0 0 24 18"><path d="M8 4L3 9l5 5m8-10 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.25"/></svg></span>
+    <input type="range" aria-label="왼쪽 사진이 차지하는 비율" aria-describedby="tip" min="0" max="100" value="42" id="split">
+  </div>
+  <aside>
+    <div class="step">
+      <div class="num"><b id="number">01</b> / 08</div>
+      <div class="buttons">
+        <button id="prev" aria-label="이전 장면"><svg width="22" height="18" viewBox="0 0 22 18"><path d="M10 2 3 9l7 7M3 9h16" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+        <button id="next" aria-label="다음 장면"><svg width="22" height="18" viewBox="0 0 22 18"><path d="m12 2 7 7-7 7M19 9H3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+      </div>
+    </div>
+    <div aria-live="polite">
+      <p class="kicker" id="section">빛과 물</p>
+      <h1 id="title">노을이 닿은 만</h1>
+      <p id="copy"></p>
+    </div>
+    <div class="hint" id="tip">사진 위를 좌우로 밀거나 왼쪽과 오른쪽 방향키로 경계를 옮기세요.</div>
+    <div class="source" aria-label="보기 비율">
+      <button data-value="100">왼쪽만</button><button data-value="50">반씩</button><button data-value="0">오른쪽만</button>
+    </div>
+  </aside>
+</main>
+<div id="rail" role="group" aria-label="장면 선택"></div>
+<footer>
+  <span>시드 618 · 게임에서 촬영한 PNG · 같은 시점에서 비교</span>
+  <a id="open-left" href="screenshots/01/overlook.png">왼쪽 원본 ↗</a>
+  <a id="open-right" href="screenshots/22/overlook.png">오른쪽 원본 ↗</a>
+  <a href="IMPROVEMENTS.md">개발 기록 ↗</a>
+</footer>
+<noscript>비교 기능을 사용하려면 자바스크립트를 켜세요. 전체 사진은 개발 기록에서도 볼 수 있습니다.</noscript>
+<script>
+const pairs = [
+  ["전망","빛과 물","노을이 닿은 만","처음에는 수면을 한 가지 색으로 그렸습니다. 같은 위치에서 부두 아래 그림자와 등불이 길게 비친 물결을 살펴보세요. 절벽과 산책로도 달라졌습니다.","첫 장면","개선 후","01/overlook","22/overlook"],
+  ["반사","수면 반사","돛 아래의 등불","돛과 나무 기둥을 거울처럼 뒤집어 그린 다음 파도의 기울기에 따라 반사된 빛을 꺾었습니다. 아래로 내려다볼수록 물속 모래가 더 잘 보입니다.","첫 장면","개선 후","01/shore","22/shore"],
+  ["폭포","낙수와 포말","바위에 부딪힌 물","위쪽 수로를 막으면 물보라도 사라집니다. 다시 터 주면 물이 새로 닿는 곳에서 흰 거품과 기포가 나옵니다. 물줄기 아래 웅덩이를 비교해 보세요.","첫 장면","개선 후","01/falls","22/falls"],
+  ["파도","파도 설정","바람이 바꾼 풍경","태양과 카메라를 고정한 채 파도만 바꿨습니다. 잔잔할 때는 등대의 윤곽이 또렷하고 파도가 높아지면 반사광이 잘게 갈라집니다. 게임에서 G를 눌러 조절할 수 있습니다.","파도 0%","파도 180%","09/calm/cove","09/chop/cove"],
+  ["수면 경계","잠수와 부상","눈높이를 스치는 물","물과 공기가 맞닿는 지점에 얇은 물막을 더했습니다. 부두의 반사상과 물고기가 만나는 경계가 잔물결을 따라 살짝 굽습니다.","물막 적용 전","물막 적용 후","21/23-above-plain","21/23-above-film"],
+  ["수중 햇빛","수중 산란","물속의 빛줄기","수면 굴절로 모이는 빛을 따라 수중 광선을 그립니다. 산란광에만 주변 깊이를 고려한 필터를 적용해, 물고기와 산호의 윤곽을 남기고 격자 무늬를 줄였습니다.","필터 적용 전","필터 적용 후","17/noisy","17/filtered"],
+  ["산호 등대","블록 조명","등대를 밝히는 돌","나선 계단 끝의 중심 등불을 바다 수정으로 바꾸면 회전광의 색도 바뀝니다. 가운데 블록을 비우면 광선만 사라지고 외벽의 등은 계속 빛납니다.","바다 등불","바다 수정","12/13-gold","12/15-blue"],
+  ["밤의 파문","접촉 효과","빛나는 물결","같은 순간에 입수 효과만 켜고 껐습니다. 밤바다로 뛰어들면 물에 닿은 곳에서 청록색 빛이 솟고, 파문과 함께 넓게 퍼진 뒤 사라집니다.","효과 끔","효과 켬","19/night-quiet","19/night-wake"]
+];
+const byId = id => document.getElementById(id);
+const url = path => "screenshots/"+path+".png";
+const slider = byId("split");
+let active = 0;
+function resize(val) {
+  slider.value = val;
+  byId("frame").style.setProperty("--split", val+"%");
+  slider.setAttribute("aria-valuetext", "왼쪽 "+val+"%, 오른쪽 "+(100-val)+"%");
+  byId("a").hidden = val < 23;
+  byId("b").hidden = val > 77;
+}
+function show(index) {
+  active = (index+pairs.length)%pairs.length;
+  const [short,section,title,copy,a,b,left,right] = pairs[active];
+  byId("number").textContent = String(active+1).padStart(2,"0");
+  for (const [key, text] of Object.entries({section,title,copy,a,b})) byId(key).textContent = text;
+  for (const [side, label, path] of [["left",a,left],["right",b,right]]) {
+    byId(side).alt = short+" · "+label;
+    byId(side).src = byId("open-"+side).href = url(path);
+  }
+  thumbs.forEach((item,i) => item.setAttribute("aria-pressed",i===active));
+  resize(42);
+}
+const thumbs = pairs.map((item,i) => {
+  const button = document.createElement("button");
+  const preview = document.createElement("img");
+  preview.src = url(item[7]);
+  preview.alt = "";
+  button.append(preview,item[0]);
+  button.addEventListener("click",()=>show(i));
+  byId("rail").append(button);
+  return button;
+});
+slider.addEventListener("input",()=>resize(Number(slider.value)));
+document.addEventListener("keydown", event => {
+  if (event.target === slider || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  event.preventDefault();
+  const change = event.key === "ArrowRight" ? 3 : -3;
+  resize(Math.max(0,Math.min(100,Number(slider.value)+change)));
+});
+byId("prev").addEventListener("click",()=>show(active-1));
+byId("next").addEventListener("click",()=>show(active+1));
+for (const button of document.querySelectorAll("[data-value]")) {
+  button.addEventListener("click",()=>resize(Number(button.dataset.value)));
+}
+show(0);
+</script>
+</body>
+</html>
