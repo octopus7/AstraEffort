@@ -81,6 +81,39 @@ test('the ground camera reveals the centre of the strike, holds during pause and
     console.log(w+'x'+h,'centre y',old.toFixed(1),'->',during.toFixed(1))
   }
 })
+test('portrait strike framing holds on pause and clears when the phone rotates',()=>{
+  for(const index of [1,2,3,4])for(const [w,h,padTop] of [[320,568,.65],[390,844,.75],[768,1024,.7]]){
+    const c=new PerspectiveCamera(70,w/h,.1,220),r=new Run(index)
+    c.userData.padTop=padTop
+    if(index===3)r.wave=1
+    const p=r.player
+    const centre=()=>new Vector3(p.x,0,p.z).project(c).y
+    frameCamera(c,r,dt)
+    const open=centre()
+    r.strikes.push({x:p.x,z:p.z,radius:2.6,t:1})
+    for(let i=0;i<40;i++)frameCamera(c,r,dt)
+    assert(centre()>open+.15)
+    const a=c.matrixWorld.clone()
+    frameCamera(c,r,0);assert(c.matrixWorld.equals(a))
+    assert(c.userData.retreat>.99)
+    c.aspect=h/w;c.userData.padTop=0
+    frameCamera(c,r,0)
+    assert.equal(c.userData.retreat,0)
+    assert(c.matrixWorld.elements.every(Number.isFinite))
+  }
+})
+test('the portrait strike camera eases back even after a pulse cancels the lock',()=>{
+  const c=new PerspectiveCamera(70,390/844,.1,220),r=new Run(1)
+  c.userData.padTop=.75
+  frameCamera(c,r,dt)
+  const initial=c.position.clone()
+  r.strikes.push({x:0,z:3,radius:2.32,t:1})
+  for(let i=0;i<12;i++)frameCamera(c,r,dt)
+  r.strikes=[]
+  let q=c.userData.retreat
+  for(let i=0;i<180;i++){frameCamera(c,r,dt);assert(c.userData.retreat<q);q=c.userData.retreat}
+  assert(c.position.distanceTo(initial)<.001)
+})
 function prepare(){
   const scene=new Scene()
   scene.userData.palette=[new MeshBasicMaterial(),new MeshBasicMaterial()]

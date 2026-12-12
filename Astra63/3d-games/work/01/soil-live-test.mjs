@@ -107,11 +107,13 @@ async function run(control,pass='game'){
   }
   await p.evaluate(a=>window.spots=a,points)
   let prev
-  const bins={near:[],mid:[],far:[]},speeds=[],times=[]
+  const bins={near:[],mid:[],far:[]},speeds=[],times=[],spikes={}
   for(let f=0;f<frames;f++){
     if(f%6===0)await steer()
     advance(2)
     const row=await p.evaluate(()=>measure())
+    if(pass==='game'&&tag&&f===Number(process.env.SOIL_STILL))
+      await p.screenshot({path:dir+'gate-'+(compact?'small-':'')+tag+'.png'})
     assert.equal(row.err,0);assert.equal(row.edits>0,control||pass==='pigment')
     speeds.push(row.speed);times.push(row.time)
     if(prev)for(let j=0;j<stations.length;j++){
@@ -119,6 +121,10 @@ async function run(control,pass='game'){
       if(distance<.5||distance>27||row.values[j]<0||prev[j]<0)continue
       const region=distance<6?'near':distance<14?'mid':'far',delta=Math.abs(row.values[j]-prev[j])
       bins[region].push(delta)
+      if(delta>10){
+        const m=Math.floor(stations[j])
+        spikes[m]=(spikes[m]||0)+1
+      }
       if(isolate){
         const key=f*stations.length+j
         if(pass==='game'&&delta>10)events.set(key,{f,region,s:stations[j],d:(j%20<10?-1:1)*(1.85+.245*(j%10)),distance,game:delta})
@@ -127,7 +133,7 @@ async function run(control,pass='game'){
     }
     prev=row.values
   }
-  const result={begin,end:c.s,speeds,times,points:points.length}
+  const result={begin,end:c.s,speeds,times,points:points.length,spikes}
   for(const [name,samples] of Object.entries(bins)){
     samples.sort((a,b)=>a-b)
     const q=f=>samples[Math.floor(f*samples.length)]

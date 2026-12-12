@@ -16,7 +16,8 @@ const games = [
   ['02', 'Xeno Siege', '우주 해병과 외계 생명체의 대결'],
   ['03', 'Skybound', '복셀로 만든 판타지 부유섬 탐험'],
   ['04', 'Neon Walk', '네온사인이 켜진 밤골목 산책'],
-  ['05', 'Prairie Freight', '1900년 무렵 미국의 증기철도 화물 운송']
+  ['05', 'Prairie Freight', '1900년 무렵 미국의 증기철도 화물 운송'],
+  ['06', 'Second Hand', '과거의 자신과 함께 시계탑을 재가동하는 시간 복제 퍼즐']
 ]
 function requireValue(test, reason) {
   if (!test) throw new Error(reason)
@@ -77,7 +78,7 @@ function comparison(id, round, left, right) {
   return [left.path, right.path]
 }
 function collect([id, name, type]) {
-  const base = prior.games.find(g => g.id === id)
+  const base = prior.games.find(g => g.id === id) ?? (id === '06' ? {title:name, last:0, bytes:0} : null)
   requireValue(base?.title === name, id + ' missing baseline')
   const notes = join(root, id, 'progress', 'turns.jsonl')
   const lines = existsSync(notes) ? readSource(notes).toString('utf8').split(/\r?\n/) : []
@@ -118,7 +119,8 @@ function collect([id, name, type]) {
     const sound = item.audio || scenes.audio?.[id]?.[round]
     let audio = ''
     if (sound) {
-      requireValue(typeof sound === 'string' && /^(?:[\w-]+\/)*[\w-]+\.(?:mp3|wav|ogg)$/i.test(sound), id + ' invalid audio path')
+      requireValue(typeof sound === 'string' && (sound === '.cache/promo/sfx.wav' ||
+        /^(?:[\w-]+\/)*[\w-]+\.(?:mp3|wav|ogg)$/i.test(sound)), id + ' invalid audio path')
       record(id + '/' + sound, file => {
         const clip = readSource(file)
         requireValue(clip.length > 0, id + ' empty audio')
@@ -191,16 +193,26 @@ const repeated = allShots.filter(r => r.duplicate).length
 const pairCount = allShots.reduce((n, r) => n + Number(Boolean(r.pair)) + (r.views?.length || 0), 0)
 const materialLinks = status.flatMap(g => g.materials.filter(m => !m.menuOnly).map(({round, key, label}) =>
   '[' + g.id + ' · ' + label + '](REVIEW.html#' + g.id + '-' + round + '-detail' + (key ? '-' + key : '') + ')'))
-const doc = [marker, '# Astra Arcade · 다섯 게임의 플레이 기록', '',
-  '한국 시각으로 2026년 12월 12일 18시 56분부터 23시 56분까지 5시간, 12월 13일 1시 22분부터 3시 12분까지 추가 1시간 50분을 배정했습니다. 마지막 10분은 플레이 기록과 합본 검증에 배정했습니다. 아래 날짜와 시각은 각 제작 대화의 검증 기록을 따릅니다.', '',
+const doc = [marker, '# Astra Arcade · 게임별 플레이 기록', '',
+  '첫 다섯 게임은 2026년 12월 12일 18시 56분부터 23시 56분까지, 12월 13일 1시 22분부터 3시 12분까지 개선하고 검증했습니다. 그 뒤 다섯 게임을 한 차례씩 더 개선해 홍보 영상을 촬영하고, 여섯 번째 게임 Second Hand를 별도로 제작했습니다. 시각은 각 제작 대화의 한국 시각 기록을 따릅니다.', '',
   '**' + allShots.length + '회 플레이 기록** · 전후 비교 ' + pairCount +
     '쌍 · 별도 장면 ' + allShots.filter(r => r.detail).length + '장 · 플레이 녹음 ' + allShots.filter(r => r.audio).length + '개', '',
-  ...(existsSync(join(root,'overview.webp')) ? ['![다섯 게임의 플레이 화면과 다운로드 예상 용량](overview.webp)', ''] : []),
-  '[다섯 게임의 최신 화면 한눈에 보기](REVIEW.html#all) · [첫 회차와 최신 회차 비교하기](REVIEW.html#01-1-latest)', '',
-  ...(existsSync(join(root,'changes.webp')) ? ['[마지막 회차에서 달라진 장면 다섯 곳](changes.webp)', ''] : []),
+  ...(existsSync(join(root,'overview.webp')) ? ['![게임별 플레이 화면과 다운로드 예상 용량](overview.webp)', ''] : []),
+  '[최신 화면 한눈에 보기](REVIEW.html#all) · [첫 회차와 최신 회차 비교하기](REVIEW.html#01-1-latest)', '',
+  ...(existsSync(join(root,'changes.webp')) ? ['[마지막 회차에서 달라진 장면](changes.webp)', ''] : []),
+  ...(existsSync(join(root,'promo/README.md')) ? ['[홍보 영상 편집 기록과 장면별 출처](promo/README.md)', ''] : []),
   '게임과 두 회차를 고른 다음 중앙선을 움직이면 전후 차이를 볼 수 있습니다.' +
     (repeated ? ' 전체 ' + allShots.length + '회 중 ' + repeated + '건은 고정된 시점의 화면이 앞선 회차와 같습니다. 해당 회차의 별도 장면과 검사 기록에서 변경 사항을 확인하세요.' : ''), '',
   '## 12월 13일 추가 개선 · ' + extraShots.length + '회', '',
+  '### 홍보 영상에 담은 다섯 게임', '',
+  '각 게임을 한 차례씩 개선한 뒤 게임당 세 컷을 촬영했습니다. 실제 플레이 검사는 조작 화면을 포함합니다. 영상은 조작부를 숨기고 장면에 따라 촬영 전용 카메라를 사용했습니다.', '',
+  '- **01 · Orbit Rally**　[계측 게이트 그림자](REVIEW.html#01-39-detail)의 깜빡임을 줄였습니다. 768×432의 도로 단독 검사에서 원거리 밝기 차가 10을 넘은 표본은 692건에서 37건으로 줄었습니다.',
+  '- **02 · Xeno Siege**　세로 화면에서 [우림의 경고 원](REVIEW.html#02-36-detail)과 조작부가 겹친 표본이 16.85%에서 0.13%로, [모성](REVIEW.html#02-36-detail-portrait)에서는 14.24%에서 0.02%로 줄었습니다. 전환 직후에는 겹침이 일부 남아 있습니다.',
+  '- **03 · Skybound**　이륙 직후 [아기 구름고래를 부르면](REVIEW.html#03-34-detail) 활공 시간이 길어집니다. 실시간으로 조향해 고리를 통과한 뒤 착륙하고, 재접속 후에도 보상이 남는지 확인했습니다.',
+  '- **04 · Neon Walk**　[밤배 위의 꽃불](REVIEW.html#04-35-detail)은 위치에 따라 소리가 들리는 방향과 시점이 달라집니다. [부두의 소리 듣기](04/sound/canal035.mp3)',
+  '- **05 · Prairie Freight**　[동륜과 연결봉](REVIEW.html#05-32-detail)에 황동 급유구와 강철 마개를 추가했습니다. 닦인 금속과 기름막이 빛을 다르게 반사합니다. 강변에서 화면 밖 지형을 덜 그려 평균 삼각형 수가 12.38% 줄었습니다.', '',
+  ...(status[5].shots.length ? ['**06 · Second Hand**　영상에는 마지막 카드만 등장합니다. [첫 플레이와 검증 결과](#game-06)는 아래에서 별도로 확인할 수 있습니다.', ''] : []),
+  '### 촬영 전 개선 기록', '',
   '[12월 12일 종료 화면](2026-12-12/overview.webp) · [이전 합본의 검증 기록](2026-12-12/release-check.json) · [이전 용량 경고](2026-12-12/download.webp)', '',
   '### 텍스처 개선 전후', '',
   ...(materialLinks.length ? [materialLinks.join('　/　'), ''] : []),
@@ -210,7 +222,7 @@ const doc = [marker, '# Astra Arcade · 다섯 게임의 플레이 기록', '',
   '### 탐험과 산책', '',
   '- **03 · Skybound**　[비행선에 모인 동료](03/evidence/032/voyage-crew.png)와 함께 [활공](03/evidence/033/escort-grove.png)해 아홉 목적지에 착륙했습니다. 단독 비행과 동료 비행은 하강 시간이 다릅니다. [호출음 듣기](03/evidence/033/rally.wav)',
   '- **04 · Neon Walk**　[우산을 쓴 여우](04/survey/crossing032/crosswalk.png), [잉어 깃발](04/survey/koi033/koi.png), [연못과 청개구리](04/survey/fountain034/pour.png)를 골목에 배치했습니다. [연못 앞을 걸을 때의 소리](04/sound/water034.mp3)에서 좌우 방향 변화를 들을 수 있습니다.', '',
-  '### 남은 확인 사항', '',
+  '### 홍보 영상 촬영 전 확인한 사항', '',
   '- 01의 768×432 고속 주행에서는 밝기 차가 10을 넘는 근거리 표본이 직전 회차의 42건에서 44건으로 늘었습니다. 02의 세로 화면에서는 하단 버튼이 매복 경고 원 안쪽 일부와 겹칩니다.',
   '- 05의 개조 열차를 강변에서 확대했을 때 RTX 4060에서 55.99~58.99fps가 나왔습니다. 기본 편성으로 한 바퀴 달린 평균은 59.93fps였습니다.',
   '- 휴대전화 실기기, Safari와 Firefox, Cloudflare에서 실제로 전송되는 데이터량은 이번 로컬 검사에 포함하지 않았습니다.', '',
@@ -222,7 +234,7 @@ for (const g of status) {
   const count = g.shots.filter(s => s.round > g.base.last).length
   doc.push('| [' + g.id + ' · ' + g.name + '](#game-' + g.id + ') | ' + g.rounds.length + ' | ' + count +
     ' | ' + (last ? '[' + dateLabel(last.date) + ' ' + last.time + '](' + last.path + ')' : '첫 촬영 대기') +
-    ' | ' + (count ? '[' + g.base.last + '회 → ' + last.round + '회](REVIEW.html#' + g.id + '-' + g.base.last + '-latest)' : '—') +
+    ' | ' + (count && g.base.last ? '[' + g.base.last + '회 → ' + last.round + '회](REVIEW.html#' + g.id + '-' + g.base.last + '-latest)' : count ? '신규 게임' : '—') +
     ' | ' + g.download + ' | ' + (g.byteDelta == null ? '—' : difference(g.byteDelta)) + ' |')
 }
 for (const g of status) {
@@ -251,8 +263,8 @@ if (verified?.sha256 === release.sha256 && !release.missing.length) {
   const size = ({width,height}) => width + '×' + height
   doc.push('', '## 합본 검증 · ' + time + ' KST', '',
     '로컬 미리보기에서 가져온 ' + verified.files + '개 파일은 모두 배포 폴더의 파일과 바이트 단위로 일치했습니다. ' +
-    'Chrome ' + clean(verified.chrome) + '에서 PC 화면(' + size(verified.desktop) + ')과 터치 에뮬레이션 화면(' + size(verified.phone) + ')으로 다섯 게임을 실행했습니다.', '',
-    '- 첫 화면의 카드 여섯 장은 모두 비활성 상태입니다. 06 Second Hand는 예고 카드만 있으며 합본에는 다섯 게임이 들어 있습니다.',
+    'Chrome ' + clean(verified.chrome) + '에서 PC 화면(' + size(verified.desktop) + ')과 터치 에뮬레이션 화면(' + size(verified.phone) + ')으로 게임 ' + verified.games.length + '개를 실행했습니다.', '',
+    '- 첫 화면의 카드는 모두 비활성 상태입니다. 홍보 영상에서는 06 Second Hand의 예고 카드만 보여 줍니다.',
     '- 게임 주소를 직접 열면 예상 다운로드 용량이 표시됩니다. 확인 전에 돌아갔을 때 게임 본편 요청은 없었습니다.',
     ...(verified.retryAndReload ? ['- 각 게임에서 첫 다운로드를 일부러 끊었습니다. 키보드로 다시 시도하자 게임이 한 번만 열렸고, 새로고침하면 용량을 다시 확인하기 전까지 본편 요청이 없었습니다.'] : []),
     '- 확인 후 각 게임의 시작 조작을 거쳐 플레이 화면이 표시됐습니다. 이 검사는 브라우저 에뮬레이션으로 진행했으며 실기기 성능은 기종에 따라 달라집니다.', '',
@@ -264,7 +276,7 @@ if (verified?.sha256 === release.sha256 && !release.missing.length) {
       return '![' + g.name + ' 세로 화면](' + path + ')'
     })
     doc.push('', '### 합본에서 게임을 시작한 직후의 세로 화면', '',
-      '| ' + status.map(g => g.name).join(' | ') + ' |', '| --- | --- | --- | --- | --- |',
+      '| ' + status.map(g => g.name).join(' | ') + ' |', '| ' + status.map(() => '---').join(' | ') + ' |',
       '| ' + previews.join(' | ') + ' |')
   }
 }
@@ -330,7 +342,7 @@ const previousData = existsSync(viewPath) ? readSource(viewPath).toString('utf8'
 requireValue(!previousData || previousData.startsWith(viewMarker), 'Unrecognised review data')
 if (checkOnly) requireValue(viewData === previousData, 'Comparison needs updating')
 else if (viewData !== previousData) writeFileSync(viewPath, viewData, {encoding:'utf8', flag: previousData ? 'w' : 'wx'})
-const updated = doc.join('\n').replace(/\]\((0[1-5]\/[\w./-]+\.(?:png|mp3|wav|ogg))\)/g,
+const updated = doc.join('\n').replace(/\]\((0[1-6]\/[\w./-]+\.(?:png|mp3|wav|ogg))\)/g,
   (_, name) => '](' + portable(name) + ')')
 const original = existsSync(destination) ? readSource(destination).toString('utf8') : ''
 requireValue(!original || original.startsWith(marker), 'Existing report is not managed by this script')

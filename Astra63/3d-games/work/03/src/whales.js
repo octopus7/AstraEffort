@@ -1,4 +1,4 @@
-import {telescope,islands,TAU,sin,cos,clamp} from './game.js'
+import {telescope,islands,TAU,sin,cos,clamp,withCalf} from './game.js'
 import {camera} from './draw.js'
 import {traveler} from './actors.js'
 
@@ -94,22 +94,29 @@ export function passing(m,s,t,cam){
   m.frame(-36+17*sin(a),16.66+.73*sin(t*.97),-32+12*cos(a),-a,1.18)
   whale(m,t,false,false)
   const p=s.flight,friend=s.bells===15
-  if(p&&(friend||p.id===0&&p.to===1&&!s.found.size)){
+  if(withCalf(s)){
     // Come up out of the mist opposite the wind ring and dive before landing.
     const u=s.flightTime/p.duration,d=-p.side
     const v=clamp((u-.12)/.84,0,1),h=sin(v*Math.PI)
-    const reach=s.narrow?2.65:5.81
-    const offset=d*(reach+2.7*(1-h)),lead=1.5-v*2.6
+    const reach=s.narrow?2.65:5.81,song=p.swell||0,beat=(p.song||0)*3.7
+    const offset=d*(reach+2.7*(1-h)),lead=1.5-v*2.6-1.03*song
     const x=s.x+cos(p.yaw)*offset+sin(p.yaw)*lead,z=s.z+sin(p.yaw)*offset-cos(p.yaw)*lead
-    const y=s.y+(s.narrow?3.42:2.16)-11*(1-h)
+    const y=s.y+(s.narrow?3.42:2.16)-11*(1-h)+song*(1.17+.52*sin(beat))
     if(h>.01){
       // Keep the calf's tail in frame, even on narrow glider approaches.
       const q=cam.project(x,y,z),span=q.depth/cam.lens[0]
       if(span<.32)return
-      const slide=(clamp(q.x,.183,.817)-q.x)*2*span
+      const margin=.183+song*.035
+      const slide=(clamp(q.x,margin,1-margin)-q.x)*2*span
       m.frame(x+cam.right[0]*slide,y,z+cam.right[2]*slide,p.yaw+(d>0?Math.PI+.294:-.294),
-        Math.min(.354,.046*span)*Math.min(1,h*3.6))
-      whale(m,t*1.87,true,true,.85*cos(v*Math.PI))
+        Math.min(.354+.078*song,(.046+.007*song)*span)*Math.min(1,h*3.6))
+      whale(m,t*1.87,true,true,.85*cos(v*Math.PI)+song*.25*cos(beat))
+      if(song)for(let j=0;j<24;j++){
+        const f=(j/24+p.song*.73)%1,a=j*2.4,k=sin(Math.PI*f)*song
+        const x=1.97+f*3.3*cos(a)-f*3,y=1.42+4.3*k,z=2.5*f*sin(a)
+        if(j%5===0)sparkle(m,x,y,z,.84*k,gold)
+        else m.box(x,y,z,.19*k,.39*k,.19*k,j%2?0x68faff:cream,0,a,0,1)
+      }
       if(friend)for(let j=0;j<9;j++)sparkle(m,-4-j*.76,1.54*sin(j*1.98+t*4),cos(j)*1.22,.57,gold)
     }
   }

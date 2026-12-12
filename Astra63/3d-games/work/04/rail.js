@@ -1,3 +1,4 @@
+import {echoes} from './hanabi.js'
 export const TRACK_Z=-38.9, PIER_Z=-28.42
 export const carSpacing=13.8
 export function trainAt(time){
@@ -19,6 +20,7 @@ export function ferryAt(time){
 export class WaterfrontSound {
   constructor(mix){
     this.mix=mix
+    this.echoes=echoes(mix)
     this.nodes=[]
     this.joints=Array(5).fill(-1)
     this.shore=mix.gain(mix.locals,0)
@@ -56,6 +58,7 @@ export class WaterfrontSound {
   update(x,z,yaw,time,t){
     const {mix,nodes}=this,{x:trainX,dir,pass}=trainAt(time)
     const dx=trainX-x,dz=TRACK_Z-z,side=Math.cos(yaw),fore=Math.sin(yaw)
+    if(z< -8)for(const ring of this.echoes)ring(x,z,side,fore,time,t)
     const foam=Math.max(0,1-(z-PIER_Z)/13)
     if(foam||this.shore.gain.value>.00001)for(let i=0;i<2;i++)
       this.bank[i].pan.setTargetAtTime(.717*fore+(i?1:-1)*side*(.31+.249*foam),t,.094)

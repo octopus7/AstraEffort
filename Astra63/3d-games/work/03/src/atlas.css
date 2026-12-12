@@ -60,6 +60,8 @@
 #hint.leap i{display:block;font:inherit;font-size:.91em;color:#16395c;text-shadow:none;background:#fff6ca;box-shadow:0 .14em #f4a638;border-radius:.25em;padding:.06em .4em}
 #hint.leap i:before{content:attr(data-key)}
 #up.leap{background:linear-gradient(#15ada7,#105173);border-color:#91fff2;box-shadow:inset 0 -5px #13356973,0 0 0 3px #123e65,0 0 0 6px #fff7bf}
+#up.soar svg{display:none}
+#up.soar:after{content:"Soar";font:clamp(20px,4.2vmin,27px) Lilita}
 @media(max-height:550px){#hud #hint.leap{font-size:14px;min-height:26px;bottom:5px;padding:.2em .6em .26em .36em}}
 @media(max-width:740px) and (min-height:551px),(pointer:coarse) and (min-height:551px){#hud #hint.leap{bottom:calc(39px + env(safe-area-inset-bottom))}}
 @media(max-width:388px) and (max-aspect-ratio:1){

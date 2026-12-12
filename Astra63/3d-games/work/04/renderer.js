@@ -7,6 +7,7 @@ import {drains} from './street.js'
 import {orchard} from './blossom.js'
 import {trainAt,ferryAt} from './rail.js'
 import {nightBoat} from './ferry.js'
+import {skyFlowers} from './hanabi.js'
 import {windowCat} from './window-cat.js'
 import {noodleBar} from './noodle-bar.js'
 import {brew} from './coffee.js'
@@ -239,7 +240,7 @@ export async function makeView(canvas){
     atlas:{value:null},grit:{value:noise()},lightmap:{value:null},clock:{value:0},
     mirrored:{value:ref.texture},pixelSize:{value:new Vector2()},sceneMap:{value:output.texture},bloom:{value:bb.texture}
   })
-  const train=town(scene,lit),boat=nightBoat(scene,lit)
+  const train=town(scene,lit),boat=nightBoat(scene,lit),flowers=skyFlowers(scene)
   const soda=dispenser(scene,lit)
   scene.add(train)
   boardwalk(scene,lit)
@@ -337,6 +338,7 @@ export async function makeView(canvas){
     fox(player,time,dt,audio)
     silk(time)
     gardenPool(time,audio,x,z,dt)
+    flowers(time)
     wheel(time)
     market(time,audio)
     chef(time,audio,x,z)

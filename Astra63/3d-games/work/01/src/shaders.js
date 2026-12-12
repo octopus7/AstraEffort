@@ -171,6 +171,7 @@ sky.renderOrder=-100
 // shared transform covers both halves of a crest, including tile boundaries.
 export const footprint=new T.Vector4()
 export const ground=start=>new T.ShaderMaterial({
+  defines:{TRACK_FILTER:1},
   uniforms:{...sunUniforms,...carLight,...oreUniform,...treadMap,...stoneField,contactPose:{value:contactPose},car:{value:footprint},ray:{value:rayShadow},motor:{value:motor},grain:{value:tex},chips:{value:chips},shadows:{value:shadowField(start).texture},tile:{value:start}},
   side:T.DoubleSide,
   vertexShader:oreGL+`

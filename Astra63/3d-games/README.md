@@ -1,6 +1,6 @@
 # Astra Arcade
 
-Use **`dist/`** as the single Cloudflare upload directory. It contains the collection and all five games, with a download confirmation at every game URL. The source folder `public/` contains the individual development builds, which open directly and bypass that confirmation.
+Use **`dist/`** as the single Cloudflare upload directory. It contains the collection and all six games, with a download confirmation at every game URL. The source folder `public/` contains the individual development builds, which open directly and bypass that confirmation.
 
 | Slot | Game | Site URL | Development |
 | --- | --- | --- | --- |
@@ -9,9 +9,11 @@ Use **`dist/`** as the single Cloudflare upload directory. It contains the colle
 | 03 | Skybound · a voxel adventure across floating islands | `/games/03/` | `work/03/` |
 | 04 | Neon Walk · an atmospheric nighttime stroll | `/games/04/` | `work/04/` |
 | 05 | Prairie Freight · steam railways on the American prairie | `/games/05/` | `work/05/` |
-| 06 | Second Hand · a clock tower time-loop puzzle | Coming soon | Cover only |
+| 06 | Second Hand · a clock tower time-loop puzzle | `/games/06/` | `work/06/` |
 
-Open `public/index.html` or view the [desktop](work/desktop.webp) and [mobile](work/mobile.webp) screenshots. All six cards are static previews. The index loads only its own artwork, styles and font. Direct URLs for games 01–05 in the packaged site open the [data warning](work/download.webp). Second Hand has no game files or URL.
+Open `public/index.html` or view the [desktop](work/desktop.webp) and [mobile](work/mobile.webp) screenshots. All six cards are static previews. The index loads only its own artwork, styles and font. Direct URLs for games 01–06 in the packaged site open the [data warning](work/download.webp).
+
+The [57-second trailer](work/promo/README.md) features 15 in-engine shots from games 01–05. Its [final frame](work/promo/lineup.webp) shows all six covers together with Second Hand marked **Coming soon**. Both video exports and all intermediate files stay on the editing machine, outside the site build.
 
 ## Prepare a single release
 
@@ -21,7 +23,7 @@ Each game builds into `public/games/NN/` with its own `index.html` and relative 
 node check-release.mjs --build
 ```
 
-The command checks the five entry points and local HTML resource references, then creates `dist/` from that snapshot. It prints game sizes, the combined size and the largest file. A failed check leaves any earlier release untouched. Only publish after a successful build. Serve `dist/` over local HTTP for testing. The command never uploads anything.
+The command checks the six entry points and local HTML resource references, then creates `dist/` from that snapshot. It prints game sizes, the combined size and the largest file. A failed check leaves any earlier release untouched. Only publish after a successful build. Serve `dist/` over local HTTP for testing. The command never uploads anything.
 
 Run `node check-release.mjs` for a read-only check or add `--json` for the size report used by the offline viewer. For local play, run `node check-release.mjs --preview` and open the printed loopback URLs. Some textures and fonts may fail to load from `file://`. The preview serves a snapshot of available games, so restart it after a game changes. Press Ctrl+C to stop.
 
@@ -54,15 +56,15 @@ Compare the same camera position or input sequence, check performance during pla
 
 ## Review progress offline
 
-Open [the five latest captures](work/REVIEW.html#all) directly in a browser. Select a game, choose two rounds and drag the divider to compare the screenshots. The material shortcuts open matched views of [the dirt road](work/REVIEW.html#01-38-detail-road), [ancient rainforest](work/REVIEW.html#02-32-detail), [hive world](work/REVIEW.html#02-32-detail-hiveworld) and [locomotive fittings](work/REVIEW.html#05-27-detail). Zoom in and drag the image to pan both views together.
+Open [the latest captures](work/REVIEW.html#all) directly in a browser. Select a game with two or more rounds and drag the divider to compare the screenshots. The material shortcuts open matched views of [the dirt road](work/REVIEW.html#01-38-detail-road), [ancient rainforest](work/REVIEW.html#02-32-detail), [hive world](work/REVIEW.html#02-32-detail-hiveworld) and [locomotive fittings](work/REVIEW.html#05-27-detail). Zoom in and drag the image to pan both views together.
 
-The scene menu also includes [Orbit Rally's paint](work/REVIEW.html#01-19-detail) and [Prairie Freight's metal finish](work/REVIEW.html#05-12-detail). Select a recording to hear the scene in Skybound, Neon Walk or Prairie Freight. The [progress report](work/PROGRESS.md) links to the individual captures, playtest results and available recordings.
+The scene menu also includes [Orbit Rally's paint](work/REVIEW.html#01-19-detail), [Xeno Siege's portrait layout](work/REVIEW.html#02-36-detail-portrait) and [Prairie Freight's metal finish](work/REVIEW.html#05-12-detail). Select a recording to hear game effects. The [progress report](work/PROGRESS.md) links to the individual captures, playtest results and available recordings.
 
 The [December 12 snapshot](work/2026-12-12/overview.webp) marks the end of the first 138 rounds. For a game with later captures, select **추가 작업 전후 비교** to compare that snapshot with the latest round. The download delta uses the unrounded bytes in the packaged game. Each new record includes its local `date` in YYYY-MM-DD format and its `time` in HH:MM (KST). The tracker checks that the original 138 screenshots still match their [saved digest](work/2026-12-12/baseline.json).
 
 Git stores full-resolution WebP copies of the selected frames, the reviewed audio clips and the game reports in `work/records/`. The raw test runs stay on the capture machine. There, use [original PNGs](work/REVIEW.html?originals) for pixel comparisons. The reports label local test artifacts with their paths. The checker verifies each portable file and any available originals by SHA-256. The December 12 batch digest also runs when all of those originals are present.
 
-To add new recordings or screenshots, run `node work/track-progress.mjs --pack` on the capture machine with ImageMagick installed. A checkout can refresh the report and the offline viewer with Node alone.
+To add new recordings or screenshots, run `node work/track-progress.mjs --pack` on the capture machine with ImageMagick and FFmpeg installed. The tracker makes compact MP3 previews of selected editing stems. A checkout can refresh the report and the offline viewer with Node alone.
 
 ```sh
 node work/track-progress.mjs

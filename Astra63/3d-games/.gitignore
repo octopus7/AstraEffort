@@ -10,11 +10,13 @@ work/**/*.tmp.*
 /dist/
 /work/.previous-builds/
 /work/.verify-*/
+/work/promo/*.mp4
+/work/promo/*.wav
 
 # Source, tests and turns.jsonl stay in Git. Store only the selected media and
 # portable reports in work/records, leaving the capture sessions on this PC.
-/work/0[1-5]/progress/*.png
-/work/0[1-5]/RESULT.md
+/work/0[1-6]/progress/*.png
+/work/0[1-6]/RESULT.md
 /work/01/review/
 /work/02/evidence/
 /work/03/evidence/
@@ -29,3 +31,4 @@ work/**/*.tmp.*
 /work/04/validation-*.json
 /work/05/checks/
 /work/05/evidence/
+/work/06/evidence/

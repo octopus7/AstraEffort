@@ -232,13 +232,15 @@ function refresh() {
   const view=b.views?.find(v=>v.key===selection.split(':')[1])
   const pair=selection && (view?.pair || b.pair)
   el('compare').classList.toggle('single',!pair && a===b)
+  el('openA').hidden=!pair && a===b
   el('pair').classList.toggle('active',!!pair)
-  el('rounds').hidden=el('recent').hidden=!!pair
+  el('rounds').hidden=el('recent').hidden=!!pair || game.shots.length===1
   el('match').hidden=!pair
   el('magnify').hidden=!pair
   magnify(1)
   const format=originals?'원본 PNG':'WebP'
-  el('caption').textContent=pair ? b.round+'회 · '+(view ? view.label+' · ' : '')+(!view && b.sameInput?'같은 조작을 했을 때의 화면 · 구도는 달라질 수 있습니다':'같은 구도의 '+format) : format+' · 촬영 구도는 회차별로 다를 수 있습니다'
+  const context=game.shots.length===1?'첫 플레이 기록':'촬영 구도는 회차별로 다를 수 있습니다'
+  el('caption').textContent=pair ? b.round+'회 · '+(view ? view.label+' · ' : '')+(b.sameInput?'같은 조작을 했을 때의 화면 · 구도는 달라질 수 있습니다':'같은 구도의 '+format) : format+' · '+context
   for(const [row,side,key,n] of [[a,'left','openA',0],[b,'right','openB',1]]){
     const label=pair ? (n?'수정 후':'수정 전') : row.round+'회'
     const path=pair ? pair[n] : row.path
@@ -289,7 +291,7 @@ function select(g, left, right, matched=false, key) {
   for (const [i,button] of [...nav.children].entries()) button.setAttribute('aria-pressed',items[i]===game)
   el('name').textContent=game.name
   el('type').textContent=game.type+' · 현재 예상 다운로드 '+game.download
-  el('since').hidden=!newShots(game)
+  el('since').hidden=!game.base || !newShots(game)
   el('history').replaceChildren()
   el('a').replaceChildren()
   el('b').replaceChildren()
@@ -367,7 +369,7 @@ for (const g of items) {
   if(newShots(g)){
     const delta=document.createElement('small')
     delta.className='delta'
-    delta.textContent='12월 13일 '+deltaLabel(g)
+    delta.textContent=g.base?'12월 13일 '+deltaLabel(g):'신규 게임 · '+g.shots.length+'회'
     tile.append(delta)
   }
   tile.append(summary,action)

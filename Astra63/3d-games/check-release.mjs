@@ -11,6 +11,7 @@ const games = [
   ['03', 'Skybound',        '#66efdc'],
   ['04', 'Neon Walk',       '#ff91ca'],
   ['05', 'Prairie Freight', '#ffdf75'],
+  ['06', 'Second Hand',     '#82d5ff'],
 ]
 const template = readFileSync(join(root, 'work/download.html'), 'utf8')
 

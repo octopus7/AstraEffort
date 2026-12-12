@@ -126,12 +126,34 @@ export const visibilityGL=`
   uniform mat4 sunMatrix;
   float visibilityAt(vec3 world){
     vec3 q=(sunMatrix*vec4(world,1.)).xyz*.5+.5;
+    #ifdef TRACK_FILTER
+      // A road pixel stretches mainly along screen Y. Project the whole
+      // receiver footprint, including its depth, into the light camera.
+      vec3 rayStep=dFdy(q);
+    #endif
     float border=max(abs(q.x-.5),abs(q.y-.5));
     if(border>=.49)return 1.;
     q.z-=.00014;
     vec2 p=vec2(.69,.23)/${sunSize}.;
     vec3 a=vec3(p.x,p.y,0.),b=vec3(-p.y,p.x,0.);
+    #ifdef TRACK_FILTER
+      // Keep the original contact kernel up close. At grazing angles
+      // extend the kernel over the receiver instead of widening it sideways.
+      float span=max(.001,length(rayStep.xy)*${sunSize}.);
+      float stretch=smoothstep(.91,2.36,span);
+      vec3 dir=rayStep/span;
+      vec3 side=vec3(-dir.y,dir.x,0.)*.46;
+      vec3 stepV=dir*min(.83,.161*span);
+      a=mix(a,stepV*3.-side,stretch);
+      b=mix(b,stepV+side,stretch);
+    #endif
     float lit=.25*(texture(sunDepth,q+a)+texture(sunDepth,q-a)+texture(sunDepth,q+b)+texture(sunDepth,q-b));
+    #ifdef TRACK_FILTER
+      if(stretch>0.){
+        vec3 endTap=stepV*5.+side;
+        lit=mix(lit,.5*(textureLod(sunDepth,q+endTap,0.)+textureLod(sunDepth,q-endTap,0.)),stretch/3.);
+      }
+    #endif
     return mix(lit,1.,smoothstep(.38,.49,border));
   }
   // Beer-Lambert attenuation per metre. B counts entries, A sums the

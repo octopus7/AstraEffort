@@ -66,6 +66,8 @@ for(const [a,b] of [[0,1],[1,2],[1,3],[2,4],[3,4],[1,4],[0,2],[0,3]]) {
   addPad(a,b);addPad(b,a)
 }
 export const ringTime=.71,ringOffset=2.68,ringCount=pads.length/2
+export const withCalf=(s,p=s.flight)=>!!p&&(s.bells===15||p.id===0&&p.to===1&&!s.found.size)
+export const canSing=s=>withCalf(s)&&s.flight.song==null&&s.flightTime/s.flight.duration<.65
 export const ringAligned=p=>abs(p.shift-ringOffset*p.side)<1.27
 export function trace(p,t,offset=0) {
   return {x:p.x+p.dx*t+cos(p.yaw)*offset, y:p.y+p.dy*t+4*p.arc*t*(1-t), z:p.z+p.dz*t+sin(p.yaw)*offset}
@@ -366,7 +368,14 @@ export function update(s,input,dt,emit=()=>{}) {
   const run=steer!=null?1:min(1,hypot(input.x,input.y)), ac=sin(s.yaw), bc=cos(s.yaw)
   const dx=steer!=null?sin(steer):input.x*bc+input.y*ac, dz=steer!=null?-cos(steer):input.x*ac-input.y*bc
   if(s.flight) {
-    const p=s.flight, t=min(1,(s.flightTime+=dt)/p.duration)
+    const p=s.flight
+    // The calf slows progress along the arc. Steering and the world clock
+    // keep running in real time, preserving the ring and landing positions.
+    if(input.jump&&canSing(s)){p.song=0;s.jumpBuffer=0;emit('whale')}
+    const e=p.song==null?0:clamp(min((p.song+=dt)/.18,(.88-s.flightTime/p.duration)/.24),0,1)
+    p.swell=e*e*(3-2*e)
+    const rate=1/(1+4.74*p.swell/p.duration)
+    const t=min(1,(s.flightTime+=dt*rate)/p.duration)
     // A short stick or key press selects a line. The return curve has zero
     // lateral speed at both ends and always lands at the original checkpoint.
     if(t>.08&&t<ringTime&&abs(input.x)>.12)p.lane=clamp(p.lane+input.x*dt*5,-1,1)
@@ -377,7 +386,7 @@ export function update(s,input,dt,emit=()=>{}) {
     p.trail[Math.floor(s.flightTime*60)]=p.shift
     Object.assign(s,trace(p,t,p.shift))
     const lateral=(p.shift-prev)/dt
-    s.vx=p.dx/p.duration+lateral*cos(p.yaw);s.vz=p.dz/p.duration+lateral*sin(p.yaw);s.vy=(p.dy+4*p.arc*(1-2*t))/p.duration
+    s.vx=rate*p.dx/p.duration+lateral*cos(p.yaw);s.vz=rate*p.dz/p.duration+lateral*sin(p.yaw);s.vy=rate*(p.dy+4*p.arc*(1-2*t))/p.duration
     s.glide=t>.15
     if(t>=ringTime&&!p.passed){
       p.passed=true

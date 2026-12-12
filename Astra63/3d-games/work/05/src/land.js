@@ -17,6 +17,51 @@ export function grass(b,x,y,z,s,c=0xb5ac44) {
     b.tri([xx-dx,y,zz-dz],[xx+dx,y,zz+dz],[xx+(r()-.5)*s*.5,y+h,zz+(r()-.5)*s*.6],0x706e22,c,0xe8c453)
   }
 }
+// Keep the continuous prairie mesh for smooth normals, UVs and the route survey.
+// Arrange adjacent patches in alternating rows so visible runs share a draw.
+export function groundRanges(g){
+  const {widthSegments:w,heightSegments:h}=g.parameters,p=g.attributes.position
+  const indices=g.index.array,old=indices.slice(),cells=[],ranges=[]
+  const clip=new T.Frustum(),m=new T.Matrix4()
+  const dw=28,dh=26,stride=dw*dh*6
+  let next=0
+  for(let y=0;y<h;y+=dh)for(let i=0;i<w;i+=dw){
+    const x=y/dh%2?w-dw-i:i
+    const lo=y*(w+1)+x,hi=lo+dh*(w+1)+dw
+    const box=new T.Box3()
+    // The outer corners give XZ exactly. Read the height extremes once.
+    let bottom=Infinity,top=-Infinity
+    for(let j=0;j<=dh;j++){
+      const a=lo+j*(w+1)
+      for(let k=a;k<=a+dw;k++){
+        bottom=Math.min(bottom,p.getY(k));top=Math.max(top,p.getY(k))
+      }
+      if(j===dh)break
+      const offset=6*((y+j)*w+x)
+      indices.set(old.subarray(offset,offset+6*dw),next)
+      next+=6*dw
+    }
+    box.min.set(p.getX(lo),bottom,p.getZ(lo))
+    box.max.set(p.getX(hi),top,p.getZ(hi))
+    cells.push(box.expandByScalar(.001))
+    ranges.push({start:0,count:0,materialIndex:0})
+  }
+  return camera=>{
+    camera.updateMatrixWorld()
+    clip.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    const groups=g.groups
+    groups.length=0
+    let run
+    for(let i=0;i<cells.length;i++){
+      if(!clip.intersectsBox(cells[i])){run=null;continue}
+      if(!run){
+        run=ranges[groups.length]
+        run.start=i*stride;run.count=0;groups.push(run)
+      }
+      run.count+=stride
+    }
+  }
+}
 export function landscape(scene) {
   const geo=new T.PlaneGeometry(1050,920,448,390).rotateX(-pi/2).translate(0,0,-116),pos=geo.attributes.position
   const cols=new Float32Array(pos.count*3), gold=new T.Color(0xe6af52),green=new T.Color(0x79ac39), straw=new T.Color(0xd6aa64)
@@ -32,7 +77,8 @@ export function landscape(scene) {
     grassColor.multiplyScalar(1.055+r()*.22).toArray(cols,i*3)
   }
   geo.setAttribute('color',new T.BufferAttribute(cols,3));geo.computeVertexNormals()
-  const ground=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,map:stubble()}))
+  const visibleGround=groundRanges(geo)
+  const ground=new T.Mesh(geo,[new T.MeshLambertMaterial({vertexColors:true,map:stubble()})])
   ground.receiveShadow=true;scene.add(ground)
   const river=buildRiver(scene,geo)
   const gravel=new Craft()
@@ -64,7 +110,7 @@ export function landscape(scene) {
     }
     finishTrees(b,scene);b.finish(scene);tufts.finish(scene,false)
   }
-  return river
+  return (time,camera)=>{river(time);visibleGround(camera)}
 }
 function ironBridge(b,p,q,step,i) {
   const oxide=0xb43c22,shade=0x672b1c,edge=0xd86730

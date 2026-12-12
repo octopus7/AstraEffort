@@ -10,7 +10,7 @@ import {releaseLight} from './night.js'
 import {board,leap,ferry,rideHud} from './ride.js'
 import {canBoard,manifest,course,voyagePhase,arrive,shipHud,invite} from './airship.js'
 import {atShell,alight,trailStart,charge,springOff,drift,turtleHud} from './turtles.js'
-import {canWatch,buds,petalTarget,atKite,atSpring} from './game.js'
+import {canWatch,buds,petalTarget,atKite,atSpring,canSing} from './game.js'
 import {startChorus,conduct,answer,chorusHud} from './chorus.js'
 import {startKite,flyKite} from './kite.js'
 import {journeys} from './save.js'
@@ -113,7 +113,7 @@ function setMode(next) {
     el('resume').classList.toggle('gold',!win&&!replace)
     el('back').classList.toggle('gold',replace)
     el('heading').textContent=win?'Crownspire Awakes!':guide?'How to Play':'Paused'
-    el('copy').innerHTML=win?scorecard():'<ul><li><i class="lift"></i>Step on blue wind pads to fly.</li><li><i class="hoop"></i>Steer through optional wind rings.</li><li><i class="gem"></i>Jump to collect three sky crystals and open the castle gate.</li></ul><section>'+controls.map(([a,b])=>'<div><span>'+a+'</span><strong>'+b+'</strong></div>').join('')+'</section>'
+    el('copy').innerHTML=win?scorecard():'<ul><li><i class="lift"></i>Fly from blue pads. Tap jump near the calf to soar longer.</li><li><i class="hoop"></i>Steer through wind rings.</li><li><i class="gem"></i>Collect 3 sky crystals to open the castle gate.</li></ul><section>'+controls.map(([a,b])=>'<div><span>'+a+'</span><strong>'+b+'</strong></div>').join('')+'</section>'
     if(mode==='pause'){
       const msg=!slot.local?'Session only · Browser storage unavailable':slot.saved?
         'Saved on this device · '+islands[s.island].name:'Progress saves when you collect or land'
@@ -708,7 +708,7 @@ function hud(cam){
   choices.hidden=true
   quest.classList.remove('sealed')
   quest.hidden=!event.hidden
-  const destinationName=s.flight?islands[s.flight.to].name:isPad?islands[target.to].name:''
+  const destinationName=s.flight?s.flight.song!=null?'Whale Song':islands[s.flight.to].name:isPad?islands[target.to].name:''
   const text=turtle?(s.shells?'Turtle Trail  ·  '+s.shells+' / 4':'Lost baby turtle'):s.flight?destinationName:hunt?('Rings '+s.rings.size+' / '+ringCount+'  ·  '+(s.windRoute.length>1?'Via ':'')+destinationName):isCoin?(bird?'Collect 7 coins to wake '+bird.name:
     islands[s.island].name+'  ·  Coins '+localCount(s,s.island)+' / '+islands[s.island].coins.length):
     localVisit?s.course===2?'Pink buds  ·  '+buds.filter(p=>s.blooms&p.bit).length+' / 3':'Find the '+places[s.course].toLowerCase():
@@ -757,10 +757,16 @@ function hud(cam){
     hint.style.setProperty('--line',50+(path.shift||0)/ringOffset*36+'%')
     hint.style.setProperty('--aim',left?'14%':'86%')
   }
+  const sing=canSing(s),jumpBtn=el('up')
+  if(sing&&ring&&!coarse&&innerWidth>=800)tip+='  ·  Space to soar'
+  if(jumpBtn.classList.contains('soar')!==sing){
+    jumpBtn.classList.toggle('soar',sing)
+    jumpBtn.setAttribute('aria-label',sing?'Call the calf to soar longer':'Jump or glide')
+  }
   hint.classList.toggle('wind',!!ring)
   hint.classList.toggle('route',!depart&&(toPad||localVisit)&&!ring)
   hint.classList.toggle('leap',leap)
-  el('up').classList.toggle('leap',leap)
+  jumpBtn.classList.toggle('leap',leap||sing)
   hint.classList.toggle('compact',!!compact)
   hint.classList.toggle('aligned',!!ready)
   hint.hidden=near||!tip||(!event.hidden&&!leap&&!toPad)

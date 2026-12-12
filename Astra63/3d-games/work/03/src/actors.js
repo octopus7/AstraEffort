@@ -5,6 +5,7 @@ import {portal} from './relics.js'
 import {windRing} from './wind.js'
 import {carrying} from './flock.js'
 const feathers=[0xff6381,0xff9745,0xffc842,0xffef6b,0x72ff91,0x2cecd5,0x44cbff,0xa082ff]
+const sea=[0xfff1b0,0xfff7d8,0xb8fffa,0x65f8f6,0x3edee7,0x28c0ee,0x3186dd,0x415ac5]
 // The quills open from the pack and flex together. Both the mesh and each
 // ribbon sample the same curved leading edge, even while the glider banks.
 function quill(p,age,j,f=p?age/p.duration:.5){
@@ -23,7 +24,7 @@ function glider(b,state,t){
   for(let j=0;j<8;j++){
     const {x,y,z,roll:a,pitch:r,length:l,width:w}=quill(p,age,j,phase)
     if(w<.015)continue
-    const lit=state.rings.size>=8-j,ink=lit?feathers[j]:j%2?0xffe9b6:cream
+    const lit=state.rings.size>=8-j,ink=lit?feathers[j]:p?.swell>(.1+.08*j)?sea[j]:j%2?0xffe9b6:cream
     const edge=lit?tint(ink,.74):0x167897
     for(const d of [-1,1]){
       const piece=(u,v,h,depth,color,light=0,scale=1)=>{
@@ -244,7 +245,7 @@ export function slipstream(m,state,t){
       let previous
       for(let j=0;j<=n;j++){
         const u=j/15,[x,y,z]=strip(i,u)
-        const w=(1-j/n)*(i?.029:.059)
+        const w=(1-j/n)*(i?.029:.059)*(1+1.35*(p.swell||0))
         const a=[x-w*cos(p.yaw),y+w*.34,z-w*sin(p.yaw)],b=[x+w*cos(p.yaw),y-w*.34,z+w*sin(p.yaw)]
         if(previous){
           const col=state.rings.size===8?feathers[(j+i)%8]:i?0x7ef5ff:0xfff4bc

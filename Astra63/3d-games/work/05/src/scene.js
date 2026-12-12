@@ -304,7 +304,7 @@ export class Prairie {
     this.illuminate(this.view,c,this.time,this.freight.hour)
     this.sites[0].fan.rotation.z=this.time*.54
     for(const site of this.sites)site.warehouse.visible=!!(this.freight.upgrades&4)
-    this.surface(this.time)
+    this.surface(this.time,c)
     this.exhaust.step(simDt,this.freight.speed,this.freight.miles,this.jetTime>0)
     this.jetTime=Math.max(0,this.jetTime-Math.min(simDt,dt))
     for(const plume of this.fumes)plume(simDt)

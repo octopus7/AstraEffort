@@ -83,7 +83,7 @@ async function play(url, games, viewport, touch) {
   page.on('console',m => { if (m.type()==='error') errors.push(m.text()) })
   await page.goto(url,{ waitUntil:'networkidle' })
   const cards = page.locator('article')
-  const expected = [...games.map(g => g.id+' '+g.title),'06 Second Hand']
+  const expected = games.map(g => g.id+' '+g.title)
   assert.deepEqual(await cards.locator('h2').allTextContents(),expected)
   assert.ok(await cards.evaluateAll(list => list.every(card => {
     const image = card.querySelector('img')
@@ -115,9 +115,20 @@ async function play(url, games, viewport, touch) {
     await page.waitForFunction(() => document.querySelector('iframe') && !document.querySelector('main'))
     const frame = page.frameLocator('iframe')
     const start = frame.locator(id==='03' ? '#play' : id==='05' ? '#order' : '#start')
-    await click(start)
+    try {
+      await click(start)
+    } catch (err) {
+      const message = await frame.locator('body').innerText({timeout:1200}).catch(() => '')
+      throw new Error([id+' failed to start',message.slice(-420),...errors].join('\n'),{cause:err})
+    }
     const canvas = frame.locator('canvas:visible').first()
     await canvas.waitFor()
+    // Second Hand also renders the tower on its menu. Confirm entry into room one.
+    if (id==='06') {
+      await frame.locator('#hud').waitFor({ state:'visible' })
+      await frame.locator('.gear').first().waitFor({ state:'visible' })
+      assert.equal(await frame.locator('#cover').isVisible(),false)
+    }
     await page.waitForTimeout(1250)
     assert.ok(await canvas.evaluate(c => c.width>300 && c.height>=200 && c.getBoundingClientRect().height>=200),id)
     if (record && touch) portraits.set(id,await capture(page))
@@ -168,7 +179,7 @@ async function verifyRetry(url, games) {
 try {
   const { url, report } = await ready()
   assert.deepEqual(report.missing,[])
-  assert.equal(report.games.length,5)
+  assert.deepEqual(report.games.map(g => g.id),['01','02','03','04','05','06'])
   await compareBuild(url,report)
   browser = await chromium.launch({ channel:'chrome', headless:true })
   await play(url,report.games,desktop,false)

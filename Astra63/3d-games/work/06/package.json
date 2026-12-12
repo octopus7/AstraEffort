@@ -1,0 +1,18 @@
+{
+  "name": "second-hand",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node tests/solve.mjs",
+    "start": "node serve.mjs",
+    "chrome": "node tests/chrome.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "5.2.6",
+    "@fontsource/cinzel": "5.2.5",
+    "esbuild": "0.25.10",
+    "playwright-core": "1.56.1",
+    "three": "0.180.0"
+  }
+}

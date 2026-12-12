@@ -54,9 +54,18 @@ export function frameCamera(camera,run,dt,rattle=0){
   const step=shift(camera,p,dt)*(.29+.71*lift)
   const pan=step*(step>0?portrait?.652:.71-.17*tight:portrait?.28:.39-.19*tight)
   const widen=Math.abs(step)*(portrait?.66:.427)
-  const distance=(portrait?6.5+.97*pull:4.66-.7*wide+2.18*pull+.84*tight)+widen
+  // On a phone the two thumbs cover the near edge of a strike. Ease out
+  // around the feet, keeping the pads fixed throughout a held gesture.
+  const limit=camera.userData.padTop
+  const lock=limit&&run.strikes.length?1:0
+  const was=camera.userData.retreat||0
+  const retreat=camera.userData.retreat=limit?was+(lock-was)*(1-Math.exp(-dt*(lock?10:4))):0
+  const back=retreat*(1.92+.72*lift)
+  const distance=(portrait?6.5+.97*pull+back:4.66-.7*wide+2.18*pull+.84*tight)+widen
   const cap=portrait?4.44:3.54+.33*tight
-  const y=cap+lift*(portrait?4.03:2.75+.92*tight)+pull*(portrait?.48:1.15)
+  // Keep the distant queen below the HUD on short portrait viewports.
+  const low=run.index===3&&run.wave===1&&retreat?clamp((.75-limit)*19,0,1.6)*(1-lift)*retreat:0
+  const y=cap+lift*(portrait?4.03:2.75+.92*tight)+pull*(portrait?.48:1.15)-low
   const yaw=Math.atan2(offset+p.x*(portrait?.043:.086),distance+11.3-(portrait?5*lift:0))
   const tilt=portrait?.226+lift*.278+.024*pull:.198+lift*.269+.077*pull+tight*(.02+.042*lift)
   camera.position.set(Math.min(9.85,p.x+offset-pan),y+.33*widen,p.z+distance)
@@ -64,7 +73,12 @@ export function frameCamera(camera,run,dt,rattle=0){
     camera.position.x+=(Math.random()-.5)*rattle
     camera.position.y+=(Math.random()-.5)*rattle
   }
-  const pitch=widen*(portrait?.014:.045*wide*(1-tight))
+  let pitch=widen*(portrait?.014:.045*wide*(1-tight))
+  if(retreat){
+    const rim=Math.atan2(y,6.5+.97*pull+1.92+.72*lift-2.84)
+    const angle=Math.atan((Math.max(.656,limit)-.5)*1.4)
+    pitch+=retreat*clamp(rim-angle-tilt,0,.148)
+  }
   camera.rotation.set(-tilt-pitch,yaw,0,'YXZ')
   camera.updateMatrixWorld()
 }

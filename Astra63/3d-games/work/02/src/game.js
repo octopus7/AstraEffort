@@ -52,6 +52,7 @@ window.Xeno=({level,touch,audio,done,halt,failed})=>{
     camera.aspect=width/height
     // Measure after rotation or resize, never during the camera follow loop.
     camera.userData.room=touch&&width>height?(width*.5-pad.getBoundingClientRect().right)/height:1
+    camera.userData.padTop=touch&&height>width?(Math.min(pad.getBoundingClientRect().top,pulse.getBoundingClientRect().top)-6)/height:0
     camera.fov=camera.aspect<1?70:55
     camera.updateProjectionMatrix()
     scale=height/(2*Math.tan(camera.fov*Math.PI/360))

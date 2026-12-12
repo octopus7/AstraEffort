@@ -12,7 +12,7 @@ const compactShader={name:'compact-world',setup(api){
         .replace(/([\w.)\]]) ([+*/<>=!?:&|%-]+) (?=[\w.(])/g,'$1$2')
         .replace(/[,;({] | [);{}]| = /g,s=>s.trim()))}
   })
-  api.onLoad({filter:/(?:world\.glsl|renderer|blossom|tracks|carp)\.js$/},async({path})=>{
+  api.onLoad({filter:/(?:world\.glsl|renderer|blossom|tracks|carp|hanabi)\.js$/},async({path})=>{
     const source=await readFile(path,'utf8')
     return {contents:source.replace(/\x60([^\x60]*)\x60/g,(str,glsl)=>{
       if(glsl.includes('#')||!glsl.includes('void main(')&&!glsl.includes('vec3 lightAt'))return str

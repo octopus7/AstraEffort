@@ -1623,15 +1623,29 @@ export function makeTrain(){
   for(const s of sides){
     const b=new Parts(zone.LINK), arm=new Parts(zone.ARM), shoe=new Parts(zone.SLIDE)
     b.bevel(rim,0,0,0,3.21,.117,.099,.021)
-    for(const x of [-.785,.785])b.bevel(gun,x,0,s*.05,1.181,.05,.025,.011)
+    for(const x of [-.785,.785]){
+      b.bevel(iron,x,0,s*.05,1.208,.059,.022,.01)
+      // A tapered milled web and the narrow shoulders of the bearing straps.
+      for(const sign of sides){
+        const u=x+sign*.599
+        b.bevel(lead,u,0,s*.048,.064,.14,.045,.008)
+        b.drum(steel,u,0,s*.075,.024,.023,Z,6)
+      }
+    }
     for(const x of [-1.57,0,1.57]){
-      b.drum(rim,x,0,0,.146,.146,Z,24)
-      b.band(gun,x,0,s*.073,Z,.138,.032,.038,24)
-      b.drum(brass,x,0,s*.084,.097,.047,Z)
-      b.drum(iron,x,0,s*.118,.064,.041,Z,6)
-      b.drum(steel,x,0,s*.142,.034,.021,Z,14)
-      b.drum(gun,x,.157,0,.054,.059,Y,12)
-      b.drum(brass,x,.19,0,.046,.031,Y,10)
+      b.lathe(rim,x,0,0,Z,32,[[-.071,.08],[-.071,.134],[-.066,.143],[-.058,.146],
+        [.058,.146],[.066,.143],[.071,.134],[.071,.08]])
+      b.drum(gun,x,0,s*.061,.126,.05,Z,28)
+      b.band(brass,x,0,s*.087,Z,.112,.029,.046,28)
+      b.drum(iron,x,0,s*.108,.068,.044,Z,6)
+      b.drum(steel,x,0,s*.134,.04,.022,Z,18)
+      if(x){
+        for(const sign of sides)b.drum(copper,x,sign*.088,s*.105,.013,.011,Z,12)
+        b.bevel(iron,x,0,s*.146,.061,.011,.006,.002,.52*s)
+      }
+      b.lathe(gun,x,.14,0,Y,16,[[-.012,.051],[.016,.054],[.023,.048],[.03,.042],[.05,.042]])
+      b.drum(brass,x,.19,0,.05,.028,Y,16,.87)
+      b.drum(steel,x,.212,0,.029,.022,Y,6)
     }
     arm.bevel(rim,1.034,0,0,2.068,.143,.106,.023)
     arm.bevel(wine,1.034,0,s*.053,1.735,.059,.018,.007)

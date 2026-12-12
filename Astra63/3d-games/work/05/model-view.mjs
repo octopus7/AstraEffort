@@ -16,7 +16,8 @@ await browserTest(async(page,{errors,requests,loadedMs})=>{
     await page.mouse.move(977,320)
   }
   const zoom=async n=>{for(let i=0;i<Math.abs(n);i++){await page.mouse.wheel(0,Math.sign(n)*180);await wait(45)}}
-  const shot=name=>process.argv.includes('--no-shots')?undefined:page.screenshot({path:'checks/'+tag+'-'+name+'.png'})
+  const output=process.argv.includes('--cache-shots')?'.cache/promo/':'checks/'
+  const shot=name=>process.argv.includes('--no-shots')?undefined:page.screenshot({path:output+tag+'-'+name+'.png'})
   await page.addInitScript(()=>{
     const gl=WebGL2RenderingContext.prototype,info=window.workload={calls:0,tris:0,offscreen:0}
     const bind=gl.bindFramebuffer

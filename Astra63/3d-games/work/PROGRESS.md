@@ -1,19 +1,35 @@
 <!-- Astra Arcade / track-progress.mjs -->
-# Astra Arcade · 다섯 게임의 플레이 기록
+# Astra Arcade · 게임별 플레이 기록
 
-한국 시각으로 2026년 12월 12일 18시 56분부터 23시 56분까지 5시간, 12월 13일 1시 22분부터 3시 12분까지 추가 1시간 50분을 배정했습니다. 마지막 10분은 플레이 기록과 합본 검증에 배정했습니다. 아래 날짜와 시각은 각 제작 대화의 검증 기록을 따릅니다.
+첫 다섯 게임은 2026년 12월 12일 18시 56분부터 23시 56분까지, 12월 13일 1시 22분부터 3시 12분까지 개선하고 검증했습니다. 그 뒤 다섯 게임을 한 차례씩 더 개선해 홍보 영상을 촬영하고, 여섯 번째 게임 Second Hand를 별도로 제작했습니다. 시각은 각 제작 대화의 한국 시각 기록을 따릅니다.
 
-**171회 플레이 기록** · 전후 비교 67쌍 · 별도 장면 156장 · 플레이 녹음 33개
+**177회 플레이 기록** · 전후 비교 73쌍 · 별도 장면 162장 · 플레이 녹음 38개
 
-![다섯 게임의 플레이 화면과 다운로드 예상 용량](overview.webp)
+![게임별 플레이 화면과 다운로드 예상 용량](overview.webp)
 
-[다섯 게임의 최신 화면 한눈에 보기](REVIEW.html#all) · [첫 회차와 최신 회차 비교하기](REVIEW.html#01-1-latest)
+[최신 화면 한눈에 보기](REVIEW.html#all) · [첫 회차와 최신 회차 비교하기](REVIEW.html#01-1-latest)
 
-[마지막 회차에서 달라진 장면 다섯 곳](changes.webp)
+[마지막 회차에서 달라진 장면](changes.webp)
 
-게임과 두 회차를 고른 다음 중앙선을 움직이면 전후 차이를 볼 수 있습니다. 전체 171회 중 14건은 고정된 시점의 화면이 앞선 회차와 같습니다. 해당 회차의 별도 장면과 검사 기록에서 변경 사항을 확인하세요.
+[홍보 영상 편집 기록과 장면별 출처](promo/README.md)
 
-## 12월 13일 추가 개선 · 33회
+게임과 두 회차를 고른 다음 중앙선을 움직이면 전후 차이를 볼 수 있습니다. 전체 177회 중 14건은 고정된 시점의 화면이 앞선 회차와 같습니다. 해당 회차의 별도 장면과 검사 기록에서 변경 사항을 확인하세요.
+
+## 12월 13일 추가 개선 · 39회
+
+### 홍보 영상에 담은 다섯 게임
+
+각 게임을 한 차례씩 개선한 뒤 게임당 세 컷을 촬영했습니다. 실제 플레이 검사는 조작 화면을 포함합니다. 영상은 조작부를 숨기고 장면에 따라 촬영 전용 카메라를 사용했습니다.
+
+- **01 · Orbit Rally**　[계측 게이트 그림자](REVIEW.html#01-39-detail)의 깜빡임을 줄였습니다. 768×432의 도로 단독 검사에서 원거리 밝기 차가 10을 넘은 표본은 692건에서 37건으로 줄었습니다.
+- **02 · Xeno Siege**　세로 화면에서 [우림의 경고 원](REVIEW.html#02-36-detail)과 조작부가 겹친 표본이 16.85%에서 0.13%로, [모성](REVIEW.html#02-36-detail-portrait)에서는 14.24%에서 0.02%로 줄었습니다. 전환 직후에는 겹침이 일부 남아 있습니다.
+- **03 · Skybound**　이륙 직후 [아기 구름고래를 부르면](REVIEW.html#03-34-detail) 활공 시간이 길어집니다. 실시간으로 조향해 고리를 통과한 뒤 착륙하고, 재접속 후에도 보상이 남는지 확인했습니다.
+- **04 · Neon Walk**　[밤배 위의 꽃불](REVIEW.html#04-35-detail)은 위치에 따라 소리가 들리는 방향과 시점이 달라집니다. [부두의 소리 듣기](records/04/sound/canal035.mp3)
+- **05 · Prairie Freight**　[동륜과 연결봉](REVIEW.html#05-32-detail)에 황동 급유구와 강철 마개를 추가했습니다. 닦인 금속과 기름막이 빛을 다르게 반사합니다. 강변에서 화면 밖 지형을 덜 그려 평균 삼각형 수가 12.38% 줄었습니다.
+
+**06 · Second Hand**　영상에는 마지막 카드만 등장합니다. [첫 플레이와 검증 결과](#game-06)는 아래에서 별도로 확인할 수 있습니다.
+
+### 촬영 전 개선 기록
 
 [12월 12일 종료 화면](2026-12-12/overview.webp) · [이전 합본의 검증 기록](2026-12-12/release-check.json) · [이전 용량 경고](2026-12-12/download.webp)
 
@@ -30,7 +46,7 @@
 - **03 · Skybound**　[비행선에 모인 동료](records/03/evidence/032/voyage-crew.webp)와 함께 [활공](records/03/evidence/033/escort-grove.webp)해 아홉 목적지에 착륙했습니다. 단독 비행과 동료 비행은 하강 시간이 다릅니다. [호출음 듣기](records/03/evidence/033/rally.wav)
 - **04 · Neon Walk**　[우산을 쓴 여우](records/04/survey/crossing032/crosswalk.webp), [잉어 깃발](records/04/survey/koi033/koi.webp), [연못과 청개구리](records/04/survey/fountain034/pour.webp)를 골목에 배치했습니다. [연못 앞을 걸을 때의 소리](records/04/sound/water034.mp3)에서 좌우 방향 변화를 들을 수 있습니다.
 
-### 남은 확인 사항
+### 홍보 영상 촬영 전 확인한 사항
 
 - 01의 768×432 고속 주행에서는 밝기 차가 10을 넘는 근거리 표본이 직전 회차의 42건에서 44건으로 늘었습니다. 02의 세로 화면에서는 하단 버튼이 매복 경고 원 안쪽 일부와 겹칩니다.
 - 05의 개조 열차를 강변에서 확대했을 때 RTX 4060에서 55.99~58.99fps가 나왔습니다. 기본 편성으로 한 바퀴 달린 평균은 59.93fps였습니다.
@@ -40,11 +56,12 @@
 
 | 게임 | 누적 | 추가 | 최신 화면 | 추가 작업 전후 | 예상 다운로드 | 용량 변화 |
 | --- | ---: | ---: | --- | --- | ---: | ---: |
-| [01 · Orbit Rally](#game-01) | 38 | 6 | [12/13 03:05](records/01/progress/038.webp) | [32회 → 38회](REVIEW.html#01-32-latest) | 722 KB | +10,912바이트 |
-| [02 · Xeno Siege](#game-02) | 35 | 7 | [12/13 03:03](records/02/progress/035.webp) | [28회 → 35회](REVIEW.html#02-28-latest) | 974 KB | +37,211바이트 |
-| [03 · Skybound](#game-03) | 33 | 6 | [12/13 03:02](records/03/progress/033.webp) | [27회 → 33회](REVIEW.html#03-27-latest) | 263 KB | +37,362바이트 |
-| [04 · Neon Walk](#game-04) | 34 | 6 | [12/13 03:02](records/04/progress/034.webp) | [28회 → 34회](REVIEW.html#04-28-latest) | 1.05 MB | +45,018바이트 |
-| [05 · Prairie Freight](#game-05) | 31 | 8 | [12/13 03:03](records/05/progress/031.webp) | [23회 → 31회](REVIEW.html#05-23-latest) | 800 KB | +25,512바이트 |
+| [01 · Orbit Rally](#game-01) | 39 | 7 | [12/13 03:48](records/01/progress/039.webp) | [32회 → 39회](REVIEW.html#01-32-latest) | 722 KB | +11,430바이트 |
+| [02 · Xeno Siege](#game-02) | 36 | 8 | [12/13 03:48](records/02/progress/036.webp) | [28회 → 36회](REVIEW.html#02-28-latest) | 975 KB | +37,719바이트 |
+| [03 · Skybound](#game-03) | 34 | 7 | [12/13 03:48](records/03/progress/034.webp) | [27회 → 34회](REVIEW.html#03-27-latest) | 264 KB | +38,446바이트 |
+| [04 · Neon Walk](#game-04) | 35 | 7 | [12/13 03:48](records/04/progress/035.webp) | [28회 → 35회](REVIEW.html#04-28-latest) | 1.05 MB | +47,453바이트 |
+| [05 · Prairie Freight](#game-05) | 32 | 9 | [12/13 03:51](records/05/progress/032.webp) | [23회 → 32회](REVIEW.html#05-23-latest) | 802 KB | +27,413바이트 |
+| [06 · Second Hand](#game-06) | 1 | 1 | [12/13 04:05](records/06/progress/001.webp) | 신규 게임 | 688 KB | +687,002바이트 |
 
 **Orbit Rally**
 
@@ -54,6 +71,7 @@
 - [36회 · 02:35](records/01/review/round-036/final/car-after-start.webp)　흙길에 크기와 기울기가 다른 잔돌을 무리 지어 배치하고, 돌이 드러난 자리에서는 뒷바퀴 자국을 옅게 했다. 사암은 약한 퇴적층을 따라 패이게 하고 멀리 있는 잔돌은 한 픽셀이 덮는 면적에 맞춰 대비를 줄였다. [전후 비교](REVIEW.html#01-36-detail)
 - [37회 · 02:47](records/01/review/round-037/release/car-after-start.webp)　사암 퇴적층마다 결의 기울기·두께·색을 달리하고 세로 균열과 물길을 넣었다. 흙길에는 바람에 쌓인 모래가 자갈과 옛 바퀴 홈을 부분적으로 덮게 했다. 구간 표시선은 화면에서 차지하는 폭에 따라 밝기를 조절했다. [전후 비교](REVIEW.html#01-37-detail)
 - [38회 · 03:05](records/01/review/round-038/verified/race-332.webp)　뒷바퀴가 누른 홈과 미끄러지며 옆으로 민 모래를 따로 기록해 표면 기울기와 거칠기에 반영했다. 자갈 크기와 햇빛 방향에 맞춰 그늘을 넣고 사암의 균열 가장자리와 턱에 쌓인 모래를 드러냈다. [전후 비교](REVIEW.html#01-38-detail) [흙길과 사암 34→38회 비교](REVIEW.html#01-38-detail-road)
+- [39회 · 03:48](records/01/review/round-039/pace-ghost-4.webp)　멀리 있는 도로에서 한 픽셀이 덮는 범위와 깊이에 맞춰 그림자를 계산했다. 가까운 노면은 기존 방식을 유지했다. 개선한 렌더러로 차량 근접, 드리프트 추격, 사암 아치 통과를 각각 4.8초 촬영했다. [전후 비교](REVIEW.html#01-39-detail) [녹음](records/01/promo/sfx.mp3)
 
 **Xeno Siege**
 
@@ -64,6 +82,7 @@
 - [33회 · 02:39](records/02/evidence/round33/after-hiveworld-d-17.webp)　나무 밑동에서 우림 바닥까지 굽은 뿌리를 입체로 연결하고 젖은 나무껍질과 이끼, 잎맥의 광택을 구분했다. 모성의 알주머니 60개에 가는 맥과 기포를 감싸고 여왕의 맥동에 맞춰 안쪽에서 자홍빛이 번지게 했다. [전후 비교](REVIEW.html#02-33-detail) [알주머니의 잔맥 비교](REVIEW.html#02-33-detail-eggs)
 - [34회 · 02:53](records/02/evidence/round34/after-viridia-37.webp)　우림 매복 원에 잎맥과 발톱을, 모성 공격 원에 혈관과 여왕의 눈을 넣었다. 예고 범위에서만 바닥 반사를 낮추고 세 갈래 공격 경로에 짙은 테를 둘렀다. 모성 섬유 결을 지면에 고정하고 잔결의 반짝임을 줄이면서 맥동은 유지했다. [전후 비교](REVIEW.html#02-34-detail) [우림의 매복 예고 비교](REVIEW.html#02-34-detail-ambush)
 - [35회 · 03:03](records/02/evidence/round35/after-viridia-37.webp)　가까운 잎에 양쪽으로 갈라지는 잎맥과 빗방울을 입혔다. 젖은 뿌리의 껍질과 이끼, 갈색 흙의 결을 나누고 멀리서 반짝이는 작은 요철을 부드럽게 처리했다. 새 무늬 한 장은 우림을 그릴 때 생성해 공유한다. [전후 비교](REVIEW.html#02-35-detail)
+- [36회 · 03:48](records/02/evidence/round36/after-hiveworld-390x844.webp)　세로 화면의 조작부를 낮추고 지면 공격이 예고되면 카메라가 발밑을 내려다보도록 조정했다. 작은 화면에서는 여왕과 경고 원이 함께 보이도록 상단 표시를 줄였다. 지구의 교량 전투, 젖은 우림의 옆 돌진, 생체 모성의 여왕전을 5초씩 촬영했다. [전후 비교](REVIEW.html#02-36-detail) [모성 세로 화면 비교](REVIEW.html#02-36-detail-portrait) [녹음](records/02/promo/sfx.mp3)
 
 **Skybound**
 
@@ -73,6 +92,7 @@
 - [31회 · 02:31](records/03/evidence/031/turtle-garden.webp)　출발 섬 사과나무 옆에서 아기 하늘거북 Pebble을 만나 움직이는 등껍질 네 개를 건너 가족에게 데려다준다. 점프 거리를 조절하고 빗나가면 활공해 돌아온다. 절벽에서 첫 거북으로 직접 뛸 수도 있다. 꽃나무 정원에 도착하면 다음 비행에 Pebble이 따라온다. [전후 비교](REVIEW.html#03-31-detail) [녹음](records/03/evidence/031/hops.wav)
 - [32회 · 02:51](records/03/evidence/032/voyage-crew.webp)　빨간 줄무늬 비행선에 만나 둔 다섯 동료가 모인다. 지상에서 V 또는 여행 일지의 Skyship으로 탑승해 놓친 탐험을 선택하면 섬 위를 날아 글라이더로 내려선다. 기본 목적지 여덟 곳에 일지 도장 네 개를 모으면 등불 축제가 추가된다. [전후 비교](REVIEW.html#03-32-detail) [녹음](records/03/evidence/032/horn.wav)
 - [33회 · 03:02](records/03/evidence/033/escort-grove.webp)　비행선에서 Fly together를 누르면 만난 동료들이 함께 활공한다. 두 새가 날개 옆을 지키고 꽃여우는 꽃을 타며 거북과 구름고래는 위에서 헤엄친다. 함께 날 때만 하강을 1.34초 늘렸다. [전후 비교](REVIEW.html#03-33-detail) [녹음](records/03/evidence/033/rally.wav)
+- [34회 · 03:48](records/03/evidence/034/surge-surf.webp)　이륙 직후 Space나 Soar를 누르면 아기 구름고래가 물방울을 뿜고 날개가 바닷빛으로 변한다. 좌우 조향 속도를 유지한 채 활공이 길어져 고리를 직접 노릴 수 있다. 첫 항로에서 체험하고 종 네 개를 모으면 모든 항로에서 사용할 수 있다. [전후 비교](REVIEW.html#03-34-detail) [녹음](records/03/evidence/034/soar.wav)
 
 **Neon Walk**
 
@@ -82,6 +102,7 @@
 - [32회 · 02:28](records/04/survey/crossing032/crosswalk.webp)　중앙 교차로에 꽃우산과 종이등을 든 여우 행인을 더했다. 가까워지면 고개를 돌리고 길을 비킨다. 발걸음에 따라 등불이 흔들리고 젖은 길에는 장화가 만든 물결이 퍼진다. 우산 위 빗소리와 방울, 발소리는 여우를 따라 움직인다. [전후 비교](REVIEW.html#04-32-detail) [녹음](records/04/sound/crossing032.mp3)
 - [33회 · 02:46](records/04/survey/koi033/koi.webp)　카페와 야식집 사이 등줄 위에 잉어 깃발 세 마리를 달았다. 바람을 따라 꼬리가 휘고, 거리와 방향에 맞춰 두 깃발이 차례로 펄럭이는 소리가 난다. 거리 소품을 만드는 동안 셰이더도 준비해 진입 시간을 줄였다. [전후 비교](REVIEW.html#04-33-detail) [녹음](records/04/sound/silk033.mp3)
 - [34회 · 03:02](records/04/survey/fountain034/pour.webp)　남쪽 대숲 길에 등나무꽃과 연꽃이 핀 연못을 만들었다. 대나무 물받이가 물을 쏟으면 파문이 퍼진다. 돌에 닿는 소리가 나면 잎 아래 청개구리가 고개를 숙였다가 두 번 울고, 가까이 걷는 사람을 돌아본다. [전후 비교](REVIEW.html#04-34-detail) [녹음](records/04/sound/water034.mp3)
+- [35회 · 03:48](records/04/survey/petal035/sky.webp)　북쪽 운하의 밤배 위로 세 가지 빛깔의 꽃불이 피고 곡선을 그리며 사라진다. 부두를 걸으면 꽃불이 터진 위치에서 저음과 흩어지는 잔향이 거리만큼 늦게 들린다. [전후 비교](REVIEW.html#04-35-detail) [녹음](records/04/sound/canal035.mp3)
 
 **Prairie Freight**
 
@@ -93,16 +114,21 @@
 - [29회 · 02:37](records/05/evidence/29-receiver.webp)　왼쪽 공기통을 48분할 몸통과 둥근 양 끝 덮개로 다듬고 고정 띠의 볼트와 이음 리벳, 응축수 배수 밸브를 만들었다. 띠 아래 기름막, 배관의 산화, 상단 그을음과 배출구 물때를 구분했다. 앞쪽 공기관은 구리 급수관 바깥을 돌아가도록 고쳐 두 관의 겹침을 해소했다. 배경과 운송 규칙은 유지했다. [전후 비교](REVIEW.html#05-29-detail)
 - [30회 · 02:49](records/05/evidence/30-receiver.webp)　기존 Besley 글꼴을 바탕으로 EXPRESS 일곱 글자를 황동 입체 모형으로 만들었다. 보일러 곡면에 맞는 받침과 둥근 이중 테두리, 나사 홈을 더했다. 닦인 글자 앞면과 획 뿌리의 산화, 테두리 그을음과 나사 아래 기름 자국을 구분했다. 평면 글자 두 장과 별도 캔버스 텍스처를 없앴다. 배경과 운송 규칙은 유지했다. [전후 비교](REVIEW.html#05-30-detail)
 - [31회 · 03:03](records/05/evidence/31-receiver.webp)　운전실 양쪽에 둥근 황동 손잡이와 구리 고정 링을 달고 강철 지지대에 격자 발판 세 단을 고정했다. 손에 닿는 곳과 발판 앞단은 마찰로 닦인 광택을 내고 고정구의 산화, 안쪽의 기름막과 그을음을 구분했다. 배경과 운송 규칙은 유지했다. [전후 비교](REVIEW.html#05-31-detail)
+- [32회 · 03:51](records/05/evidence/32-motion.webp)　동륜 연결봉의 베어링에 둥근 테두리와 황동 급유구, 육각 강철 마개를 만들고 닦인 마찰면과 이음새의 기름막을 구분했다. 배경 배치를 유지하면서 카메라 밖 지형을 그리지 않도록 했다. 실제 게임으로 광산 출발 근접, 낮의 농장과 목교, 저녁 철교 운행을 촬영했다. [전후 비교](REVIEW.html#05-32-detail) [녹음](records/05/evidence/32-sfx.wav)
 
-**합본 크기**　공통 페이지를 포함해 54개 파일, 총 4,118,766바이트입니다. 12월 12일 합본(3,919,474바이트) 대비 +199,292바이트입니다. 가장 큰 파일은 `games/05/freight.js`(718,547바이트)입니다.
+**Second Hand**
+
+- [1회 · 04:05](records/06/progress/001-bell.webp)　10초 동안의 발걸음을 기록하는 시계공이 레버·발판·승강기를 분신과 나눠 작동하는 3D 퍼즐 20개를 제작했다. 마지막 톱니가 맞물리면 종이 울리고 도시의 시간이 흐른다.
+
+**합본 크기**　공통 페이지를 포함해 57개 파일, 총 4,817,145바이트입니다. 12월 12일 합본(3,919,474바이트) 대비 +897,671바이트입니다. 가장 큰 파일은 `games/05/freight.js`(720,448바이트)입니다.
 
 예상 다운로드는 이 기록을 갱신할 때 게임별 데이터 경고 화면에 표시할 값입니다. 게임 파일의 압축 전 크기를 올림해 표시하며, 네트워크 전송량은 압축과 캐시에 따라 달라집니다. 플레이 기록과 녹음은 배포에서 제외합니다.
 
-## 합본 검증 · 12월 13일 03:16:43 KST
+## 합본 검증 · 12월 13일 04:07:34 KST
 
-로컬 미리보기에서 가져온 54개 파일은 모두 배포 폴더의 파일과 바이트 단위로 일치했습니다. Chrome 158.0.8127.108에서 PC 화면(1280×720)과 터치 에뮬레이션 화면(390×844)으로 다섯 게임을 실행했습니다.
+로컬 미리보기에서 가져온 57개 파일은 모두 배포 폴더의 파일과 바이트 단위로 일치했습니다. Chrome 158.0.8127.108에서 PC 화면(1280×720)과 터치 에뮬레이션 화면(390×844)으로 게임 6개를 실행했습니다.
 
-- 첫 화면의 카드 여섯 장은 모두 비활성 상태입니다. 06 Second Hand는 예고 카드만 있으며 합본에는 다섯 게임이 들어 있습니다.
+- 첫 화면의 카드는 모두 비활성 상태입니다. 홍보 영상에서는 06 Second Hand의 예고 카드만 보여 줍니다.
 - 게임 주소를 직접 열면 예상 다운로드 용량이 표시됩니다. 확인 전에 돌아갔을 때 게임 본편 요청은 없었습니다.
 - 각 게임에서 첫 다운로드를 일부러 끊었습니다. 키보드로 다시 시도하자 게임이 한 번만 열렸고, 새로고침하면 용량을 다시 확인하기 전까지 본편 요청이 없었습니다.
 - 확인 후 각 게임의 시작 조작을 거쳐 플레이 화면이 표시됐습니다. 이 검사는 브라우저 에뮬레이션으로 진행했으며 실기기 성능은 기종에 따라 달라집니다.
@@ -111,9 +137,9 @@
 
 ### 합본에서 게임을 시작한 직후의 세로 화면
 
-| Orbit Rally | Xeno Siege | Skybound | Neon Walk | Prairie Freight |
-| --- | --- | --- | --- | --- |
-| ![Orbit Rally 세로 화면](portrait-01.webp) | ![Xeno Siege 세로 화면](portrait-02.webp) | ![Skybound 세로 화면](portrait-03.webp) | ![Neon Walk 세로 화면](portrait-04.webp) | ![Prairie Freight 세로 화면](portrait-05.webp) |
+| Orbit Rally | Xeno Siege | Skybound | Neon Walk | Prairie Freight | Second Hand |
+| --- | --- | --- | --- | --- | --- |
+| ![Orbit Rally 세로 화면](portrait-01.webp) | ![Xeno Siege 세로 화면](portrait-02.webp) | ![Skybound 세로 화면](portrait-03.webp) | ![Neon Walk 세로 화면](portrait-04.webp) | ![Prairie Freight 세로 화면](portrait-05.webp) | ![Second Hand 세로 화면](portrait-06.webp) |
 
 ## 장면과 재질 전후 비교
 
@@ -121,23 +147,31 @@
 
 회차를 선택하면 왼쪽에 수정 전, 오른쪽에 수정 후 화면이 열립니다. 2배 또는 4배로 확대한 다음 사진을 끌면 양쪽이 함께 이동합니다. 카메라 연출까지 달라진 장면은 같은 조작을 한 시점으로 비교했습니다.
 
-- **Orbit Rally**　[16회 휠과 타이어](REVIEW.html#01-16-detail) · [17회 차체 곡면과 후미등](REVIEW.html#01-17-detail) · [18회 사암의 침식](REVIEW.html#01-18-detail) · [19회 차체 도장과 PBR 광택](REVIEW.html#01-19-detail) · [20회 노면과 아치의 그림자](REVIEW.html#01-20-detail) · [21회 바퀴 그림자와 잔돌](REVIEW.html#01-21-detail) · [22회 산맥과 계곡 안개](REVIEW.html#01-22-detail) · [23회 역광과 유리 투과](REVIEW.html#01-23-detail) · [24회 결정의 굴절과 반사](REVIEW.html#01-24-detail) · [25회 결정에서 퍼지는 빛](REVIEW.html#01-25-detail) · [26회 결정을 통과한 햇빛](REVIEW.html#01-26-detail) · [27회 아치 그늘에서 부스트 빛을 받은 흙먼지](REVIEW.html#01-27-detail) · [28회 두 번째 게이트의 코너 표지판과 강판 가드레일](REVIEW.html#01-28-detail) · [29회 역광을 받는 게이트 트러스와 곡면 깃발](REVIEW.html#01-29-detail) · [30회 리어 윙 지지대와 입체 후미등](REVIEW.html#01-30-detail) · [31회 곡면 디퓨저와 배기구 안쪽의 금속 반사](REVIEW.html#01-31-detail) · [32회 320×568 드리프트 중 차체와 코너 안내](REVIEW.html#01-32-detail) · [33회 뒤 유리와 도장에 비치는 상층 구름](REVIEW.html#01-33-detail) · [34회 리어 윙 아래 트렁크 도장과 지붕 흡기구의 반사](REVIEW.html#01-34-detail) · [35회 아치 그늘의 흙길과 사암 퇴적결](REVIEW.html#01-35-detail) · [36회 아치 아래 잔자갈과 사암 침식](REVIEW.html#01-36-detail) · [37회 사암의 교차층리와 모래에 묻힌 바퀴 홈](REVIEW.html#01-37-detail) · [38회 타이어 자국과 모래](REVIEW.html#01-38-detail) · [38회 흙길과 사암 34→38회](REVIEW.html#01-38-detail-road)
-- **Xeno Siege**　[29회 다섯 전장의 빛과 그림자](REVIEW.html#02-29-detail) · [30회 가장 먼저 덮치는 괴수의 갑각 경고](REVIEW.html#02-30-detail) · [31회 돌진 중에도 보이는 공격자](REVIEW.html#02-31-detail) · [32회 고대 우림](REVIEW.html#02-32-detail) · [32회 생체 모성](REVIEW.html#02-32-detail-hiveworld) · [33회 우림의 뿌리](REVIEW.html#02-33-detail) · [33회 알주머니의 잔맥](REVIEW.html#02-33-detail-eggs) · [34회 모성의 공격 예고](REVIEW.html#02-34-detail) · [34회 우림의 매복 예고](REVIEW.html#02-34-detail-ambush) · [35회 우림의 젖은 뿌리와 빗방울 맺힌 잎맥](REVIEW.html#02-35-detail)
-- **Skybound**　[28회 아기 구름고래와 네 섬의 종](REVIEW.html#03-28-detail) · [29회 구름고래 구조와 공중 회전](REVIEW.html#03-29-detail) · [30회 휘파람과 새들의 동전 배달](REVIEW.html#03-30-detail) · [31회 아기 하늘거북의 집을 찾아서](REVIEW.html#03-31-detail) · [32회 다섯 동료와 함께 타는 비행선](REVIEW.html#03-32-detail) · [33회 동료 다섯과 함께 활공](REVIEW.html#03-33-detail)
-- **Neon Walk**　[29회 운하 옆 라멘집의 고양이 요리사](REVIEW.html#04-29-detail) · [30회 꽃등 사이를 지나는 밤배](REVIEW.html#04-30-detail) · [31회 발걸음을 따라 울리는 부두 오르골](REVIEW.html#04-31-detail) · [32회 꽃우산을 쓴 여우 행인](REVIEW.html#04-32-detail) · [33회 밤바람에 헤엄치는 잉어 깃발](REVIEW.html#04-33-detail) · [34회 대나무 물받이와 연잎 아래 청개구리](REVIEW.html#04-34-detail)
-- **Prairie Freight**　[10회 증기기관차의 구동부](REVIEW.html#05-10-detail) · [11회 목조 급수탑](REVIEW.html#05-11-detail) · [12회 금속 광택과 마모](REVIEW.html#05-12-detail) · [13회 탄수차와 화차 대차](REVIEW.html#05-13-detail) · [14회 승무원차와 표지등](REVIEW.html#05-14-detail) · [15회 화물과 황동 잠금쇠](REVIEW.html#05-15-detail) · [16회 운전실과 급수 호스](REVIEW.html#05-16-detail) · [17회 전조등과 연실 문](REVIEW.html#05-17-detail) · [18회 급행 기관차의 공기압축기와 황동 명판](REVIEW.html#05-18-detail) · [19회 나뭇잎에 가려졌던 기관차 왼쪽 구동부](REVIEW.html#05-19-detail) · [20회 열린 운전실 창과 황동 5번 표찰](REVIEW.html#05-20-detail) · [21회 보일러의 황동 급수 밸브와 연통 받침](REVIEW.html#05-21-detail) · [22회 철교 위 기관차의 연통과 배기 흐름](REVIEW.html#05-22-detail) · [24회 동륜과 함께 움직이는 증기 밸브 기구](REVIEW.html#05-24-detail) · [25회 동륜의 주물 바퀴살과 초승달 모양 균형추](REVIEW.html#05-25-detail) · [26회 연기실의 황동 명판과 리벳에 비친 저녁빛](REVIEW.html#05-26-detail) · [27회 앞바퀴 위 실린더의 구리 급유관과 황동 연결구](REVIEW.html#05-27-detail) · [28회 급행 공기압축기의 왕복 축과 두 가지 작동음](REVIEW.html#05-28-detail) · [29회 저녁빛을 받는 공기통의 황동 띠와 배수 밸브](REVIEW.html#05-29-detail) · [30회 보일러 양쪽의 황동 EXPRESS 입체 명판](REVIEW.html#05-30-detail) · [31회 운전실의 휘어진 황동 손잡이와 격자 발판](REVIEW.html#05-31-detail)
+- **Orbit Rally**　[16회 휠과 타이어](REVIEW.html#01-16-detail) · [17회 차체 곡면과 후미등](REVIEW.html#01-17-detail) · [18회 사암의 침식](REVIEW.html#01-18-detail) · [19회 차체 도장과 PBR 광택](REVIEW.html#01-19-detail) · [20회 노면과 아치의 그림자](REVIEW.html#01-20-detail) · [21회 바퀴 그림자와 잔돌](REVIEW.html#01-21-detail) · [22회 산맥과 계곡 안개](REVIEW.html#01-22-detail) · [23회 역광과 유리 투과](REVIEW.html#01-23-detail) · [24회 결정의 굴절과 반사](REVIEW.html#01-24-detail) · [25회 결정에서 퍼지는 빛](REVIEW.html#01-25-detail) · [26회 결정을 통과한 햇빛](REVIEW.html#01-26-detail) · [27회 아치 그늘에서 부스트 빛을 받은 흙먼지](REVIEW.html#01-27-detail) · [28회 두 번째 게이트의 코너 표지판과 강판 가드레일](REVIEW.html#01-28-detail) · [29회 역광을 받는 게이트 트러스와 곡면 깃발](REVIEW.html#01-29-detail) · [30회 리어 윙 지지대와 입체 후미등](REVIEW.html#01-30-detail) · [31회 곡면 디퓨저와 배기구 안쪽의 금속 반사](REVIEW.html#01-31-detail) · [32회 320×568 드리프트 중 차체와 코너 안내](REVIEW.html#01-32-detail) · [33회 뒤 유리와 도장에 비치는 상층 구름](REVIEW.html#01-33-detail) · [34회 리어 윙 아래 트렁크 도장과 지붕 흡기구의 반사](REVIEW.html#01-34-detail) · [35회 아치 그늘의 흙길과 사암 퇴적결](REVIEW.html#01-35-detail) · [36회 아치 아래 잔자갈과 사암 침식](REVIEW.html#01-36-detail) · [37회 사암의 교차층리와 모래에 묻힌 바퀴 홈](REVIEW.html#01-37-detail) · [38회 타이어 자국과 모래](REVIEW.html#01-38-detail) · [38회 흙길과 사암 34→38회](REVIEW.html#01-38-detail-road) · [39회 고속 주행 중 계측 게이트 그림자](REVIEW.html#01-39-detail)
+- **Xeno Siege**　[29회 다섯 전장의 빛과 그림자](REVIEW.html#02-29-detail) · [30회 가장 먼저 덮치는 괴수의 갑각 경고](REVIEW.html#02-30-detail) · [31회 돌진 중에도 보이는 공격자](REVIEW.html#02-31-detail) · [32회 고대 우림](REVIEW.html#02-32-detail) · [32회 생체 모성](REVIEW.html#02-32-detail-hiveworld) · [33회 우림의 뿌리](REVIEW.html#02-33-detail) · [33회 알주머니의 잔맥](REVIEW.html#02-33-detail-eggs) · [34회 모성의 공격 예고](REVIEW.html#02-34-detail) · [34회 우림의 매복 예고](REVIEW.html#02-34-detail-ambush) · [35회 우림의 젖은 뿌리와 빗방울 맺힌 잎맥](REVIEW.html#02-35-detail) · [36회 우림 세로 화면](REVIEW.html#02-36-detail) · [36회 모성 세로 화면](REVIEW.html#02-36-detail-portrait)
+- **Skybound**　[28회 아기 구름고래와 네 섬의 종](REVIEW.html#03-28-detail) · [29회 구름고래 구조와 공중 회전](REVIEW.html#03-29-detail) · [30회 휘파람과 새들의 동전 배달](REVIEW.html#03-30-detail) · [31회 아기 하늘거북의 집을 찾아서](REVIEW.html#03-31-detail) · [32회 다섯 동료와 함께 타는 비행선](REVIEW.html#03-32-detail) · [33회 동료 다섯과 함께 활공](REVIEW.html#03-33-detail) · [34회 아기 구름고래의 노래와 활공](REVIEW.html#03-34-detail)
+- **Neon Walk**　[29회 운하 옆 라멘집의 고양이 요리사](REVIEW.html#04-29-detail) · [30회 꽃등 사이를 지나는 밤배](REVIEW.html#04-30-detail) · [31회 발걸음을 따라 울리는 부두 오르골](REVIEW.html#04-31-detail) · [32회 꽃우산을 쓴 여우 행인](REVIEW.html#04-32-detail) · [33회 밤바람에 헤엄치는 잉어 깃발](REVIEW.html#04-33-detail) · [34회 대나무 물받이와 연잎 아래 청개구리](REVIEW.html#04-34-detail) · [35회 밤배를 따라 피는 꽃불](REVIEW.html#04-35-detail)
+- **Prairie Freight**　[10회 증기기관차의 구동부](REVIEW.html#05-10-detail) · [11회 목조 급수탑](REVIEW.html#05-11-detail) · [12회 금속 광택과 마모](REVIEW.html#05-12-detail) · [13회 탄수차와 화차 대차](REVIEW.html#05-13-detail) · [14회 승무원차와 표지등](REVIEW.html#05-14-detail) · [15회 화물과 황동 잠금쇠](REVIEW.html#05-15-detail) · [16회 운전실과 급수 호스](REVIEW.html#05-16-detail) · [17회 전조등과 연실 문](REVIEW.html#05-17-detail) · [18회 급행 기관차의 공기압축기와 황동 명판](REVIEW.html#05-18-detail) · [19회 나뭇잎에 가려졌던 기관차 왼쪽 구동부](REVIEW.html#05-19-detail) · [20회 열린 운전실 창과 황동 5번 표찰](REVIEW.html#05-20-detail) · [21회 보일러의 황동 급수 밸브와 연통 받침](REVIEW.html#05-21-detail) · [22회 철교 위 기관차의 연통과 배기 흐름](REVIEW.html#05-22-detail) · [24회 동륜과 함께 움직이는 증기 밸브 기구](REVIEW.html#05-24-detail) · [25회 동륜의 주물 바퀴살과 초승달 모양 균형추](REVIEW.html#05-25-detail) · [26회 연기실의 황동 명판과 리벳에 비친 저녁빛](REVIEW.html#05-26-detail) · [27회 앞바퀴 위 실린더의 구리 급유관과 황동 연결구](REVIEW.html#05-27-detail) · [28회 급행 공기압축기의 왕복 축과 두 가지 작동음](REVIEW.html#05-28-detail) · [29회 저녁빛을 받는 공기통의 황동 띠와 배수 밸브](REVIEW.html#05-29-detail) · [30회 보일러 양쪽의 황동 EXPRESS 입체 명판](REVIEW.html#05-30-detail) · [31회 운전실의 휘어진 황동 손잡이와 격자 발판](REVIEW.html#05-31-detail) · [32회 동륜 연결봉의 황동 급유구와 석양 철교 운행](REVIEW.html#05-32-detail)
+
+## Orbit Rally · 플레이 녹음
+
+[39회 고속 주행 중 계측 게이트 그림자](records/01/promo/sfx.mp3)
+
+## Xeno Siege · 플레이 녹음
+
+[36회 세로 화면의 지면 경고와 세 전장 홍보 영상](records/02/promo/sfx.mp3)
 
 ## Skybound · 플레이 녹음
 
-[28회 아기 구름고래와 네 섬의 종](records/03/evidence/028/bells.wav) · [29회 구름고래 구조와 공중 회전](records/03/evidence/029/swoop.wav) · [30회 휘파람과 새들의 동전 배달](records/03/evidence/030/whistle.wav) · [31회 아기 하늘거북의 집을 찾아서](records/03/evidence/031/hops.wav) · [32회 다섯 동료와 함께 타는 비행선](records/03/evidence/032/horn.wav) · [33회 동료 다섯과 함께 활공](records/03/evidence/033/rally.wav)
+[28회 아기 구름고래와 네 섬의 종](records/03/evidence/028/bells.wav) · [29회 구름고래 구조와 공중 회전](records/03/evidence/029/swoop.wav) · [30회 휘파람과 새들의 동전 배달](records/03/evidence/030/whistle.wav) · [31회 아기 하늘거북의 집을 찾아서](records/03/evidence/031/hops.wav) · [32회 다섯 동료와 함께 타는 비행선](records/03/evidence/032/horn.wav) · [33회 동료 다섯과 함께 활공](records/03/evidence/033/rally.wav) · [34회 아기 구름고래의 노래와 활공](records/03/evidence/034/soar.wav)
 
 ## Neon Walk · 플레이 녹음
 
-[3회 빗방울과 발소리](records/04/sound/final003.mp3) · [4회 북쪽 운하와 철교](records/04/sound/rail004.mp3) · [7회 벚나무 정원](records/04/sound/garden007walk.mp3) · [8회 대나무와 돌길](records/04/sound/compare008.mp3) · [9회 부두와 물가](records/04/sound/dock009.mp3) · [10회 야시장](records/04/sound/market010.mp3) · [11회 지붕 위 빗방울](records/04/sound/market011.mp3) · [13회 고양이 방울과 울음](records/04/sound/alley013.mp3) · [14회 가르랑거리는 고양이](records/04/sound/alley014.mp3) · [16회 에스프레소 머신](records/04/sound/coffee016.mp3) · [17회 차양 아래 빗소리](records/04/sound/shelter017.mp3) · [18회 오락실의 전자음](records/04/sound/arcade018.mp3) · [19회 자판기와 음료 캔](records/04/sound/soda019.mp3) · [21회 빗물받이의 쇳소리](records/04/sound/runoff021.mp3) · [22회 횡단보도에 남은 젖은 발자국](records/04/sound/steps022.mp3) · [23회 비 오는 골목의 레코드 가게](records/04/sound/hi023.mp3) · [24회 꽃집 처마의 빗방울](records/04/sound/petals024.mp3) · [26회 야시장의 고양이 찻주전자](records/04/sound/moon026.mp3) · [27회 운하 앞 해파리 풍경](records/04/sound/tide027.mp3) · [28회 운하를 떠가는 꽃등과 전철](records/04/sound/moonlight028.mp3) · [29회 운하 옆 라멘집의 고양이 요리사](records/04/sound/chef029.mp3) · [30회 꽃등 사이를 지나는 밤배](records/04/sound/cruise030.mp3) · [31회 발걸음을 따라 울리는 부두 오르골](records/04/sound/chimeWalk031.mp3) · [32회 꽃우산을 쓴 여우 행인](records/04/sound/crossing032.mp3) · [33회 밤바람에 헤엄치는 잉어 깃발](records/04/sound/silk033.mp3) · [34회 대나무 물받이와 연잎 아래 청개구리](records/04/sound/water034.mp3)
+[3회 빗방울과 발소리](records/04/sound/final003.mp3) · [4회 북쪽 운하와 철교](records/04/sound/rail004.mp3) · [7회 벚나무 정원](records/04/sound/garden007walk.mp3) · [8회 대나무와 돌길](records/04/sound/compare008.mp3) · [9회 부두와 물가](records/04/sound/dock009.mp3) · [10회 야시장](records/04/sound/market010.mp3) · [11회 지붕 위 빗방울](records/04/sound/market011.mp3) · [13회 고양이 방울과 울음](records/04/sound/alley013.mp3) · [14회 가르랑거리는 고양이](records/04/sound/alley014.mp3) · [16회 에스프레소 머신](records/04/sound/coffee016.mp3) · [17회 차양 아래 빗소리](records/04/sound/shelter017.mp3) · [18회 오락실의 전자음](records/04/sound/arcade018.mp3) · [19회 자판기와 음료 캔](records/04/sound/soda019.mp3) · [21회 빗물받이의 쇳소리](records/04/sound/runoff021.mp3) · [22회 횡단보도에 남은 젖은 발자국](records/04/sound/steps022.mp3) · [23회 비 오는 골목의 레코드 가게](records/04/sound/hi023.mp3) · [24회 꽃집 처마의 빗방울](records/04/sound/petals024.mp3) · [26회 야시장의 고양이 찻주전자](records/04/sound/moon026.mp3) · [27회 운하 앞 해파리 풍경](records/04/sound/tide027.mp3) · [28회 운하를 떠가는 꽃등과 전철](records/04/sound/moonlight028.mp3) · [29회 운하 옆 라멘집의 고양이 요리사](records/04/sound/chef029.mp3) · [30회 꽃등 사이를 지나는 밤배](records/04/sound/cruise030.mp3) · [31회 발걸음을 따라 울리는 부두 오르골](records/04/sound/chimeWalk031.mp3) · [32회 꽃우산을 쓴 여우 행인](records/04/sound/crossing032.mp3) · [33회 밤바람에 헤엄치는 잉어 깃발](records/04/sound/silk033.mp3) · [34회 대나무 물받이와 연잎 아래 청개구리](records/04/sound/water034.mp3) · [35회 밤배를 따라 피는 꽃불](records/04/sound/canal035.mp3)
 
 ## Prairie Freight · 플레이 녹음
 
-[28회 급행 공기압축기의 왕복 축과 두 가지 작동음](records/05/evidence/28-pump.wav)
+[28회 급행 공기압축기의 왕복 축과 두 가지 작동음](records/05/evidence/28-pump.wav) · [32회 동륜 연결봉의 황동 급유구와 석양 철교 운행](records/05/evidence/32-sfx.wav)
 
 ## 회차별 화면과 실행 결과
 
@@ -605,6 +639,18 @@
 
 **다음 점검**　실제 휴대전화에서 첫 화면과 첫 800m의 긴 프레임을 확인하고 작은 화면의 원거리 가림과 노면 밝기 변화를 구분한다.
 
+#### 39회 · 12/13 03:48
+
+멀리 있는 도로에서 한 픽셀이 덮는 범위와 깊이에 맞춰 그림자를 계산했다. 가까운 노면은 기존 방식을 유지했다. 개선한 렌더러로 차량 근접, 드리프트 추격, 사암 아치 통과를 각각 4.8초 촬영했다.
+
+![Orbit Rally 39회 플레이 화면](records/01/progress/039.webp)
+
+[화면 1280×720](records/01/progress/039.webp) · [변경 장면 보기](records/01/review/round-039/pace-ghost-4.webp) · [같은 구도에서 비교](REVIEW.html#01-39-detail) · [수정 전](records/01/review/round-039/gate-small-before.webp) · [수정 후](records/01/review/round-039/gate-small-after.webp) · [플레이 녹음 듣기](records/01/promo/sfx.mp3)
+
+**실행 확인**　768×432에서 고속 주행 중 원거리 밝기 차 10 초과가 전체 장면 2,646→1,995건, 도로만 표시하면 692→37건으로 줄었다. 일반 01:04.599, 드리프트 01:04.090 완주. 데스크톱과 터치 모의 5초씩 60fps. 무음 1080p 30fps 세 컷과 음향용 주행 상태 432프레임 일치. 공개 720,396바이트, 최대 646,439바이트.
+
+**다음 점검**　실제 휴대전화에서 다른 경사와 코너의 그림자를 점검하고 차량이 노면을 가리는 구간의 밝기 변화와 구분한다.
+
 [Orbit Rally 조작법 및 검증 메모](records/01/RESULT.md)
 
 
@@ -1040,6 +1086,20 @@
 
 **다음 점검**　최종 빌드 확정. 가로 터치 매복 경계의 밝기 차이는 146에서 144.5로 소폭 낮아졌고 세로에서는 하단 버튼이 경고 원 내부와 일부 겹친다. 실제 휴대전화 발열·입력 지연·프레임 속도와 Safari·Firefox, 배포 서버는 미검증이다.
 
+#### 36회 · 12/13 03:48
+
+세로 화면의 조작부를 낮추고 지면 공격이 예고되면 카메라가 발밑을 내려다보도록 조정했다. 작은 화면에서는 여왕과 경고 원이 함께 보이도록 상단 표시를 줄였다. 지구의 교량 전투, 젖은 우림의 옆 돌진, 생체 모성의 여왕전을 5초씩 촬영했다.
+
+![Xeno Siege 36회 플레이 화면](records/02/progress/036.webp)
+
+[화면 1280×720](records/02/progress/036.webp) · [변경 장면 보기](records/02/evidence/round36/after-hiveworld-390x844.webp) · [같은 조작 시점 비교](REVIEW.html#02-36-detail) · [수정 전](records/02/evidence/round36/before-viridia-390x844.webp) · [수정 후](records/02/evidence/round36/after-viridia-390x844.webp) · [플레이 녹음 듣기](records/02/promo/sfx.mp3)
+
+[모성 세로 화면 비교](REVIEW.html#02-36-detail-portrait) · [수정 전](records/02/evidence/round36/before-hiveworld-390x844.webp) · [수정 후](records/02/evidence/round36/after-hiveworld-390x844.webp)
+
+**실행 확인**　Chrome에서 같은 터치 입력과 시점으로 비교했다. 구도 조정 후 390×844에서 조작부와 겹친 경고 원 표본은 우림 16.85%→0.13%, 모성 14.24%→0.02%였다. 372쌍에서 체력·탄수·처치 수·경고가 일치했다. PC 47,600점, 가로 터치 45,700점, 세로 터치 47,150점으로 다섯 전장을 완주했고 자동 검사 64개를 통과했다. 공개 15개 파일 합계 973,807바이트, 최대 game.js 629,629바이트다. 무음 MP4 세 컷은 각 1920×1080, 30fps, 서로 다른 150프레임으로 확인했다.
+
+**다음 점검**　효과음 WAV에서 0초·6초·12초를 각 컷 시작에 맞춘다. 작은 세로 화면은 카메라 전환 초반에 경고와 버튼이 일부 겹친다. 실제 전화기에서의 손가락 가림·입력 지연과 Safari·Firefox는 미검증이다.
+
 [Xeno Siege 조작법 및 검증 메모](records/02/RESULT.md)
 
 
@@ -1444,6 +1504,18 @@ Sunwell Ruins 샘에 연잎을 탄 개구리 세 마리를 추가했다. 뛰는 
 **실행 확인**　Chrome PC와 터치에서 동료 다섯과 아홉 목적지에 각각 착륙했다. 다섯 화면에서 취소·재접속·두 여행자 분리와 단독 비행을 확인했다. 로직 92건 통과, 머리 중심 56,160개 투영 검사, 기본 완주와 재시작 성공. 최종 공개 6개 총 262,221바이트, 최대 172,186바이트다.
 
 **다음 점검**　최종본을 확정했다. 실제 휴대폰의 활공 성능, Safari·Firefox 호환성, Cloudflare 실전송량은 미측정이다.
+
+#### 34회 · 12/13 03:48
+
+이륙 직후 Space나 Soar를 누르면 아기 구름고래가 물방울을 뿜고 날개가 바닷빛으로 변한다. 좌우 조향 속도를 유지한 채 활공이 길어져 고리를 직접 노릴 수 있다. 첫 항로에서 체험하고 종 네 개를 모으면 모든 항로에서 사용할 수 있다.
+
+![Skybound 34회 플레이 화면](records/03/progress/034.webp)
+
+[화면 1280×720](records/03/progress/034.webp) · [변경 장면 보기](records/03/evidence/034/surge-surf.webp) · [같은 조작 시점 비교](REVIEW.html#03-34-detail) · [수정 전](records/03/evidence/034/old-surge-call.webp) · [수정 후](records/03/evidence/034/surge-call.webp) · [플레이 녹음 듣기](records/03/evidence/034/soar.wav)
+
+**실행 확인**　Chrome 실시간 비행에서 이륙 1.417초 뒤 조향해 3.114초에 고리 획득, 3.728초에 착륙했다. 다섯 화면에서 지연 조향과 복원, 두 여행자 저장, 96개 로직 검사와 완주를 확인했다. 공개 6개 총 263,305바이트. 1080p 30fps 무음 영상 세 컷 450프레임과 동기화한 효과음 세 개를 검증했다.
+
+**다음 점검**　실제 휴대폰 성능, Safari·Firefox 호환성과 Cloudflare 전송량은 미측정이다. 편집 시 같은 번호의 WAV를 영상 시작점에 맞추고 1.5초 추가 여운을 고려한다.
 
 [Skybound 조작법 및 검증 메모](records/03/RESULT.md)
 
@@ -1862,6 +1934,18 @@ C 키와 터치 Crouch로 고양이 눈높이까지 몸을 낮추고 조용히 �
 
 **다음 점검**　실물 휴대폰과 이어폰에서 물받이와 청개구리 소리가 구분되는지, 세로 화면에서 웅크린 채 움직일 때 연못 가장자리가 자연스럽게 보이는지 확인한다.
 
+#### 35회 · 12/13 03:48
+
+북쪽 운하의 밤배 위로 세 가지 빛깔의 꽃불이 피고 곡선을 그리며 사라진다. 부두를 걸으면 꽃불이 터진 위치에서 저음과 흩어지는 잔향이 거리만큼 늦게 들린다.
+
+![Neon Walk 35회 플레이 화면](records/04/progress/035.webp)
+
+[화면 1280×720](records/04/progress/035.webp) · [변경 장면 보기](records/04/survey/petal035/sky.webp) · [같은 구도에서 비교](REVIEW.html#04-35-detail) · [수정 전](records/04/survey/old035/sky.webp) · [수정 후](records/04/survey/petal035/sky.webp) · [플레이 녹음 듣기](records/04/sound/canal035.mp3)
+
+**실행 확인**　Chrome에서 같은 부두 구도로 비교해 첫 꽃불은 왼쪽이 5.92dB, 마지막은 오른쪽이 4.93dB 컸다. 44.24m를 45걸음으로 왕복했고 멀어진 뒤 추가 발음은 0회였다. 밤배 구간 평균 60.0fps, 공개 파일 1,047,110바이트다. 홍보용 1080p 30fps 무음 3컷은 각 5초이며 디코딩한 450프레임을 컷별로 검사했다.
+
+**다음 점검**　실물 휴대폰과 이어폰에서 운하의 저음과 잔향을 확인하고, 통합 편집에서는 밤배 장면의 큰 음량과 전환부를 조정한다.
+
 [Neon Walk 조작법 및 검증 메모](records/04/RESULT.md)
 
 
@@ -2243,7 +2327,40 @@ R로 대평원과 사암 절벽을 보는 전망 모드를 추가하고 지형 �
 
 **다음 점검**　최종 검증을 마쳤다. 실제 휴대전화와 장시간 운행 성능은 미검증이며 현재 한 편성의 단방향 순환 노선이다.
 
+#### 32회 · 12/13 03:51
+
+동륜 연결봉의 베어링에 둥근 테두리와 황동 급유구, 육각 강철 마개를 만들고 닦인 마찰면과 이음새의 기름막을 구분했다. 배경 배치를 유지하면서 카메라 밖 지형을 그리지 않도록 했다. 실제 게임으로 광산 출발 근접, 낮의 농장과 목교, 저녁 철교 운행을 촬영했다.
+
+![Prairie Freight 32회 플레이 화면](records/05/progress/032.webp)
+
+[화면 1280×720](records/05/progress/032.webp) · [변경 장면 보기](records/05/evidence/32-motion.webp) · [같은 구도에서 비교](REVIEW.html#05-32-detail) · [수정 전](records/05/evidence/32-motion-before.webp) · [수정 후](records/05/evidence/32-motion.webp) · [플레이 녹음 듣기](records/05/evidence/32-sfx.wav)
+
+**실행 확인**　같은 시점과 구도의 1080p 동륜 화면을 비교했다. 단위 검사 28종과 Chrome 운송·지도·저장 복원·터치 모의 시험을 통과했다. 네 건 정산 후 $808이었다. RTX 4060에서 720p 강변 주행 평균 삼각형은 12.38% 줄고 평균 59.66fps를 유지했다. 공개 파일 6개 800,723바이트, 최대 freight.js 720,448바이트, Brotli 합계 228,184바이트다. 무음 H.264 세 컷은 각 1080p 30fps 5초이며 서로 다른 150프레임을 확인했다. 게임 효과음 12초를 별도로 추출했다.
+
+**다음 점검**　통합 편집에서 컷별 기적 시점과 원음을 맞춘다. 실제 휴대전화의 장시간 성능과 배포 전송량은 미검증이다.
+
 [Prairie Freight 조작법 및 검증 메모](records/05/RESULT.md)
+
+
+<a id="game-06"></a>
+
+### 06 · Second Hand
+
+과거의 자신과 함께 시계탑을 재가동하는 시간 복제 퍼즐
+
+#### 1회 · 12/13 04:05
+
+10초 동안의 발걸음을 기록하는 시계공이 레버·발판·승강기를 분신과 나눠 작동하는 3D 퍼즐 20개를 제작했다. 마지막 톱니가 맞물리면 종이 울리고 도시의 시간이 흐른다.
+
+![Second Hand 1회 플레이 화면](records/06/progress/001.webp)
+
+[화면 1280×720](records/06/progress/001.webp) · [변경 장면 보기](records/06/progress/001-bell.webp)
+
+**실행 확인**　Chrome에서 데스크톱과 가로·세로 터치로 각각 20개 방을 완주했다. 마지막 방은 일반 속도로도 두 번 풀어 종루와 엔딩, 음향 출력을 확인했다.
+
+**다음 점검**　실제 휴대폰에서 발판 터치 정확도를 확인하고 첫 플레이어의 방별 풀이 시간으로 후반 난도를 조정한다.
+
+[Second Hand 조작법 및 검증 메모](records/06/RESULT.md)
 
 ---
 

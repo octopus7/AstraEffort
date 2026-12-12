@@ -69,10 +69,11 @@ export function drawHUD({ctx:c,run,width:w,height:h,touch,project,aimX,aimY,targ
   // On a short two-row display the boss gauge fits between the map
   // title and pause controls. A third row would cover the boss itself.
   const topBoss=boss&&smallRow&&w>=472
+  const shortCore=port&&h<670&&boss&&area
   const sideAlert=boss&&(wide||topBoss)
   const slim=sideAlert&&w/u<1060
   const raidX=sideAlert?edge+px(slim?119:170):cx
-  const raidY=px(boss&&!sideAlert?gate?252:239:narrow&&!raid&&!boss?97:wide?109:smallRow?153:185)
+  const raidY=px(shortCore?214:boss&&!sideAlert?gate?252:239:narrow&&!raid&&!boss?97:wide?109:smallRow?153:185)
   const overlap=boss?.kind==='x'&&incoming?.urgent
   const wispAlert=incoming&&!raid&&!danger&&!boss
   const meleeAlert=melee&&!raid&&!boss
@@ -353,8 +354,8 @@ export function drawHUD({ctx:c,run,width:w,height:h,touch,project,aimX,aimY,targ
     for(let j=1;j<=2;j++)box(offset+len*j/3,y+px(28),px(1.6),px(5),dark)
   }
   if(boss){
-    const bx=cx-px(160),by=topBoss?top:px(wide?79:157),wild=boss.hp<boss.full*.5
-    const short=topBoss||wide&&h/u<650
+    const bx=cx-px(160),by=topBoss?top:px(wide?79:shortCore?151:157),wild=boss.hp<boss.full*.5
+    const short=shortCore||topBoss||wide&&h/u<650
     const warn=boss.warn>0,wall=run.sweep,safe=gate?.inside
     bevel(bx,by,px(320),px(wall?short?55:69:short?36:49),px(8),dark)
     text(boss.name.toUpperCase()+(wild?'  II':''),bx+px(14),by+px(short?12:17),short?18:20,white)

@@ -739,6 +739,26 @@ const patina=`
         base*=.88+.32*draw;
         oil*=.56;rub=.95-.22*bearing;
       }
+      if(region==PF_LINK){
+        float r=length(vec2(end,p.y));
+        float seal=1.-smoothstep(.004,.028,abs(r-.114+.007*grain));
+        float streak=(1.-smoothstep(.004,.041,end+.014*grain))*smoothstep(.069,.16,p.y);
+        float shoulder=1.-smoothstep(.006,.039,abs(end-.186));
+        oil=.06+.63*seal+.56*streak+.33*shoulder*marks.r;
+        joint=.39*seal+.32*shoulder;
+        oxide=.26*trails*bearing;
+        if(kind==3){
+          base*=1.24;
+          rub=.7+.17*grain;oil*=.51;
+        }else if(kind==4){
+          float wipe=1.-smoothstep(.003,.017,abs(r-.139));
+          rub=.87-.42*bearing+.44*wipe;
+          oil*=.6;
+        }else if(end>.21){
+          rub=.13+.32*cut.a;
+          oil+=.15*(1.-smoothstep(.01,.029,abs(p.y)));
+        }
+      }
     }
     // The surfaces of brass and copper dull in recesses. Paint survives on sheltered faces.
     if(kind==3||kind==5){

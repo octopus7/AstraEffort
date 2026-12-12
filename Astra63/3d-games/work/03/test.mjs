@@ -19,6 +19,7 @@ import {board,leap,ferry} from './src/ride.js'
 import {whistle,carrying} from './src/flock.js'
 import {atShell,alight,trailStart,shellPos,charge,springOff,drift,aim} from './src/turtles.js'
 import {canBoard,voyages,manifest,passengers,course,arrive,deck,duration as shipTime,invite,voyagePhase} from './src/airship.js'
+import {canSing,withCalf} from './src/game.js'
 test('all four bell cues work over the full timing prompt at sparse and fast frame rates',()=>{
   for(const dt of [1/144,1/60,1/30,.06,.09])for(const delay of [.1,.2,.74,1.32]){
     const r=board()
@@ -67,6 +68,58 @@ test('the two capes save different bells and only the selected journey resets',(
   assert.equal(journeys(get).choose(1).saved.bells,15)
 })
 const idle={x:0,y:0,jump:false,held:false}
+function takeOff(p,bells=0){
+  const s=Object.assign(newRun(),{x:p.x,y:p.y,z:p.z,yaw:p.yaw,island:p.id,bells,sights:+!!bells})
+  update(s,idle,1/90)
+  assert.equal(s.flight.to,p.to)
+  return s
+}
+test('the visiting calf lends a song on the first route, four bells unlock all 16 approaches',()=>{
+  assert.equal(canSing(newRun()),false)
+  for(const p of pads){
+    const s=takeOff(p,3)
+    assert.equal(withCalf(s),p===pads[0])
+    s.found.add(1)
+    assert.equal(canSing(s),false)
+    s.bells=15
+    assert.equal(canSing(s),true)
+    s.flightTime=p.duration*.66
+    assert.equal(canSing(s),false)
+  }
+})
+test('a fresh call buys time to bank after the original landing on either side, once per crossing',()=>{
+  for(const p of pads)for(const dt of [1/90,1/144]){
+    const s=takeOff(p,15),events=[]
+    const origin=s.elapsed
+    for(let i=0;i<1000&&s.flight;i++){
+      const t=s.elapsed-origin
+      update(s,{...idle,jump:t>.2&&t<1.25&&i%4===0,x:t>p.duration+.2?p.side:0},dt,e=>events.push(e))
+      assert.ok(Number.isFinite(s.x+s.y+s.z+s.vx+s.vy+s.vz))
+    }
+    assert.ok(s.elapsed-origin>p.duration+1.8&&s.elapsed-origin<p.duration+3.8)
+    assert.deepEqual(events.filter(k=>['whale','ring','land'].includes(k)),['whale','ring','land'])
+    assert.ok(s.ground&&!s.flight&&s.island===p.to&&dist(s,trace(p,1))<1e-6)
+    assert.ok(s.rings.has(p.ring)&&!s.found.size&&!s.falls)
+  }
+})
+test('holding jump or tapping too late never extends a normal flight or awards the ring',()=>{
+  for(const p of pads){
+    const s=takeOff(p,15),events=[]
+    for(let i=0;i<230&&s.flight;i++)update(s,{...idle,held:true,jump:i===Math.ceil(p.duration*90*.67)},1/90,e=>events.push(e))
+    assert.ok(!events.includes('whale')&&!s.rings.size&&s.ground)
+    assert.ok(Math.abs(s.elapsed-1/90-p.duration)<.012)
+  }
+})
+test('a mid-song reload keeps the companion and checkpoint while dropping temporary lift',()=>{
+  const s=takeOff(pads[0],15)
+  s.shells=4
+  for(let i=0;i<100;i++)update(s,{...idle,jump:i===20},1/90)
+  assert.equal(s.flight.swell,1)
+  const restored=unpack(pack(s))
+  assert.deepEqual([restored.bells,restored.shells,restored.island],[15,4,0])
+  assert.ok(restored.ground&&!restored.flight&&!restored.rings.size&&!restored.falls)
+  assert.equal(dist(restored,newRun()),0)
+})
 test('all four shell jumps accept the visible cue over different drift phases and frame rates',()=>{
   for(const dt of [1/144,1/60,1/30,.06,.09])for(const offset of [0,.17,.31])for(let j=0;j<8;j++){
     const r=trailStart(0,j*11.1)

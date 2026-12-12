@@ -23,7 +23,7 @@ try{
     window.step=()=>{t=t?t+60:performance.now();const f=queue;queue=[];for(const cb of f)cb(t)}
   })
   const tick=()=>page.evaluate(()=>window.step())
-  const snap=async label=>{await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:dir+id+'-'+label+'.png'})}
+  const snap=async label=>{if(!process.argv.includes('--brief')){await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:dir+id+'-'+label+'.png'})}}
   const select=async s=>{
     const node=page.locator(s)
     if(!phone)return node.click()
