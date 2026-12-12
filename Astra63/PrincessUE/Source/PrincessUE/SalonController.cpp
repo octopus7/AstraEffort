@@ -19,7 +19,7 @@ namespace Story
 
 bool USalonSave::IsValidSave() const
 {
-    if(!Look.Valid()||Day<1||uint32(Season)>=4||uint32(Hour)>=4||uint32(Hearts)>5)return false;
+    if(!Look.Valid()||Day<1||uint32(Season)>=4||uint32(Hour)>=4||Sky>ESalonSky::Snow||uint32(Hearts)>5)return false;
     for(auto& D:Diary)if(uint32(D.Season)>=4||uint32(D.Suit)>=12||D.Day<1||D.Day>=Day)return false;
     return true;
 }
@@ -79,6 +79,7 @@ void ASalonController::Refresh()
     Stage->Full=Data->Full;
     Stage->Still=Data->Still;
     Stage->Hour=Data->Hour;
+    Stage->Sky=Data->Sky;
     Stage->Frame=Menu==EMenu::Wardrobe?Frame::Fitting:Menu==EMenu::Poses?Frame::Poses:
         Menu==EMenu::Mouth?Frame::Mouth:Menu==EMenu::Brows?Frame::Brows:Frame::Main;
     Stage->Display(Preview,Data->Season,Shown,EditingPose()||Menu==EMenu::Wardrobe);
@@ -187,6 +188,11 @@ void ASalonController::Choose(const FString& Action)
     else if(Menu==EMenu::Calendar && Action.StartsWith(TEXT("Hour")) && Index<4)
     {
         Data->Hour=Index;
+        Commit=true;
+    }
+    else if(Menu==EMenu::Calendar && Action.StartsWith(TEXT("Sky")) && Index<=int(ESalonSky::Snow))
+    {
+        Data->Sky=ESalonSky(Index);
         Commit=true;
     }
     else if(Menu==EMenu::Calendar && Action.StartsWith(TEXT("Season")) && Index<4)

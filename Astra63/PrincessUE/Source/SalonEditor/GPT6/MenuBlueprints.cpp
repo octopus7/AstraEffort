@@ -117,19 +117,22 @@ void ImportCalendar()
 {
     FMenuPage P(TEXT("Calendar"));
     P.Dim();
-    P.Dialog(0,0,500,566,TEXT("계절과 시간"));
+    P.Dialog(0,0,542,624,TEXT("계절과 날씨"));
     for(int I=0;I<4;I++)
     {
-        const float X=I%2?109:-109,Y=I<2?-115:33;
+        const float X=I%2?119:-119,Y=I<2?-147:-11;
         const auto Id=Numbered(TEXT("Season"),I);
-        P.Button(Id,TEXT("Tile0"),X,Y,210,142);
-        P.Art(Numbered(TEXT("Medal"),I),Id,X,Y-16,95,95);
-        P.Text(TEXT("Label_")+Id,TEXT(""),X,Y+42,184,15);
+        P.Button(Id,TEXT("Tile0"),X,Y,230,130);
+        P.Art(Numbered(TEXT("Medal"),I),Id,X,Y-16,87,87);
+        P.Text(TEXT("Label_")+Id,TEXT(""),X,Y+38,184,15);
     }
-    P.Text(TEXT("LightLabel"),TEXT("시간대"),0,130,300,14);
+    P.Text(TEXT("LightLabel"),TEXT("시간대"),0,78,300,14);
     for(int I=0;I<4;I++)
-        P.Pick(Numbered(TEXT("Hour"),I),TEXT(""),(I-1.5f)*110,176,108,49,13,false,true);
-    P.Text(TEXT("Hint"),TEXT(""),0,226,430,12);
+        P.Pick(Numbered(TEXT("Hour"),I),TEXT(""),(I-1.5f)*119,118,116,46,13,false,true);
+    P.Text(TEXT("SkyLabel"),TEXT("날씨"),0,166,300,14);
+    for(int I=0;I<5;I++)
+        P.Pick(Numbered(TEXT("Sky"),I),TEXT(""),(I-2)*95,206,93,46,13,false,true);
+    P.Text(TEXT("Hint"),TEXT(""),0,255,464,12);
     P.Finish();
 }
 

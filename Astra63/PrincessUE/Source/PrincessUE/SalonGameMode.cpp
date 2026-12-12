@@ -21,11 +21,11 @@ void ASalonGameMode::StartPlay()
         auto* PC=GetWorld()->GetFirstPlayerController();
         PC->bAutoManageActiveCameraTarget=false;
         PC->SetViewTarget(Stage);
-        const bool All[]={true,true,true,true};
-        Stage->Display(FLook{},1,All,false);
         if(FParse::Param(FCommandLine::Get(),TEXT("SalonPreview")))
         {
             Stage->Still=true;
+            const bool All[]={true,true,true,true};
+            Stage->Display(FLook{},1,All,false);
             FTimerHandle H;
             GetWorldTimerManager().SetTimer(H,[]{
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Parlor.png"),false,false);

@@ -19,7 +19,7 @@ import architecture as original
 from architecture import Bay, UNIT
 from architecture_curtains import Drapery
 from architecture_floor import RX, RY, CURVE, oak, tapestry
-from decor import surface, ball, box, rod
+from decor import surface, ball, box, rod, lathe
 from mesh import rgb, g, smooth
 
 PI = np.pi
@@ -80,9 +80,11 @@ def wall_paint():
     filigree = brocade()
     h,w = filigree.shape
     y,x = np.mgrid[0:8*h,0:4*w]
-    high = np.roll(filigree, 3, 0)
-    field = 249. - 24*filigree + 14*(high-filigree)
-    tone = np.stack([field+1+5*filigree,field-2,field-5-5*filigree],-1)
+    # Embossing has a narrow lit upper edge and a broader cast shadow.
+    light = np.roll(filigree, (-4,-2), (0,1))
+    shadow = np.roll(filigree, (5,3), (0,1))
+    field = 245. - 26*filigree + 34*light - 26*shadow
+    tone = np.stack([field+3+10*filigree,field-1,field-5-13*filigree],-1)
     tone = np.tile(tone,(8,4,1))
     tone += (1.7*np.cos(x*.178)+.95*np.sin(2.78*x))[:,:,None]
     # High frequency detail is filtered at image creation for the first mip.
@@ -94,25 +96,63 @@ def embroider():
     """Gilt-edged blue-grey silk with a repeating chain of small buds."""
     w,h = 512,2048
     y,x = np.mgrid[0:h,0:w]
-    band = 1-smooth(.083,.089,(w-1-x)/w)
+    band = 1-smooth(.109,.117,(w-1-x)/w)
     motif = brocade()
-    cloth = motif[(y*4)%448,(x*2)%320]
+    cloth = motif[(y*3)%448,(x*2)%320]
     filaments = 1.55*np.cos(x*1.78)+1.55*np.sin(y*2.51)
-    tone = 252 - cloth*16 + filaments
+    tone = 249 - cloth*25 + 12*(np.roll(cloth,-2,0)-np.roll(cloth,2,0)) + filaments
     color = tone[...,None]*[1,.99,.965]
-    color = mesh.mix(color, np.array([135,173,186])+filaments[...,None], band)
-    for px, thick, c in [(454,2,'b0834a'), (461,1,'e0c9a3'), (469,2,'896444'),
+    color = mesh.mix(color, np.array([99,144,166])+filaments[...,None], band)
+    for px, thick, c in [(444,2,'bc935d'), (451,2,'f5d898'), (458,2,'fff2d8'), (469,2,'896444'),
                          (474,1,'efd19a'), (501,2,'f3d897'), (505,1,'a37344'), (507,4,'fff0d7')]:
         color[:,px-thick:px+thick] = rgb(c)
     img = Image.fromarray(np.clip(color,0,255).astype('uint8'))
     pen = ImageDraw.Draw(img)
     for v in range(0,h,51):
+        pen.polygon([(463,v+2),(468,v+14),(463,v+26),(458,v+14)],'#efd191')
+        pen.ellipse((461,v+31,466,v+37),'#fff3da')
         pen.line([(487,v),(497,v+12),(487,v+24),(478,v+12),(487,v)],'#fae1b5',2)
         pen.ellipse((483,v+8,491,v+16),'#f5e7c6')
         pen.line([(487,v+24),(487,v+51)],'#edd5a9',2)
         pen.polygon([(487,v+40),(477,v+35),(477,v+29),(485,v+31)],'#e9cc90')
         pen.polygon([(487,v+47),(497,v+42),(497,v+36),(489,v+38)],'#ffe9c1')
+    # The same threadwork runs along the scalloped hem and the swag.
+    for x0 in range(0,449,56):
+        pen.arc((x0-28,86,x0+28,126),0,180,'#ba9562',3)
+        pen.arc((x0-28,80,x0+28,120),0,180,'#fff0cc',3)
+        for side in [-1,1]:
+            pen.polygon([(x0,114),(x0+side*18,96),(x0+side*13,107)],'#cdac72')
+            pen.polygon([(x0,110),(x0+side*10,81),(x0+side*3,93)],'#e3c594')
+        pen.ellipse((x0-3,75,x0+3,81),'#c19a5c')
+        pen.ellipse((x0-4,108,x0+4,116),'#ffefc8')
     mesh.texture('LyonSilk',np.asarray(img))
+
+
+def cornice(bay):
+    """Continuous mitred cove above the doors, with a dentil course."""
+    # Coordinate u=.9*d puts the cut at x=0, including on projecting lips.
+    def course(name,profile):
+        z,d,col = zip(*profile)
+        d=np.asarray(d)[:,None]
+        u=np.column_stack([.9*d, np.full_like(d,4.90*UNIT)])
+        c=np.stack([rgb(value) for value in col])[:,None,:]
+        surface(name,bay.p(u,np.asarray(z)[:,None],d),c,flip=bay.side<0)
+    course('Crown moulding',[
+        (3.61,0,'806853'),(3.622,.058,'987b5e'),(3.64,.075,'e4c9a6'),
+        (3.655,.064,'c1a381'),(3.674,.065,'9f856c'),(3.714,.077,'715843'),
+        (3.719,.119,'97836a'),(3.743,.135,'efdbb8'),(3.753,.122,'a69275'),
+        (3.779,.136,'c8ad86'),(3.818,.153,'e1ccaa'),(3.846,.19,'cebb9b'),
+        (3.854,.205,'8f7557'),(3.862,.236,'b79e7e'),(3.889,.24,'eddabd'),
+        (3.908,.226,'a08868'),(3.948,.246,'d7c5a4'),(3.984,.312,'c6af88'),
+        (4,.342,'8d785e')])
+    course('Antique gilt | cornice',[
+        (3.635,.075,'714828'),(3.644,.084,'e1b571'),(3.652,.079,'ffe1a2'),
+        (3.658,.064,'8f6036')])
+    course('Antique gilt | ceiling',[
+        (3.999,.357,'997746'),(3.986,.369,'dfba7c'),(3.987,.382,'eec789'),
+        (3.999,.392,'946434')])
+    for u in np.arange(.132,4.9*UNIT-.024,.076):
+        bay.solid('Crown moulding',u-.024,u+.024,3.666,3.72,.107,.041,'dbbf98')
 
 
 def panel_detail(bay,left,right):
@@ -122,11 +162,14 @@ def panel_detail(bay,left,right):
         a = left+(right-left)*i/count+.151
         b = left+(right-left)*(i+1)/count-.151
         top = (3.51 if left<.1 else 3.64)-.085
-        u,z = np.meshgrid(np.linspace(a,b,18), np.linspace(1.09,top,27))
-        shade = (1.09-.16*g(z-4.,.80)-.14*g(u,.34)
+        # Denser sampling beside the narrow bevels, sparse on the flat field.
+        xs=np.r_[a,a+.018,np.linspace(a+.052,b-.052,14),b-.018,b]
+        zs=np.r_[1.09,1.126,np.linspace(1.19,top-.10,23),top-.036,top]
+        u,z = np.meshgrid(xs,zs)
+        shade = (1.09-.19*g(z-4.,.80)-.14*g(u,.34)
                  -.21*g(u-1.90*UNIT,.24)*g(z-1.,2)
-                 -.10*g(u-a,.024)-.10*g(u-b,.024)
-                 -.06*g(z-top,.075)-.09*g(z-1.09,.075))
+                 -.12*g(u-a,.03)-.10*g(u-b,.03)
+                 -.115*g(z-top,.085)-.09*g(z-1.09,.075))
         # The short panels at the apex share the same pattern repeat length.
         uv = np.stack([.5+(u-(a+b)/2)/1.091, (top-z)/2.56],-1)
         surface('Damask | French silk',bay.p(u,z,.002),shade[...,None]*rgb(base),
@@ -135,6 +178,18 @@ def panel_detail(bay,left,right):
             bay.relief('Antique gilt | sprigs', at, 1.096, sign, .013, 1)
         bay.mould('Antique gilt | wainscot',a-.026,b+.026,.284,.709,.003,
                   .015,'cea56f',.008,True)
+        bay.mould('Boiserie | inner bevel',a+.004,b-.004,.314,.679,.002,
+                  .020,'cebaa0',.009)
+        # Small gilt fans cut flush into the lower corners.
+        for at,sign in [(a,1),(b,-1)]:
+            along,across=np.meshgrid(np.linspace(.005,.107,9),[-1.,0.,1.])
+            width=.013*np.sin(PI*along/.108)
+            for angle in [.22,.785,1.35]:
+                dx=along*np.cos(angle)+across*width*np.sin(angle)
+                dy=along*np.sin(angle)-across*width*np.cos(angle)
+                p=bay.p(at+sign*(.03+dx),.653-dy,.006+width*(1-across**2)*.42)
+                surface('Antique gilt | wainscot',p,rgb('cfa36a')*(1.-.22*across[...,None]),
+                        flip=bay.side*sign<0)
     for h,r in [(.156,.004),(.872,.006),(.915,.004),(3.734,.007),(3.863,.008)]:
         rod('Antique gilt | reeding',bay.p(left,h,.065),bay.p(right,h,.065),r,'c19258',9)
 
@@ -179,11 +234,13 @@ def canopy(bay):
         return u,h,d,arch
     t,q = np.meshgrid(np.linspace(0,1,121),np.linspace(0,1,58))
     u,h,d,arch = coords(t,q)
-    folds = (.924+.15*np.cos(7*PI*q+1.7*arch)
-             -.13*np.sin(7*PI*q+1.7*arch)
-             -.13*g(q-.992,.028)+.049*arch)
-    c = mesh.mix('8ca2ad','dde0d8',.13+.31*arch+.10*q)
-    surface(name,bay.p(u,h,d),c*folds[...,None],flip=bay.side>0)
+    phase=7*PI*q+1.7*arch
+    folds = (.938+.115*np.cos(phase)-.086*np.sin(phase)
+             -.034*np.cos(2*phase+.9)-.13*g(q-.992,.028)+.055*arch)
+    c = mesh.mix('63819b','c7d9df',.19+.32*arch+.11*q)
+    uv=np.stack([.025+.81*t,.035+.335*(1-q)],-1)
+    surface(name,bay.p(u,h,d),c*folds[...,None],flip=bay.side>0,
+            uv=uv,paint='LyonSilk')
     for level,width,col in [(.93,.012,'d6b376'),(.952,.004,'fff2bf'),(.993,.023,'c39b5a'),(1.002,.006,'f6d596')]:
         t,q = np.meshgrid(np.linspace(0,1,121),[level-width,level])
         u,h,d,arch = coords(t,q)
@@ -192,11 +249,16 @@ def canopy(bay):
         t = i/48
         u,h,d,arch = coords(t,1.)
         accent = (i%4==0)
-        length = .052 if accent else .021
+        length = .057 if accent else .026+.014*(i%2)
         p = bay.p(u,h-length,d)
         rod('Antique gilt | drops',p,bay.p(u,h,d),.0035,'dcc18f',6)
         ball('Antique gilt | drops',p,[.011,.011,.020] if accent else [.007,.007,.009],
              'f4ddaa' if accent else 'ccb081',8,5)
+        if accent:
+            lathe(name,p-[0,0,.078],[(0,.017),(.006,.020),(.049,.010),(.064,.006)],
+                  '7c9db2',10)
+            lathe('Antique gilt | drops',p-[0,0,.077],
+                  [(0,.019),(.008,.021),(.011,.019)],'efc581',10)
     for u in [.5,2.855]:
         # A gathered rosette and small pearl on each shoulder.
         for i in range(8):
@@ -213,6 +275,7 @@ def shell():
     for side,split in [(-1,WEST),(1,EAST)]:
         bay=Bay(side)
         bay.room()
+        cornice(bay)
         panel_detail(bay,0,.60*UNIT)
         panel_detail(bay,1.90*UNIT,4.90*UNIT)
         glass(bay,LEFT,split,-.01,True)
@@ -233,8 +296,15 @@ def shell():
             v,u=pos.shape[:2]
             s,t=np.meshgrid(np.linspace(0,1,u),np.linspace(0,1,v))
             uv=np.stack([s,t],-1)
-            tint = c + smooth(.92,.95,s)[...,None]*18
+            # The canopy shades the pleats underneath. The stripe on the
+            # sash and its gilt stitching share the voile's wind deformation.
+            tint = c*(1-.23*smooth(.80,.97,t))[...,None]+smooth(.90,.95,s)[...,None]*12
             groups['LyonSilk'].append((pos,n,tint,uv,indices))
+            for h0,h1,col in [(.17,.83,'7895a7'),(.21,.28,'ffd694'),(.72,.79,'ffd694')]:
+                a,b=np.meshgrid(np.linspace(0,1,27),[h0,h1])
+                z=1.10+.13*(1-a)**1.6+.083*b
+                p,_,_=drape.coord(a,z,.012+.008*np.sin(PI*b),True)
+                surface(drape.name,p,rgb(col)*(.87+.17*a[...,None]),flip=drape.reverse)
         canopy(bay)
     box('Ceiling',[0,1.25,4.025],[10,8.5,.05],'d7c5a7')
 
@@ -268,16 +338,8 @@ def savonnerie(w,h):
 
 
 def ambient(x,y):
-    """Only static occlusion and diffuse falloff. UE handles the sun and Elise."""
-    shade = .45*g(x+1.57,.56)*g(y-1.36,.58)+.20*g(x-1.90,.61)*g(y-1.48,.55)
-    shade += .37*g(x-1.395,.40)*g(y-.737,.38)
-    shade += .29*g(x+1.646,.79)*g(y-3.24,.55)
-    shade += .33*g(x-2.05,.74)*g(y-3.03,.62)
-    for dx,dy in [(-1.46,1.233),(-1.85,1.622)]:
-        for sign in [-1,1]:
-            shade += .24*g(x-dx-.21*sign,.115)*g(y-dy-.22*sign,.109)
-    shade += .25*g(x+2.28,.65)*g(y-2.83,.57)
-    shade += .37*g(5.4-y-.9*abs(x)-.045,.125)
+    """Shade only permanent walls here. Furniture occlusion follows its visibility in UE."""
+    shade = .37*g(5.4-y-.9*abs(x)-.045,.125)
     shade += .35*g(abs(x)-1.785,.23)*g(y-3.52,.18)
     return np.clip(.985+.075*g(x-.06,1.85)*g(y-2,1.93)-shade,.42,1.10)
 

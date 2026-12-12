@@ -1,4 +1,4 @@
-// Verify the 22 unmodified -SalonReview -SalonLight captures. Requires sharp.
+// Verify the 22 season and five transition captures from -SalonReview -SalonLight. Requires sharp.
 // node Tools/VerifyLight.cjs [Saved/GameSeasons] [--size=1920x1080] [--sheet]
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), sharp = require('sharp');
@@ -11,6 +11,7 @@ const seasons = ['Spring', 'Summer', 'Autumn', 'Winter'];
 const hours = ['Morning', 'Day', 'Sunset', 'Night'];
 const grid = seasons.flatMap(s => hours.map(h => s+h));
 const all = [...grid, 'Calendar', 'Fire1', 'Fire2', 'Petals1', 'Petals2', 'Classic'];
+const transitions = path.join(path.dirname(input),path.basename(input).replace(/Seasons$/, 'Transitions'));
 const shot = id => path.join(input, id+'.png');
 
 // Fractions of the full-body frame, with a margin around hair and dress.
@@ -52,8 +53,8 @@ function difference(a,b,rects) {
     return {mae:total/count, fraction:changed/count};
 }
 
-async function read(id) {
-    const {data, info} = await sharp(shot(id)).toColourspace('srgb').removeAlpha().raw().toBuffer({resolveWithObject:true});
+async function read(id, source=input) {
+    const {data, info} = await sharp(path.join(source,id+'.png')).toColourspace('srgb').removeAlpha().raw().toBuffer({resolveWithObject:true});
     if (!width) {
         width=info.width; height=info.height;
         assert(width>=960 && width*9===height*16, 'Expected 16:9 captures at 960x540 or higher');
@@ -115,6 +116,15 @@ async function verify() {
         console.log(name,'ROI MAE',diff.mae.toFixed(2),'pixels changing by >=16',(100*diff.fraction).toFixed(3)+'%');
         expect(diff.fraction>min,name+' lacks visible movement inside its region');
     }
+    const levels=[];
+    for (const id of ['Day','Mid','Night','Empty','Still']) {
+        const pixels=await read(id,transitions);
+        levels.push(stats(pixels,sides).mean);
+        if(id==='Still')expect(difference(await read('WinterNight'),pixels,sides).mae<3,'Reduced motion night mismatch');
+        if(id==='Empty')expect(difference(await read('WinterSunset'),pixels,sides).mae>6,'Hiding the furniture had little effect');
+    }
+    console.log('Winter day, transition and night luma',levels.slice(0,3).map(v=>v.toFixed(1)).join('/'));
+    expect(levels[0]>levels[1]+3 && levels[1]>levels[2]+3,'Expected a visible transition between day and night');
     if (args.includes('--sheet')) await sheet();
     assert(!checks.length,checks.join('\n'));
     console.log('SALON_LIGHT_IMAGES_OK');

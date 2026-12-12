@@ -24,6 +24,7 @@ public:
     UPROPERTY() int32 Day=1;
     UPROPERTY() int32 Season=1;
     UPROPERTY() int32 Hour=1;
+    UPROPERTY() ESalonSky Sky=ESalonSky::Seasonal;
     UPROPERTY() int32 Hearts=1;
     UPROPERTY() bool Talked=false;
     UPROPERTY() bool Sound=false;
@@ -99,7 +100,10 @@ private:
     int32 MatrixFrame=0;
     int32 GpuSamples=0;
     double GpuMilliseconds=0;
+    double SkyMilliseconds[4]{};
+    int SkySamples[4]{};
     void RunMatrix();
     void RunLightReview(float Dt);
+    void RunWeatherReview(float Dt);
 #endif
 };

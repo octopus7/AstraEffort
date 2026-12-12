@@ -192,14 +192,21 @@ static void ImportMesh(const FString& Name,USkeleton* Rig,bool IsDecor=false)
     Save(Mesh);
 }
 
-void ImportDecor()
+void ImportDecor(bool FurnishingsOnly)
 {
     TArray<FString> Assets;
     if(!FFileHelper::LoadFileToStringArray(Assets,*(FPaths::ProjectSavedDir()/TEXT("Decor/Import/assets.txt")))||Assets.Num()!=15)
         UE_LOG(LogTemp,Fatal,TEXT("Generate all three GLB sets and run node Tools/Decor.cjs"));
     CreateDecorMaterials();
-    for(const FString& Name:Assets)ImportMesh(Name,nullptr,true);
-    UE_LOG(LogTemp,Display,TEXT("DECOR_IMPORTED %d layers"),Assets.Num());
+    int32 Imported=0;
+    for(const FString& Name:Assets)
+    {
+        if(FurnishingsOnly&&Name!=TEXT("Furniture")&&Name!=TEXT("Hearthlight")&&Name!=TEXT("Architecture")
+           &&!Name.StartsWith(TEXT("Dressing")))continue;
+        ImportMesh(Name,nullptr,true);
+        ++Imported;
+    }
+    UE_LOG(LogTemp,Display,TEXT("DECOR_IMPORTED %d layers"),Imported);
 }
 
 void ImportModels()

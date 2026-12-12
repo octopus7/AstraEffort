@@ -27,6 +27,8 @@ function save(name,groups){
 }
 function style(region,name){
   if(region==='Garden'){
+    if(name==='Garden | Lantern panes')return 29;
+    if(name==='Garden | Mountain ridges')return 30;
     if(/Far wood|summer clouds/i.test(name))return 12;
     if(/Fountain water/i.test(name))return 13;
     if(/Palace glazing/i.test(name))return 14;
@@ -34,6 +36,10 @@ function style(region,name){
     return 10;
   }
   if(/^Glazing/i.test(name))return 15;
+  if(name==='Reading lamp | shade')return 25;
+  if(name==='Reading lamp | metal')return 26;
+  if(name==='Reading lamp | bulb')return 27;
+  if(name==='Hearth | hot coals')return 28;
   if(/Oak/i.test(name))return 1;
   if(/Aubusson/i.test(name))return 2;
   if(/brass|candlesticks|minute hand/i.test(name))return 5;
@@ -90,7 +96,12 @@ function convert(folder,file,name){
   }
   const maps=(doc.images||[]).map(i=>{
     const buff=Buffer.from(bytes(i.bufferView));
-    const key='Studio_'+crypto.createHash('sha256').update(buff).digest('hex').slice(0,13);
+    // Preserve the original package references when repainting architecture.
+    // Other images deduplicate by content.
+    const fixed=folder==='Architecture'&&file==='Common'?{
+      Oak:'326c9e5055091',Aubusson:'28a0aff62da9a',FleurDamask:'5cb06370771cc',LyonSilk:'57563c480f014'
+    }[i.name]:null;
+    const key='Studio_'+(fixed||crypto.createHash('sha256').update(buff).digest('hex').slice(0,13));
     fs.writeFileSync(path.join(out,key+(i.mimeType==='image/png'?'.png':'.jpg')),buff);
     return key;
   });
@@ -111,6 +122,20 @@ function convert(folder,file,name){
     if(process.argv.includes('--verbose'))console.log(id,m.name);
   }
   if(name==='Spring')butterflies(groups);
+  if(folder==='Garden'){
+    // World-space rain sits between the glazing, the terrace and the middle
+    // distance. Solid foliage and window hardware occlude the two layers.
+    const sheets=[];
+    for(const [y,w] of [[6.1,6.4],[10.7,9.6]]){
+      const v=[];
+      for(let j=0;j<4;j++){
+        const u=j%2,z=j>>1;
+        v.push(100*y,(u-.5)*200*w,610*z,-1,0,0,1,1,1,u,1-z,0,0,0,0,0);
+      }
+      sheets.push({v:new Float32Array(v),idx:Uint32Array.from([0,2,1,2,3,1])});
+    }
+    groups.set('31/White',sheets);
+  }
   save(name,groups);
 }
 // Each effect occupies real scene space and gets occluded by nearby geometry.
@@ -136,17 +161,22 @@ function effects(name,build){
 effects('Hearthlight',quad=>{
   // The fire follows the slanted brass grate behind the table.
   const f=(k,x,h,w,z,d=0)=>quad(k,2.59514+.74317*x-.6691*d,2.60102-.66910*x-.74317*d,z,w,h,.74317,-.66910);
-  f(16,0,.88,1.19,.399,.07);
+  f(16,0,.88,1.19,.399,.023);
   for(let i=0;i<12;i++){
     const t=(i/11-.5)*.62,h=(.245+.36*rand())*(1-.8*Math.abs(t));
-    f(17,t,h,.13+rand()*.158,.19+h*.5,.085+i*.003);
+    f(17,t,h,.13+rand()*.158,.19+h*.5,.035+i*.0015);
   }
-  for(let i=0;i<20;i++)f(18,rand()*.53-.265,.018,.009,.21+i*.024,.12);
+  for(let i=0;i<20;i++)f(18,rand()*.53-.265,.018,.009,.21+i*.024,.064);
   for(const [x,y,z] of [[2.134006,3.016199,1.937],[2.203864,2.953304,1.978],[2.273722,2.890408,1.937]]){
     quad(19,x,y,z+.035,.25,.25,.74317,-.66910);
     quad(20,x,y-.003,z+.025,.032,.066,.74317,-.66910);
   }
   for(let i=0;i<3;i++)quad(21,1.194+(i-1)*.018,.777+i*.001,.835,.089,.166);
+  quad(19,-2.094035,2.185,1.735,.64,.58);
+  for(let i=0;i<44;i++){
+    const d=.011+rand()**2*.019;
+    quad(23,-1.06-rand()*1.08,.82+rand()*1.17,.78+rand()*1.44,d,d);
+  }
 });
 effects('Sunbeams',quad=>{
   for(const side of [-1,1]){

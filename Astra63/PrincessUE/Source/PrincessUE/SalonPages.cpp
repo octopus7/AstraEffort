@@ -67,6 +67,8 @@ void ASalonController::DrawPage()
     using namespace Labels;
     bool En=Data->English;
     const int S=Data->Season;
+    const TCHAR* Skies[][5]={{TEXT("자동"),TEXT("맑음"),TEXT("흐림"),TEXT("비"),TEXT("눈")},
+                             {TEXT("Auto"),TEXT("Clear"),TEXT("Cloudy"),TEXT("Rain"),TEXT("Snow")}};
     auto Date=[&](int SeasonId,int Day){
         return (En?FString::Printf(TEXT("%s · Day %d"),Season[En][SeasonId],Day):FString::Printf(TEXT("%s %d일"),Season[En][SeasonId],Day));
     };
@@ -90,7 +92,7 @@ void ASalonController::DrawPage()
             L->SetFont(Font);
             if(auto* Slot=Cast<UCanvasPanelSlot>(L->Slot))Slot->SetSize(FVector2D(106,En?40:26));
         }
-        Caption(TEXT("Weather"),Weather[En][S]);
+        Caption(TEXT("Weather"),Data->Sky==ESalonSky::Seasonal?Weather[En][S]:Skies[En][int(Data->Sky)]);
         Caption(TEXT("Elise"),En?TEXT("Elise"):TEXT("엘리제"));
         Caption(TEXT("Label_Poses"),En?TEXT("Poses"):TEXT("포즈"));
         for(int I=0;I<5;I++)if(auto* W=Find(Item(TEXT("Heart"),I)))W->SetRenderOpacity(I<Data->Hearts?1.f:.21f);
@@ -158,13 +160,15 @@ void ASalonController::DrawPage()
     }
     if(Menu==EMenu::Calendar)
     {
-        Title(TEXT("계절과 시간"),TEXT("Season & Time"));
+        Title(TEXT("계절과 날씨"),TEXT("Season & Weather"));
         const TCHAR* Hours[][4]={{TEXT("아침"),TEXT("낮"),TEXT("노을"),TEXT("밤")},
                                  {TEXT("Morning"),TEXT("Day"),TEXT("Sunset"),TEXT("Night")}};
         Caption(TEXT("LightLabel"),En?TEXT("Time of day"):TEXT("시간대"));
         for(int I=0;I<4;I++)Select(Item(TEXT("Hour"),I),Hours[En][I],Data->Hour==I,true);
         for(int I=0;I<4;I++)Select(Item(TEXT("Season"),I),Season[En][I],S==I);
-        Hint(TEXT("날짜와 입고 있는 옷은 그대로 유지돼요."),TEXT("Your day and outfit stay the same."));
+        Caption(TEXT("SkyLabel"),En?TEXT("Weather"):TEXT("날씨"));
+        for(int I=0;I<5;I++)Select(Item(TEXT("Sky"),I),Skies[En][I],int(Data->Sky)==I,true);
+        Hint(TEXT("자동을 고르면 계절에 맞춰 날씨가 바뀌어요."),TEXT("Auto follows the season."));
     }
     if(Menu==EMenu::Tomorrow)
     {

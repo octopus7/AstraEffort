@@ -119,6 +119,125 @@ def ornamental_hardware():
     g.o(0,0,.151,.016,'b14b56',h=.012)
 
 
+def reading_lamp():
+    """A brass sconce fixed to the projecting centre stile of the library."""
+    lamp = Frame('Reading lamp | metal',LIBRARY([-.954,-.39,1.738]),LIBRARY.yaw)
+    brass,bronze,light = 'b58143','6a4130','f3cc7e'
+    # The fluted backplate, rose screw and scrolled arm are visible below the skirt.
+    for y,r,c in [(.302,.059,bronze),(.291,.054,brass),(.278,.044,bronze),(.27,.035,light)]:
+        lamp.o(0,y,-.278,r,c,v=.016,h=r*1.93,s=16)
+    for k in [-1,1]:
+        lamp.o(0,.265,-.278+k*.069,.009,GOLD)
+        lamp.o(0,.288,-.278+k*.113,.015,brass,h=.021)
+    arm = [[0,.283,-.279],[0,.209,-.312],[0,.12,-.343],
+           [0,.044,-.327],[0,0,-.264],[0,0,-.211]]
+    lamp.pipe(arm,[.019,.013,.009,.011,.013,.016],brass,axis=(1,0,0),s=12)
+    lamp.pipe(np.array(arm)+[0,-.009,.007],.003,light,axis=(1,0,0),s=6)
+    lamp.pipe([[0,.167,-.329],[0,.135,-.255],[0,.174,-.235],
+               [0,.187,-.261],[0,.16,-.265]],.006,GOLD,axis=(1,0,0))
+    lamp.lathe(0,0,0,[(-.259,.016),(-.241,.023),(-.223,.034),(-.213,.028),
+                        (-.195,.014),(-.189,.034),(-.181,.031),(-.175,.038),(-.152,.025),
+                        (-.139,.051),(-.13,.052),(-.121,.031),(-.086,.026)],brass)
+    for h,r in [(-.218,.034),(-.184,.035),(-.135,.054),(-.113,.031)]:
+        lamp.lathe(0,0,h,[(0,r),(.005,r)],light)
+    lamp.o(0,0,-.225,.024,'24635e',v=.033,h=.019)
+    lamp.group('Reading lamp | bulb').o(0,0,-.051,.056,CREAM,h=.066,s=20)
+    # Eight scalloped gores with narrow silk pleats and dark brass piping.
+    phi = np.linspace(0,2*pi,145)[None,:]
+    v = np.linspace(0,1,13)[:,None]
+    flutes = np.cos(phi*32)
+    scallop = .5-.5*np.cos(8*phi)
+    r = .086+.091*(1-v)**1.64 + (.002+.002*(1-v))*flutes + .009*scallop
+    z = -.097+.204*v-.024*scallop*(1-v)**2
+    xyz = np.stack((r*np.cos(phi),r*np.sin(phi),z),-1)
+    silk = mix('f5c890','fce8c3',np.sin(.25+v*pi*.91)**2)
+    value = .91+.062*flutes+.047*np.sin(phi)-.085*np.cos(phi*8)**9
+    lamp.group('Reading lamp | shade').surf(xyz,silk*value[...,None],twoside=True)
+    for ring in [0,-1]:
+        loop = xyz[ring]
+        lamp.pipe(loop,.0047,brass,axis=(0,0,1),s=6,count=len(loop))
+        lamp.pipe(loop+[0,0,.007 if ring==0 else -.007],.0022,light,
+                  axis=(0,0,1),s=5,count=len(loop))
+    for k in range(8):
+        lamp.pipe(xyz[:,18*k],.0021,GOLD,s=5,count=13)
+        end = xyz[0,18*k+9]
+        lamp.o(*end,.006,light,s=7)
+        lamp.o(*(end-[0,0,.012]),.005,'ecd1a2',h=.009,s=8)
+        if k%2==0:
+            lamp.rod((0,0,.118),xyz[-1,18*k],.0025,brass,6)
+    lamp.lathe(0,0,.11,[(0,.017),(.006,.022),(.009,.012),(.015,.009)],GOLD)
+    lamp.o(0,0,.137,.013,brass,h=.019)
+    # A fine ball chain hanging from the socket, tipped in green enamel.
+    lamp.rod((.025,0,-.117),(.078,0,-.136),.004,brass)
+    lamp.rod((.078,0,-.136),(.078,0,-.315),.0017,brass,6)
+    for k in range(11):
+        lamp.o(.078,0,-.137-.016*k,.0035,light,s=5)
+    lamp.o(.078,0,-.304,.009,GOLD)
+    lamp.o(.078,0,-.32,.009,'317569',h=.014)
+
+
+def hearth():
+    # A pair of charred logs lip the projecting grate. Keep the crest uneven,
+    # so the glowing gaps can break up the bottom of the translucent flame.
+    f = MANTEL.group('Hearth | banked logs')
+    embers = MANTEL.group('Hearth | hot coals')
+    rng = random.Random(3811)
+    for a,b,r in [((.32,-.044,.202),(.832,-.041,.277),.032),
+                  ((.736,-.046,.194),(1.103,-.037,.232),.034),
+                  ((.941,-.044,.23),(.798,-.046,.312),.026)]:
+        p,q = np.array(a),np.array(b)
+        f.rod(p,q,r,'39252a',14,.91*r)
+        d = unit(q-p)
+        up = unit(np.cross([0,-1,0],d))
+        if up[2] < 0:
+            up *= -1
+        for k in range(7):
+            u = -.92+.35*k
+            offset = r*(np.sin(u)*up+np.cos(u)*np.array([0,-1,0]))
+            pts = np.linspace(p,q,7)+offset+rng.uniform(-.003,.003)*up
+            f.pipe(pts,.0038,rng.choice(['2b1d21','4d2c27','71402e']),s=5,count=len(pts))
+        for i in range(9):
+            t = rng.uniform(0,.93)
+            start = p*(1-t)+q*t+[0,-.977*r,rng.uniform(-.007,.016)]
+            end = start+d*rng.uniform(.018,.051)
+            embers.pipe([start,(start+end)*.5+rng.uniform(-.006,.006)*up,end],
+                        [.0008,.003,.0007],rng.choice(['db5420','ee6823','fd9f39']),s=5,count=5)
+    for i in range(66):
+        x = rng.uniform(.358,1.052)
+        z = rng.uniform(.113,.183)+.019*sin(26*x)
+        r = rng.uniform(.008,.029)
+        f.o(x,-.047,z,r,'3c2827',v=r*.69,h=r*.64,s=6)
+        embers.o(x,-.051-r*.64,z+.005,r*.72,
+                 rng.choice(['e44516','ef711b','ba3013','ffc14c']),v=r*.26,h=r*.33,s=6)
+    hot = mesh.PARTS.pop(embers.name)
+    return hot
+
+
+def table_contacts():
+    # Occlusion painted directly into the radial grid of the tabletop. This
+    # moves with the furniture when the room and rug are switched off.
+    name = 'Tea | rosewood gueridon'
+    points,c = next((p,clr) for p,_,clr,_,_ in mesh.PARTS[name]['Ink'] if p.shape==(29,73,3))
+    pos = points*mesh.SCALE
+    x = pos[...,0]-TABLE.origin[0]
+    y = -pos[...,2]-TABLE.origin[1]
+    for ox,oy,r in [(-.201,.04,.086),(-.116,-.151,.076),(.061,.01,.10),(-.04,.161,.04)]:
+        q = ((x-ox)/r)**2+((y-oy)/r)**2
+        c *= (1-.45*np.exp(-.76*q*q)-.15*np.exp(-.61*q))[...,None]
+
+
+def dish(f,x,y,z,r):
+    # Discrete lip, foot and gilt line. A capped gold cylinder would cover the
+    # ivory well of the saucer and make the cup look detached from the china.
+    f.lathe(x,y,z,[(0,.69*r),(.005,.90*r),(.012,r),(.014,.986*r),
+                   (.010,.76*r),(.008,.5*r)],'f8e4ca',40)
+    a = np.linspace(0,2*pi,49)
+    for size,dz in [(.986,.013),(.805,.011)]:
+        f.pipe(np.stack((x+size*r*np.cos(a),y+size*r*np.sin(a),a*0+z+dz),-1),
+               .0014,GOLD,axis=(0,0,1),s=5,count=49)
+    f.lathe(x,y,z+.008,[(0,.48*r),(.0015,.395*r)],'a58262',32)
+
+
 def shawl():
     # A scalloped throw over the far arm. Lengthwise tension varies at each fold.
     f = CHAIR
@@ -179,9 +298,8 @@ def quill():
 def teacup(season):
     f = TABLE.group('Porcelain | gilt rim')
     x,y,z = -.201,.04,.661
-    f.lathe(x,y,z,[(0,.066),(.004,.082),(.009,.092),(.013,.091),(.009,.07),(.008,.050)],CREAM,40)
-    f.lathe(x,y,z+.0125,[(0,.091),(.0017,.091)],GOLD,40)
-    f.lathe(x,y,z+.014,[(0,.043),(.002,.04)],'b79d80',32)
+    dish(f,x,y,z,.092)
+    f.lathe(x,y,z+.009,[(0,.033),(.008,.029)],'d6bb92',28)
     if season == 1:
         f.lathe(x,y,z+.016,[(0,.035),(.013,.038),(.025,.033),(.124,.046),(.128,.046)],'cd7b3b',28)
         for dz in [.017,.139]:
@@ -216,8 +334,8 @@ def teacup(season):
 def pastry(season):
     f = TABLE
     x,y,z = -.116,-.151,.661
-    f.lathe(x,y,z,[(0,.06),(.007,.079),(.012,.082),(.013,.078),(.009,.049)],'ebe4d3',32)
-    f.lathe(x,y,z+.012,[(0,.081),(.002,.081)],GOLD,32)
+    dish(f,x,y,z,.082)
+    z -= .0045
     for layer,c in enumerate(['bd6664','dbb979','b56839','744137']):
         if layer != season:
             continue
@@ -436,12 +554,17 @@ def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     clock()
     source_furniture()
+    table_contacts()
+    reading_lamp()
+    hot = hearth()
     ornamental_hardware()
     shawl()
     quill()
     summer = bouquet_base()
     export('Common')
     for i,name in enumerate(SEASONS):
+        if name == 'Winter':
+            mesh.PARTS['Hearth | hot coals'] = hot
         teacup(i)
         pastry(i)
         bouquet(i,summer)

@@ -9,6 +9,7 @@
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionPixelNormalWS.h"
@@ -166,6 +167,13 @@ static UMaterial* Master(const FString& Kind)
         Bounce->OutputType=CMOT_Float3;
         Input(Bounce,TEXT("Albedo"),Shader);
         Input(Bounce,TEXT("Studio"),Param(TEXT("StageLight"),FLinearColor(1,1,0),-890,-751));
+        Input(Bounce,TEXT("DayMix"),Param(TEXT("DayMix"),FLinearColor(0,1,0),-890,-954));
+        Input(Bounce,TEXT("Weather"),Param(TEXT("Weather"),FLinearColor::Black,-890,-1153));
+        auto* Region=Node.operator()<UMaterialExpressionScalarParameter>(-557,-834);
+        Region->ParameterName=TEXT("Part");
+        Region->DefaultValue=Kind==TEXT("Skin")?1.f:Kind==TEXT("Iris")?2.f:Kind==TEXT("Brow")?3.f:
+                             Kind==TEXT("Ribbon")?4.f:Kind==TEXT("Smile")?5.f:0.f;
+        Input(Bounce,TEXT("Part"),Region);
         Input(Bounce,TEXT("SurfaceNormal"),Node.operator()<UMaterialExpressionPixelNormalWS>(-580,-288));
         Input(Bounce,TEXT("EyeDir"),Node.operator()<UMaterialExpressionCameraVectorWS>(-580,-455));
         Input(Bounce,TEXT("LocationCM"),Node.operator()<UMaterialExpressionWorldPosition>(-585,-594));
@@ -183,6 +191,13 @@ static UMaterial* Master(const FString& Kind)
 void RelightCharacter()
 {
     for(auto* Kind:{TEXT("Skin"),TEXT("Paint"),TEXT("Brow"),TEXT("Iris"),TEXT("Ribbon"),TEXT("Smile")})Master(Kind);
+    // The braid and hair share a material instance independent of skin and clothing.
+    if(auto* Hair=LoadObject<UMaterialInstanceConstant>(nullptr,TEXT("/Game/Salon/Materials/Instances/MI_Paint_Princess_5.MI_Paint_Princess_5")))
+    {
+        Hair->SetScalarParameterValueEditorOnly(TEXT("Part"),6.f);
+        Hair->PostEditChange();
+        Save(Hair);
+    }
 }
 
 UMaterialInterface* Surface(const FString& Kind, const FString& Paint)
@@ -192,6 +207,7 @@ UMaterialInterface* Surface(const FString& Kind, const FString& Paint)
     if (auto* Mat = Cache.FindRef(Key)) return Mat;
     UMaterialInstanceConstant* Instance=NewAsset<UMaterialInstanceConstant>(TEXT("Materials/Instances"),Key);
     Instance->SetParentEditorOnly(Master(Kind));
+    if(Kind==TEXT("Paint")&&Paint==TEXT("Princess_5"))Instance->SetScalarParameterValueEditorOnly(TEXT("Part"),6.f);
     Instance->SetTextureParameterValueEditorOnly(TEXT("Paint"),Texture(Paint));
     Instance->PostEditChange();
     Save(Instance);

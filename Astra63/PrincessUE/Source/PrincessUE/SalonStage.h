@@ -4,6 +4,10 @@
 #include "GameFramework/Actor.h"
 #include "SalonStage.generated.h"
 
+// Seasonal keeps the original petals, fireflies, leaves and winter flurries.
+UENUM()
+enum class ESalonSky : uint8 { Seasonal, Clear, Cloudy, Rain, Snow };
+
 USTRUCT()
 struct FLook
 {
@@ -61,12 +65,15 @@ public:
     virtual void CalcCamera(float Seconds, FMinimalViewInfo& Out) override;
     void Display(const FLook& Next, int32 SeasonIndex, const bool* Shown, bool ForceActor);
     void PreparePortraitStudio();
+    FVector GetLightMix() const { return LightMix; }
+    FVector GetWeatherMix() const { return WeatherMix; }
     double Angle=0, Zoom=1;
     bool Full=false;
     UPROPERTY(EditAnywhere, Category="Salon|Light",meta=(ClampMin="0",ClampMax="3",ToolTip="0 Morning, 1 Day, 2 Sunset, 3 Night"))
     int32 Hour=1;
     UPROPERTY(EditAnywhere, Category="Salon|Light",meta=(ClampMin="0",ClampMax="3",ToolTip="0 Spring, 1 Summer, 2 Autumn, 3 Winter"))
     int32 PreviewSeason=1;
+    UPROPERTY(EditAnywhere, Category="Salon|Light") ESalonSky Sky=ESalonSky::Seasonal;
     UPROPERTY(EditAnywhere, Category="Salon|Light") bool Still=false;
     virtual void OnConstruction(const FTransform& Transform) override;
     enum class EFrame { Main, Fitting, Poses, Mouth, Brows };
@@ -84,6 +91,18 @@ private:
     void DressRoom(int32 SeasonIndex, const bool* Shown);
     void SetHand();
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SeasonParticles;
+    void BlendLight(float DeltaSeconds);
+    void BlendWeather(float DeltaSeconds);
+    void ApplyLightParameter(FName Parameter, const FVector& Value);
+    // Cloud opacity, rain and snowfall are independently blended with the current sky.
+    FVector WeatherMix=FVector::ZeroVector, WeatherOrigin=FVector::ZeroVector, WeatherTarget=FVector::ZeroVector;
+    float WeatherProgress=1;
+    ESalonSky LastSky=ESalonSky::Seasonal;
+    bool ShowRoom=true, ShowGarden=true;
+    void UpdatePrecipitation();
+    // RGB contains the morning, noon and sunset contributions. The remainder is night.
+    FVector LightMix=FVector(0,1,0), BlendOrigin=FVector(0,1,0);
+    float BlendProgress=1;
     float HandSeconds=0;
     FIntVector LastLight=FIntVector(-1);
     bool IsPortrait=false;

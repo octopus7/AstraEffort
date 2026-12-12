@@ -1,6 +1,11 @@
 // A single Niagara emitter drives all four seasons. The real sprite depth
 // keeps every petal behind the casements and the interior props.
 float2 p=UV*2.-1.;
+if(Weather.z>=.9999)
+{
+    float alpha=(1.-smoothstep(.26,.71,length(p)))*.88*smoothstep(.05,.44,P.z);
+    return float4(float3(1.14,1.18,1.28)*(1.-.29*nightAmount),alpha);
+}
 float seed=sin(P.x*3.+P.y*1.9);
 float angle=.81*P.z+.9*seed+.31*t;
 p=float2(cos(angle)*p.x-sin(angle)*p.y,sin(angle)*p.x+cos(angle)*p.y);
@@ -18,7 +23,7 @@ if(s==0)
 else if(s==1)
 {
     float bright=.6+.4*sin(t*2.+P.x*3.15);
-    alpha=bright*(exp2(-7.*d*d)*.46+.58*(1.-smoothstep(.08,.27,d)))*(h==3?1.:.41);
+    alpha=bright*(exp2(-7.*d*d)*.46+.58*(1.-smoothstep(.08,.27,d)))*(.41+.59*nightAmount);
     col=float3(1.41,1.16,.45);
 }
 else if(s==2)
@@ -34,4 +39,11 @@ else
     alpha=(1.-smoothstep(.26,.71,d))*.88;
     col=float3(1.14,1.18,1.28);
 }
-return float4(col*(h==3&&s!=1?.63:1.),saturate(alpha)*smoothstep(.05,.44,P.z));
+// Spring petals, leaves and fireflies gradually give way to snowfall.
+float flakes=(1.-smoothstep(.26,.71,d))*.88;
+float seasonal=(s==3?0.:1.-saturate(Weather.z+Weather.y))*alpha;
+float powder=flakes*Weather.z;
+float coverage=seasonal+powder;
+col=(col*seasonal*(s!=1?1.-.37*nightAmount:1.)+
+     float3(1.14,1.18,1.28)*powder*(1.-.29*nightAmount))/max(.0001,coverage);
+return float4(col,saturate(coverage)*smoothstep(.05,.44,P.z));

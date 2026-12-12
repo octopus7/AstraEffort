@@ -212,17 +212,66 @@ void ASalonStage::OnConstruction(const FTransform& Transform)
 
 void ASalonStage::SetHand()
 {
-    const float Base[]={9.f,43.f,20.f,51.f};
-    const double Degrees=6.*Base[FMath::Clamp(Hour,0,3)]+HandSeconds*.1;
+    // Use signed minutes around the top of the dial, avoiding a full
+    // rotation when moving from e.g. nine minutes past to nine minutes to.
+    const double Minutes=-9.+FVector::DotProduct(LightMix,FVector(18.,-8.,29.));
+    const double Degrees=6.*Minutes+HandSeconds*.1;
     Details[2]->SetRelativeRotation(FQuat(FVector(-.74317,-.6691,0).GetSafeNormal(),FMath::DegreesToRadians(Degrees)));
+}
+
+void ASalonStage::BlendLight(float DeltaSeconds)
+{
+    constexpr float Duration=.78f;
+    BlendProgress=FMath::Min(1.f,BlendProgress+DeltaSeconds/Duration);
+    const double Alpha=FMath::SmoothStep(0.,1.,double(BlendProgress));
+    const FVector Target(Hour==0?1.:0.,Hour==1?1.:0.,Hour==2?1.:0.);
+    LightMix=FMath::Lerp(BlendOrigin,Target,Alpha);
+    static const FName BlendName(TEXT("DayMix"));
+    ApplyLightParameter(BlendName,LightMix);
+}
+
+void ASalonStage::ApplyLightParameter(FName Parameter,const FVector& Value)
+{
+    for(auto& C:Room)C->SetVectorParameterValueOnMaterials(Parameter,Value);
+    for(auto& C:Details)C->SetVectorParameterValueOnMaterials(Parameter,Value);
+    for(auto& C:Pieces)C->SetVectorParameterValueOnMaterials(Parameter,Value);
+    if(SeasonParticles)SeasonParticles->SetVectorParameterValue(Parameter,Value);
+}
+
+void ASalonStage::BlendWeather(float DeltaSeconds)
+{
+    constexpr float Duration=.92f;
+    WeatherProgress=FMath::Min(1.f,WeatherProgress+DeltaSeconds/Duration);
+    WeatherMix=FMath::Lerp(WeatherOrigin,WeatherTarget,FMath::SmoothStep(0.,1.,double(WeatherProgress)));
+    static const FName Param(TEXT("Weather"));
+    ApplyLightParameter(Param,WeatherMix);
+    UpdatePrecipitation();
+    const bool Closed=LastLight.X==3||WeatherMix.Y+WeatherMix.Z>=.5;
+    Details[0]->SetVisibility(ShowRoom&&!Closed);
+    Details[1]->SetVisibility(ShowRoom&&Closed);
+}
+
+void ASalonStage::UpdatePrecipitation()
+{
+    if(!Weather||!Weather->GetAsset())return;
+    // Rain is rendered by the two garden sheets. No Niagara sprites are
+    // visible then, nor in a winter garden after the snow has stopped.
+    const bool Visible=WeatherMix.Z>.0001||(LastLight.X!=3&&WeatherMix.Y<.9999);
+    const bool Active=ShowGarden&&!Still&&Visible;
+    if(Active&&!Weather->IsActive())Weather->Activate(true);
+    else if(!Active&&Weather->IsActive())Weather->DeactivateImmediate();
+    Weather->SetVisibility(Active);
 }
 
 void ASalonStage::DressRoom(int32 SeasonIndex,const bool* Shown)
 {
     if(Details.Num()!=9||Room.Num()!=6)return;
     for(int I=0;I<6;I++)Room[I]->SetVisibility(I<2?Shown[I+1]:Shown[3]&&I==SeasonIndex+2);
-    Details[0]->SetVisibility(Shown[1]&&SeasonIndex!=3);
-    Details[1]->SetVisibility(Shown[1]&&SeasonIndex==3);
+    ShowRoom=Shown[1];
+    ShowGarden=Shown[3];
+    const bool Closed=SeasonIndex==3||WeatherMix.Y+WeatherMix.Z>=.5;
+    Details[0]->SetVisibility(ShowRoom&&!Closed);
+    Details[1]->SetVisibility(ShowRoom&&Closed);
     Details[2]->SetVisibility(Shown[2]);
     Details[3]->SetVisibility(Shown[2]);
     Details[4]->SetVisibility(Shown[1]);
@@ -245,20 +294,46 @@ void ASalonStage::DressRoom(int32 SeasonIndex,const bool* Shown)
                 Weather->SetVariableMaterial(TEXT("User.PetalMaterial"),SeasonParticles);
             }
         }
-        const bool Active=Shown[3]&&!Still;
-        if(Active&&!Weather->IsActive())Weather->Activate(true);
-        else if(!Active&&Weather->IsActive())Weather->DeactivateImmediate();
-        Weather->SetVisibility(Active);
     }
-    // Set a single packed parameter only when the lighting state changes.
-    const FIntVector State(SeasonIndex,Hour,(Still?1:0)+(ShowActor?2:0));
-    if(LastLight==State)return;
+    // Keep layer visibility in the same state as the light it contributes.
+    const bool Initial=LastLight.X<0;
+    const FIntVector State(SeasonIndex,Hour+(Shown[2]?0:4),(Still?1:0)+(ShowActor?2:0));
+    if(LastLight==State&&LastSky==Sky)
+    {
+        UpdatePrecipitation();
+        return;
+    }
+    const bool Snap=Initial||Still||!GetWorld()->IsGameWorld();
+    FVector NextSky=FVector::ZeroVector;
+    switch(Sky)
+    {
+        case ESalonSky::Seasonal: if(SeasonIndex==3)NextSky=FVector(.08,0,1);break;
+        case ESalonSky::Clear: break;
+        case ESalonSky::Cloudy: NextSky=FVector(1,0,0);break;
+        case ESalonSky::Rain: NextSky=FVector(1,1,0);break;
+        case ESalonSky::Snow: NextSky=FVector(.7,0,1);break;
+    }
+    if(Snap||WeatherTarget!=NextSky)
+    {
+        WeatherOrigin=WeatherMix;
+        WeatherTarget=NextSky;
+        WeatherProgress=Snap?1.f:0.f;
+    }
+    LastSky=Sky;
+    if(Snap || LastLight.Y%4!=Hour)
+    {
+        // Re-targeting uses the displayed mixture, even on rapid clicks.
+        BlendOrigin=LightMix;
+        BlendProgress=Snap?1.f:0.f;
+    }
     LastLight=State;
     const FVector Values(State);
     for(auto& C:Room)C->SetVectorParameterValueOnMaterials(TEXT("SeasonClock"),Values);
     for(auto& C:Details)C->SetVectorParameterValueOnMaterials(TEXT("SeasonClock"),Values);
-    for(auto& C:Pieces)C->SetVectorParameterValueOnMaterials(TEXT("StageLight"),FVector(SeasonIndex,Hour,1.));
+    for(auto& C:Pieces)C->SetVectorParameterValueOnMaterials(TEXT("StageLight"),FVector(SeasonIndex,Shown[2]?1.:0.,1.));
     if(SeasonParticles)SeasonParticles->SetVectorParameterValue(TEXT("SeasonClock"),Values);
+    BlendLight(0);
+    BlendWeather(0);
     SetHand();
 }
 
@@ -400,6 +475,8 @@ void ASalonStage::Tick(float Seconds)
 {
     Super::Tick(Seconds);
     Pivot->SetRelativeRotation(FRotator(0,Angle,0));
+    if(BlendProgress<1.f)BlendLight(Seconds);
+    if(WeatherProgress<1.f)BlendWeather(Seconds);
     if(!Still && Details.Num()==9 && Details[2]->IsVisible())
     {
         HandSeconds=FMath::Fmod(HandSeconds+Seconds,3600.f);
