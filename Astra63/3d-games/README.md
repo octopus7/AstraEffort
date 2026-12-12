@@ -11,7 +11,7 @@ Use **`dist/`** as the single Cloudflare upload directory. It contains the colle
 | 05 | Prairie Freight · steam railways on the American prairie | `/games/05/` | `work/05/` |
 | 06 | Second Hand · a clock tower time-loop puzzle | `/games/06/` | `work/06/` |
 
-Open `public/index.html` or view the [desktop](work/desktop.webp) and [mobile](work/mobile.webp) screenshots. All six cards are static previews. The index loads only its own artwork, styles and font. Direct URLs for games 01–06 in the packaged site open the [data warning](work/download.webp).
+Open `dist/index.html` after building or view the [desktop](work/desktop.webp) and [mobile](work/mobile.webp) screenshots. Each of the six cards displays **Play** and the estimated download size. Selecting the cover, title or play area opens the [data warning](work/download.webp). The index loads only its own artwork, styles and font. The game files load after confirmation.
 
 The [57-second trailer](work/promo/README.md) features 15 in-engine shots from games 01–05. Its [final frame](work/promo/lineup.webp) shows all six covers together with Second Hand marked **Coming soon**. Both video exports and all intermediate files stay on the editing machine, outside the site build.
 
@@ -23,7 +23,7 @@ Each game builds into `public/games/NN/` with its own `index.html` and relative 
 node check-release.mjs --build
 ```
 
-The command checks the six entry points and local HTML resource references, then creates `dist/` from that snapshot. It prints game sizes, the combined size and the largest file. A failed check leaves any earlier release untouched. Only publish after a successful build. Serve `dist/` over local HTTP for testing. The command never uploads anything.
+The command checks the six card links, game entry points and local HTML resource references, then creates `dist/` from that snapshot. It calculates card labels and warning estimates from the same files and updates the size labels in `public/index.html` when they change. It prints game sizes, the combined size and the largest file. A failed check leaves any earlier release untouched. Only publish after a successful build. Serve `dist/` over local HTTP for testing. The command never uploads anything.
 
 Run `node check-release.mjs` for a read-only check or add `--json` for the size report used by the offline viewer. For local play, run `node check-release.mjs --preview` and open the printed loopback URLs. Some textures and fonts may fail to load from `file://`. The preview serves a snapshot of available games, so restart it after a game changes. Press Ctrl+C to stop.
 
@@ -35,9 +35,9 @@ With Google Chrome and a local installation of `playwright-core` available to No
 node work/verify-release.mjs --build --record
 ```
 
-The check compares every file in `dist/` against the loopback preview. It tests the static index, data warning, back link and game startup with a mouse and an emulated touch screen. It also interrupts the first game request for each title, retries from the keyboard and checks that a fresh visit requires confirmation again.
+The check compares every file in `dist/` against the loopback preview. It opens each card, checks the estimate against the data warning, returns to the index and starts the game. It covers mouse, keyboard and emulated touch input. It also interrupts the first game request for each title, retries from the keyboard and checks that a fresh visit requires confirmation again.
 
-Omit `--build` to compare an existing build. Omit `--record` to leave the saved evidence unchanged. A successful recording updates the sample warning image, five portrait gameplay captures and `work/release-check.json`. Refresh the progress report after recording. It includes the test results only when the current package has the same SHA-256 digest.
+Omit `--build` to compare an existing build. Omit `--record` to leave the saved evidence unchanged. A successful recording updates the sample warning image, six portrait gameplay captures and `work/release-check.json`. Refresh the progress report after recording. It includes the test results only when the current package has the same SHA-256 digest.
 
 ## Download confirmation
 

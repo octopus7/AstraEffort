@@ -55,7 +55,7 @@ function estimate(bytes) {
   return kb < 1000 ? `${kb} KB` : `${(Math.ceil(bytes / 10000) / 100).toFixed(2)} MB`
 }
 
-checkEntry('index.html')
+const index = checkEntry('index.html')
 const report = []
 for (const [id, title, color] of games) {
   const folder = `games/${id}/`
@@ -78,6 +78,20 @@ for (const [id, title, color] of games) {
   const fields = { id, title, color, size }
   files.set(entry, Buffer.from(template.replace(/{{(\w+)}}/g, (_, key) => fields[key])))
   checkEntry(entry)
+}
+
+// Each card uses the same estimate as its consent page, without requesting any game files.
+if (index) {
+  let home = index
+  for (const { id, download } of report) {
+    const path = `games/${id}/index.html`
+    const field = new RegExp(`<span data-size="${id}">[^<]*</span>`)
+    if (!home.includes(`href="${path}"`) || !field.test(home)) {
+      throw new Error(`Missing game card or download estimate for ${id}`)
+    }
+    home = home.replace(field, `<span data-size="${id}">${download}</span>`)
+  }
+  files.set('index.html', Buffer.from(home))
 }
 
 let total = 0
@@ -119,6 +133,9 @@ if (process.argv.includes('--build') && !missing.size) {
     mkdirSync(dirname(target), { recursive: true })
     writeFileSync(target, data)
   }
+  // Keep the development menu in sync with the packaged estimates, too.
+  const home = files.get('index.html')
+  if (home.toString() !== index) writeFileSync(join(source, 'index.html'), home)
   console.log(`Wrote ${output}`)
 }
 

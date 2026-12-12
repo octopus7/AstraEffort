@@ -82,22 +82,30 @@ async function play(url, games, viewport, touch) {
   page.on('pageerror',e => errors.push(e.message))
   page.on('console',m => { if (m.type()==='error') errors.push(m.text()) })
   await page.goto(url,{ waitUntil:'networkidle' })
-  const cards = page.locator('article')
+  const cards = page.locator('a.card')
   const expected = games.map(g => g.id+' '+g.title)
   assert.deepEqual(await cards.locator('h2').allTextContents(),expected)
+  assert.deepEqual(await cards.locator('[data-size]').allTextContents(),games.map(g => g.download))
   assert.ok(await cards.evaluateAll(list => list.every(card => {
     const image = card.querySelector('img')
-    return image.complete && image.naturalWidth > 0 && card.querySelector('p').textContent === 'Coming soon'
+    const action = card.querySelector('p')
+    return image.complete && image.naturalWidth > 0 && action.innerText.toLowerCase().includes('play')
+      && action.scrollWidth <= action.clientWidth
   })))
-  assert.equal(await page.locator('a,button,[onclick],[tabindex],script').count(),0)
-  for (const card of await cards.all()) await click(card)
-  assert.equal(page.url(),url)
-  assert.ok(requests.every(s => s.startsWith(url) && !s.includes('/games/')))
-  for (const { id,title,download } of games) {
+  for (const [i, { id,title,download }] of games.entries()) {
+    if (i) {
+      requests.length = 0
+      await page.goto(url,{ waitUntil:'load' })
+    }
+    assert.ok(requests.every(s => s.startsWith(url) && !s.includes('/games/')))
     const folder = url+'games/'+id+'/'
-    const warningOnly = s => s === folder || s.startsWith(url+'assets/')
+    const entry = folder+'index.html'
+    const warningOnly = s => s === entry || s.startsWith(url+'assets/')
+    const card = cards.nth(i)
+    assert.equal(await card.evaluate(a => a.href),entry)
     requests.length = 0
-    await page.goto(folder,{ waitUntil:'networkidle' })
+    await click(card)
+    await page.waitForURL(entry)
     assert.equal(await page.locator('h1').innerText(),title)
     assert.equal(await page.locator('strong').innerText(),download)
     assert.equal(await page.locator('iframe,canvas').count(),0)
@@ -105,10 +113,14 @@ async function play(url, games, viewport, touch) {
     assert.ok(requests.every(warningOnly))
     if (record && !touch && id==='01') warning = await capture(page)
     await click(page.getByRole('link',{ name:'Back to arcade' }))
-    await page.locator('article').first().waitFor()
-    assert.ok(requests.every(s => s===folder || !s.includes('/games/')))
+    await page.waitForURL(url+'index.html')
+    await card.waitFor()
+    assert.ok(requests.every(s => s===entry || !s.includes('/games/')))
     requests.length = 0
-    await page.goto(folder,{ waitUntil:'networkidle' })
+    if (touch) await card.locator('p').tap()
+    else await card.press('Enter')
+    await page.waitForURL(entry)
+    assert.equal(await page.locator('strong').innerText(),download)
     assert.ok(requests.every(warningOnly))
     const count = requests.length
     await click(page.getByRole('button',{ name:'Continue and load game' }))
@@ -190,7 +202,7 @@ try {
     const result = {
       sha256:report.sha256, files:report.files, total:report.total,
       verifiedAt:new Date().toISOString(), chrome:browser.version(),
-      desktop, phone, games:report.games.map(g => g.id), retryAndReload:true,
+      desktop, phone, games:report.games.map(g => g.id), cardDownloads:true, retryAndReload:true,
       portraits:[...portraits.keys()].map(id => 'portrait-' + id + '.webp')
     }
     for (const [id,image] of portraits) writeFileSync(join(work,'portrait-' + id + '.webp'), image)

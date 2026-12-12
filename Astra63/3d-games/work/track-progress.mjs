@@ -264,7 +264,7 @@ if (verified?.sha256 === release.sha256 && !release.missing.length) {
   doc.push('', '## 합본 검증 · ' + time + ' KST', '',
     '로컬 미리보기에서 가져온 ' + verified.files + '개 파일은 모두 배포 폴더의 파일과 바이트 단위로 일치했습니다. ' +
     'Chrome ' + clean(verified.chrome) + '에서 PC 화면(' + size(verified.desktop) + ')과 터치 에뮬레이션 화면(' + size(verified.phone) + ')으로 게임 ' + verified.games.length + '개를 실행했습니다.', '',
-    '- 첫 화면의 카드는 모두 비활성 상태입니다. 홍보 영상에서는 06 Second Hand의 예고 카드만 보여 줍니다.',
+    ...(verified.cardDownloads ? ['- 홈의 게임 카드 여섯 개를 각각 열고, PLAY 옆에 표시한 예상 다운로드 용량이 확인 화면과 일치하는지 검사했습니다.'] : []),
     '- 게임 주소를 직접 열면 예상 다운로드 용량이 표시됩니다. 확인 전에 돌아갔을 때 게임 본편 요청은 없었습니다.',
     ...(verified.retryAndReload ? ['- 각 게임에서 첫 다운로드를 일부러 끊었습니다. 키보드로 다시 시도하자 게임이 한 번만 열렸고, 새로고침하면 용량을 다시 확인하기 전까지 본편 요청이 없었습니다.'] : []),
     '- 확인 후 각 게임의 시작 조작을 거쳐 플레이 화면이 표시됐습니다. 이 검사는 브라우저 에뮬레이션으로 진행했으며 실기기 성능은 기종에 따라 달라집니다.', '',
