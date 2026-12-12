@@ -24,10 +24,12 @@ layout(location=4) in vec3 shape1;
 layout(location=5) in vec3 shape2;
 layout(location=6) in vec2 lidUV;
 uniform vec2 spread;
+uniform float fist;
 uniform vec4 lids;
 uniform vec4 mouth;
 uniform float blush;
 uniform vec2 gaze;
+uniform vec2 brows;
 uniform vec4 camera;
 uniform vec2 turn;
 uniform vec2 shift;
@@ -74,13 +76,16 @@ void main() {
   tint = color.rgb * light;
   vec3 a = pos;
   if (joint==3) {
-    a += shape0*(pos.x<0. ? spread.x : spread.y);
+    a += shape0*(pos.x<0. ? spread.x : spread.y) + shape1*fist;
   } else if (joint==5 || joint==6) {
     vec2 weights = pos.x<0. ? lids.xz : lids.yw;
     a += shape0*weights.x + shape1*weights.y;
     if (joint==5) {
       point.y += dot(lidUV,weights);
       point += vec2(pos.x<0. ? -gaze.x : gaze.x,gaze.y);
+    } else if (pos.y-.08*pos.x>1.364) {
+      // Account for the tilt of the head when separating brows from lashes.
+      a.y += brows.x+brows.y*clamp((abs(pos.x+.01)-.049)/.026,-1.,1.);
     }
   } else if (joint==7) {
     a += shape0*dot(mouth.xyz,vec3(1.)) + shape1*mouth.w;
@@ -107,11 +112,12 @@ in vec3 tint;
 in vec2 point;
 uniform sampler2D paint;
 uniform highp int joint;
+uniform float ink;
 out vec4 outColor;
 void main() {
   vec4 texel = texture(paint,point);
-  // The single ink stroke in the top tile needs extra coverage in small pose cards.
-  if (joint==9 && point.y<1./3.) texel.a=min(1.,texel.a*2.1);
+  // Thin, closed mouth strokes need extra coverage in small pose cards.
+  if (joint==9) texel.a=min(1.,texel.a*ink);
   vec3 c = texel.rgb*tint;
   vec3 srgb = mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c));
   outColor = vec4(srgb,joint==9 ? texel.a : 1.);
@@ -146,10 +152,13 @@ function renderer(canvas) {
   const joint = gl.getUniformLocation(program,"joint");
   const joints = gl.getUniformLocation(program,"joints[0]");
   const spread = gl.getUniformLocation(program,"spread");
+  const fist = gl.getUniformLocation(program,"fist");
+  const ink = gl.getUniformLocation(program,"ink");
   const lids = gl.getUniformLocation(program,"lids");
   const mouth = gl.getUniformLocation(program,"mouth");
   const blush = gl.getUniformLocation(program,"blush");
   const gaze = gl.getUniformLocation(program,"gaze");
+  const brows = gl.getUniformLocation(program,"brows");
   gl.uniform3f(illumination,1,1,1);
   const white = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D,white);
@@ -194,10 +203,10 @@ function renderer(canvas) {
     }));
   }
 
-  function paint(parts,ribbon,posed=false) {
+  function paint(parts,ribbon,pose) {
     for (const {name,jointId,vao,indices,texture} of parts) {
-      if (!posed && jointId===9) continue;
-      if (posed) gl.uniform1i(joint,jointId);
+      if (jointId===9 && pose?.decal!==name) continue;
+      if (pose) gl.uniform1i(joint,jointId);
       if (jointId===9) {gl.enable(gl.BLEND);gl.depthMask(false);}
       const recolor=ribbon && name.startsWith("10 ");
       if (recolor) gl.uniform3fv(satin,ribbon);
@@ -227,12 +236,13 @@ function renderer(canvas) {
   }
 
   // Render only the currently worn outfit. No separate pose assets to load.
-  function portraits(actor,dress,ribbon) {
+  function portraits(actor,dress,ribbon,first,count) {
     canvas.width=canvas.height=232;
-    return poseRig.poses.map((pose,i)=>{
+    return poseRig.poses.slice(first,first+count).map((pose,slot)=>{
+      const i=first+slot;
       const card=document.createElement("canvas");
       card.width=card.height=canvas.width;
-      const layout={cx:.5,cy:.5,f:i===4?1.32:1.76,distance:1.72,height:1.15};
+      const layout={cx:.5,cy:.5,f:i===4?1.32:i===11?1.68:1.76,distance:1.72,height:i===11?1.21:1.15};
       draw({background:[],light:[1,1,1],actor,dress,ribbon,angle:0,zoom:1,layout,pose});
       card.getContext("2d").drawImage(canvas,0,0);
       return card;
@@ -264,15 +274,21 @@ function renderer(canvas) {
         gl.uniform4fv(joints,pose.joints);
         gl.uniform4fv(lids,poseRig.eyelids(pose,blink));
         gl.uniform4fv(mouth,pose.mouth);
+        gl.uniform1f(ink,pose.ink);
         gl.uniform1f(blush,pose.blush);
         gl.uniform2fv(gaze,pose.gaze);
+        gl.uniform2fv(brows,pose.brows);
         // The padded mittens enclose the curled hand.
-        if (!dress.some(p=>p.name.endsWith("| Accessory mittens"))) gl.uniform2fv(spread,pose.spread);
+        if (!dress.some(p=>p.name.endsWith("| Accessory mittens"))) {
+          gl.uniform2fv(spread,pose.spread);
+          gl.uniform1f(fist,pose.fist);
+        }
       }
-      paint(actor,ribbon,!!pose);
-      paint(dress,null,!!pose);
+      paint(actor,ribbon,pose);
+      paint(dress,null,pose);
       gl.uniform1i(joint,0);
       gl.uniform2f(spread,0,0);
+      gl.uniform1f(fist,0);
     }
   }
   return {upload,draw,thumbnail,portraits};

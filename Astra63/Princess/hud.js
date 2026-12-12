@@ -5,7 +5,7 @@ const hudLanguage=typeof module==="undefined"?salonLanguage:require("./language.
 const hudLabels=typeof module==="undefined"?salonUI:require("./ui.js");
 
 function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
-  const {suits,seasons,poses}=hudLanguage.catalog(state.lang);
+  const {suits,seasons,poses,posePageSize,widePoses}=hudLanguage.catalog(state.lang);
   const ui=hudLabels[state.lang||"ko"],en=state.lang==="en";
   const actions = [];
   const compact = width/height < .98;
@@ -343,7 +343,8 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
     const cy=bottom/2;
     // A 1.83 m vertical frame at the fitting camera's 2.55 m distance
     // includes the pompom and the front and back hems throughout a full turn.
-    const span=state.pose===4?.53:.43;
+    const wide=widePoses.includes(state.pose);
+    const span=wide?.53:.43;
     const fit=Math.min((bottom-38)*2.55/(H*1.83), (compact?W-18:x-90)/(H*span));
     const rack=Math.floor(state.preview/4);
     panel(x,y,w,h);
@@ -366,23 +367,34 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
       text(suits[state.preview].line,mid,y+552,15,ink,600,"center",true,350);
       button("equip",state.preview===state.equipped?ui.wearing:ui.equip,mid,y+606,276,55,true);
     }
-    const dx=Math.min(cx-32,Math.max(157,fit*H*(state.pose===4?.26:.184)));
+    const dx=Math.min(cx-32,Math.max(157,fit*H*(wide?.26:.184)));
     small("left",ui.left,cx-dx,cy,23,"spinL");
     small("right",ui.right,cx+dx,cy,23,"spinR");
     return {cx:cx/W,cy:cy/H,f:fit,distance:2.55,height:.745};
   }
 
   function poseMenu() {
-    const w=compact?W-18:336,h=compact?294:626;
+    const w=compact?W-18:336,h=compact?302:648;
     const x=compact?9:W-w-28,y=compact?H-h-9:(H-h)/2,mid=x+w/2;
     panel(x,y,w,h);
     small("close",ui.closePoses,x+w-20,y+21,21);
-    if(compact) text(ui.poses,mid,y+31,21,deep);
-    else header(ui.poses,mid,y+46);
-    const cols=compact?3:2,step=(w-36)/cols,rise=compact?87:144;
-    poses.forEach((label,i)=>{
+    if(compact) text(ui.poses,x+27,y+34,18,deep,700,"left");
+    else header(ui.poses,mid,y+38);
+    const page=Math.floor(state.previewPose/posePageSize),start=page*posePageSize;
+    const pages=Math.ceil(poses.length/posePageSize),tabW=(w-(compact?162:52))/pages;
+    const tabY=y+(compact?33:96);
+    for(let n=0;n<pages;n++){
+      const tx=mid+(compact?16:0)+(n-(pages-1)/2)*tabW,active=page===n;
+      const range=(n*posePageSize+1)+"–"+Math.min(poses.length,(n+1)*posePageSize);
+      const hot=action("posePage"+n,ui.poses+" "+range,tx-tabW/2,tabY-20,tabW,40,active);
+      box(tx-tabW/2+3,tabY-17,tabW-6,34,15,active?teal:hot?white:"#fff4dc",active?deep:gold,1.1);
+      text(range,tx,tabY+1,17,active?white:ink);
+    }
+    const cols=compact?3:2,step=(w-36)/cols,rise=compact?87:139;
+    poses.slice(start,start+posePageSize).forEach((label,slot)=>{
+      const i=start+slot;
       const selected=state.previewPose===i;
-      const l=x+22+i%cols*step,t=y+(compact?50:89)+Math.floor(i/cols)*rise;
+      const l=x+22+slot%cols*step,t=y+(compact?58:125)+Math.floor(slot/cols)*rise;
       const cw=step-8,ch=rise-8,cx=l+cw/2,bar=compact?22:29;
       const hot=action("pose"+i,label,l,t,cw,ch,selected);
       const edge=selected?teal:hot?gold:"#cfa969";
@@ -391,18 +403,18 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
       const d=ch-bar;
       if(portraits[i]) c.drawImage(portraits[i],cx-d/2,t+1,d,d);
       box(l+3,t+d,cw-6,bar-3,[1,1,10,10],selected?teal:hot?"#ffe4ad":"#f6e5c8");
-      text(label,cx,t+ch-bar/2,compact?14:16,selected?white:ink);
+      text(label,cx,t+ch-bar/2,compact?14:16,selected?white:ink,700,"center",true,cw-12);
       if(selected) {
         dot(l+14,t+14,10,teal,cream,1.5);
         path([[l+10,t+14],[l+13,t+17],[l+19,t+11]],null,white,2.1);
       }
     });
-    if(!compact) text(ui.turn,mid,y+539,14,ink,500,"center",false);
-    button("applyPose",ui.applyPose,mid,y+(compact?249:579),w-64,compact?44:50,true);
+    if(!compact) text(ui.turn,mid,y+554,14,ink,500,"center",false);
+    button("applyPose",ui.applyPose,mid,y+(compact?257:599),w-64,compact?44:50,true);
     // Reserve space for both outstretched arms without changing scale between poses.
     const roomW=compact?W:x,roomH=compact?y:H;
-    const f=Math.min(1.44*roomH/H,(roomW-22)/(H*.74));
-    return {cx:roomW/(2*W),cy:roomH/(2*H),f,distance:1.72,height:1.045};
+    const f=Math.min(1.39*roomH/H,(roomW-22)/(H*.74));
+    return {cx:roomW/(2*W),cy:roomH/(2*H),f,distance:1.72,height:1.07};
   }
   function calendar() {
     scrim();

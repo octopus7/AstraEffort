@@ -95,8 +95,7 @@ def upper_body():
 
 def hand(s, spread=False, name=HANDS):
     if spread:
-        # Keep the wrist and the ring count of each digit. The open palm is a
-        # morph of the resting hand, also used as the last for both gloves.
+        # Keep identical wrist and finger topology for the bare hand and gloves.
         origin = np.array([141,574,23] if s>0 else [-137,574,48])
         along = unit(np.array([37.,56.,13.] if s>0 else [-32.,51.,16.]))
         across = unit([0,0,1]-along*along[2])
@@ -110,6 +109,16 @@ def hand(s, spread=False, name=HANDS):
             fingers.append([point(38,w,r),point(47,w*1.1,r*.95),
                             point(51+.48*(length-51),w*1.36,r*.84),
                             point(length-3,w*1.65,r*.73),point(length,w*1.68,.1)])
+        if spread=='fist':
+            inward = s*np.cross(across,along)
+            def bent(d,w,depth,r):
+                return (*origin+along*d+across*w+inward*depth,r)
+            # Fold the four fingers against the palm, thumb over the first two.
+            fingers = [[bent(15,7,2,6),bent(24,16,8,6),bent(31,16,17,5),
+                        bent(34,6,19,4),bent(35,2,18,.2)]]
+            for w,d,r in [(12,48,4.6),(4,50,4.6),(-4,48,4.3),(-12,44,3.9)]:
+                fingers.append([bent(36,w,-2,r),bent(d,w,0,r),bent(d-2,w,10,r*.95),
+                                bent(d-11,w,13,r*.84),bent(d-15,w,9,.2)])
     elif s>0:
         palm = [(141,574,23,5,6),(149,591,27,12,11),(160,606,31,12,11),
                 (166,615,32,9,10),(169,620,32,1,1)]
@@ -345,7 +354,7 @@ def straps():
 
 
 def build():
-    from portrait import make_face, FACE_MORPHS, SMILES
+    from portrait import make_face, FACE_MORPHS, SMILES, REACTIONS
     from silk import make_hair
     from shading import bake
     make_face(animated=True)
@@ -356,6 +365,7 @@ def build():
     for side in [-1,1]:
         limbs(side)
         hand(side,True,HANDS+' (spread)')
+        hand(side,'fist',HANDS+' (fist)')
         sandal(side)
     eyelet()
     dress()
@@ -387,7 +397,7 @@ def build():
                     p *= RATIO
                 p *= ACTOR_SCALE
                 p[:,:,1] -= .0028/.000418
-    export('Princess.glb',FACE_MORPHS,transparent=(SMILES,))
+    export('Princess.glb',FACE_MORPHS,transparent=(SMILES,REACTIONS))
 
 
 if __name__ == '__main__':

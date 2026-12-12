@@ -238,7 +238,7 @@ class Court:
     def gloves(self,spread=False):
         """Use the actual fingers as glove lasts. Keep the posed fingertips and
         finger gaps without changing the original character mesh or skin shader."""
-        group = self.name+' | Kidskin gloves'+(' (spread)' if spread else '')
+        group = self.name+' | Kidskin gloves'+(' (fist)' if spread=='fist' else ' (spread)' if spread else '')
         names = (figure.HANDS,figure.ARMS,figure.LEGS)
         if any(name in PARTS for name in names):
             raise RuntimeError('Generate clothing separately from the portrait.')
@@ -551,6 +551,7 @@ class Court:
         if self.ice:
             self.gloves()
             self.gloves(True)
+            self.gloves('fist')
         self.skirt()
         self.torso()
         with mesh_group(self.name+' | Sleeves'):

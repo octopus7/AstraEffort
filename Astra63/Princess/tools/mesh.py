@@ -130,7 +130,8 @@ def export(filename, morphs=None, transparent=()):
     shapes = dict(morphs or {})
     for key in PARTS:
         if key.endswith(' (spread)'):
-            shapes[key.removesuffix(' (spread)')] = ('spread',)
+            base = key.removesuffix(' (spread)')
+            shapes[base] = ('spread','fist') if base+' (fist)' in PARTS else ('spread',)
     variants = {name: [name+' ('+key+')' for key in keys] for name,keys in shapes.items()}
     hidden = {variant for group in variants.values() for variant in group}
     for name, groups in PARTS.items():

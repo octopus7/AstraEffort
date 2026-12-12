@@ -43,6 +43,10 @@ const poseRig = (() => {
   const loose=[[.26,-1,.08],[.38,-1,.46],[.27,-1,.24]];
   const welcome=[[.64,-1,.22],[1,.09,.44],[1,.32,.19],-54];
   const bow=[[.37,-1,.12],[.42,-.95,.02],[.31,-1,.04]];
+  const bloom=[[.12,-.79,.72],[-.55,.82,-.06],[.62,.86,-.05],-32];
+  const hips=[[.89,-.46,-.1],[-.75,-.49,.51],[-.81,-.46,.09],17];
+  const surprise=[[.42,-.56,.71],[-.38,.91,.02],[.20,1,-.04],-116];
+  const hooray=[[1,.62,.18],[.43,.9,.1],[.38,1,0],-53];
   // Order matches the pose cards in catalog.js. Last pair opens the palms.
   const presets=[
     [[0,0,0],[0,0,0]],
@@ -51,21 +55,36 @@ const poseRig = (() => {
       [[.17,-1,.38],[-.68,.69,.62],[-.24,1,.17],-27]],
     [[2,-8,-3],[-4,15,-8],loose,[[.13,-1,.37],[-.43,.9,.48],[-.36,1,-.05],-10]],
     [[0,0,0],[-4,3,4],welcome,welcome,[1,1]],
-    [[14,0,0],[11,0,-2],bow,bow]
+    [[14,0,0],[11,0,-2],bow,bow],
+    [[3,-9,-4],[2,12,-3],[[.19,-.88,.53],[-.45,.84,.25],[-.23,1,.04],-20],
+      [[.98,-.22,.39],[-.44,.89,.13],[-.29,.94,-.05],35]],
+    [[3,1,1],[5,-3,4],bloom,bloom,[1,1]],
+    [[1,10,-5],[4,12,7],hips,hips,[.42,.42]],
+    [[-3,-4,2],[6,7,-5],surprise,surprise,[1,1]],
+    [[4,-6,6],[7,1,17],[[.22,-.71,.71],[-.53,.88,-.08],[.55,.85,-.1],-18],
+      [[-.43,-.63,.68],[-.53,.85,.05],[-.68,.72,-.04],33],[.74,.74]],
+    [[0,4,-1],[2,-7,-4],hooray,hooray,[1,1]]
   ];
   // Resting lids and smiling lids are independent on the two sides.
-  // Mouth weights select wave, delight, welcome and the closed pout.
+  // The first three weights select a drawing within the active decal. The fourth moves the closed lips.
   const faces=[
     {lids:[0,0,0,0],mouth:[0,0,0,0],blush:0,gaze:[0,0]},
     {lids:[0,0,0,1],mouth:[1,0,0,0],blush:.27,gaze:[.012,-.01]},
     {lids:[0,0,.08,.08],mouth:[0,1,0,0],blush:1,gaze:[.018,.055]},
     {lids:[.12,.12,0,0],mouth:[0,0,0,1],blush:0,gaze:[.087,.057]},
     {lids:[0,0,1,1],mouth:[0,0,1,0],blush:.56,gaze:[0,0]},
-    {lids:[1,1,0,0],mouth:[0,0,0,.16],blush:.18,gaze:[0,0]}
+    {lids:[1,1,0,0],mouth:[0,0,0,.16],blush:.18,gaze:[0,0]},
+    {lids:[0,0,1,.05],mouth:[1,0,0,0],blush:.45,gaze:[-.015,.03],brows:[-.002,.003],fist:1},
+    {lids:[0,0,1,1],mouth:[0,1,0,0],blush:.96,gaze:[0,0],brows:[.002,-.002]},
+    {lids:[.24,.24,0,0],mouth:[0,0,1,0],blush:.72,gaze:[.165,-.025],brows:[-.004,.006]},
+    {lids:[0,0,0,0],mouth:[1,0,0,0],blush:.3,gaze:[-.01,-.01],brows:[.006,-.002]},
+    {lids:[1,1,0,0],mouth:[0,1,0,0],blush:.64,gaze:[0,0],brows:[-.002,-.002]},
+    {lids:[0,0,.18,.18],mouth:[0,0,1,0],blush:.77,gaze:[.01,.015],brows:[.004,0]}
   ];
   const poses=presets.map(([torso,head,left,right,spread=[0,0]],i)=>({
     joints:new Float32Array([euler(torso),euler(head),...arm(-1,left),...arm(1,right)].flat()),
-    spread,...faces[i]
+    spread,fist:0,brows:[0,0],ink:[1,6,8,10].includes(i)?2.1:1,
+    decal:i<6?"04 • Smile decals":i<9?"04 • Smile decals 2":"04 • Smile decals 3",...faces[i]
   }));
 
   const blinkDuration=250;
@@ -92,9 +111,11 @@ const poseRig = (() => {
     const mix=key=>a[key].map((x,i)=>x+(b[key][i]-x)*t);
     // Switch drawings on a single frame so two mouths never overlap.
     // The pout can still move smoothly between the closed expressions.
-    const mouth=(t<.5 ? a:b).mouth.slice();
+    const frame=t<.5 ? a:b;
+    const mouth=frame.mouth.slice();
     if (!mouth[0] && !mouth[1] && !mouth[2]) mouth[3]=a.mouth[3]+(b.mouth[3]-a.mouth[3])*t;
-    return {joints,spread:mix("spread"),lids:mix("lids"),mouth,
+    return {joints,spread:mix("spread"),fist:a.fist+(b.fist-a.fist)*t,lids:mix("lids"),
+      mouth,decal:frame.decal,ink:frame.ink,brows:mix("brows"),
       blush:a.blush+(b.blush-a.blush)*t,gaze:mix("gaze")};
   }
 

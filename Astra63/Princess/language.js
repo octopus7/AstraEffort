@@ -48,7 +48,8 @@ const salonLanguage=(()=>{
     Amethyst:["Amethyst Night","The gold thread sparkles like starlight."]
   };
   const english={
-    poses:["Default","Wave","Delight","Thinking","Welcome","Bow"],
+    ...original,
+    poses:["Default","Wave","Delight","Thinking","Welcome","Bow","Cheer","Bloom","Pout","Surprise","Sweet Dreams","Hooray"],
     seasons:original.seasons.map(item=>{
       const [name,weather,line]=seasons[item.key];
       return {...item,name,weather,line};

@@ -127,8 +127,12 @@ EYES = '02 • Eyes'
 LASHES = '03 • Lashes'
 MOUTH = '04 • Expression'
 SMILES = '04 • Smile decals'
+CHEER = SMILES+' 2'
+SURPRISE = SMILES+' 3'
+REACTIONS = 'Elise reactions'
 FACE_MORPHS = {EYES: ('blink','joy'), LASHES: ('blink','joy'),
-               MOUTH: ('hide','purse'), SMILES: ('wave','delight','welcome')}
+               MOUTH: ('hide','purse'), SMILES: ('wave','delight','welcome'),
+               CHEER: ('cheer','bloom','pout'), SURPRISE: ('surprise','dream','hooray')}
 
 
 def eyes(side,shape=None):
@@ -207,23 +211,37 @@ def expression(shape=None):
 
 
 def smile_decals():
-    # The generated RGBA sheet is embedded verbatim. Padded UV rectangles
-    # isolate the three drawings at every viewing angle, including profile.
+    # Each patch follows the skin. A key moves just its own drawing forward.
+    # Mesh groups share their sheet, with up to three position targets per group.
     IMAGES[SMILES] = Path(__file__).with_name('EliseSmiles.png').read_bytes()
-    frames = [
-        # key, source rectangle in pixels, width, height, vertical centre
-        ('wave',    (124,164,900,366), 69,19,115),
-        ('delight', (405,636,619,910), 25,29,117),
-        ('welcome', (195,1080,829,1498), 67,44,116)
+    IMAGES[REACTIONS] = Path(__file__).with_name('EliseReactions.png').read_bytes()
+    groups = [
+        (SMILES, SMILES, [
+            # source rectangle in pixels, width, height, vertical centre
+            ((124,164,900,366), 69,19,115),
+            ((405,636,619,910), 25,29,117),
+            ((195,1080,829,1498), 67,44,116)
+        ]),
+        (CHEER, REACTIONS, [
+            ((95,215,433,343), 64,21,116),
+            ((603,225,931,367), 68,28,115),
+            ((89,736,422,832), 46,16,118)
+        ]),
+        (SURPRISE, REACTIONS, [
+            ((663,687,869,870), 43,38,117),
+            ((152,1253,361,1342), 49,20,117),
+            ((606,1172,934,1412), 68,47,115)
+        ])
     ]
-    for shape in (None,*FACE_MORPHS[SMILES]):
-        name = SMILES+(' ('+shape+')' if shape else '')
-        for key,(left,top,right,bottom),w,h,cy in frames:
-            s,t = np.meshgrid(np.linspace(0,1,23),np.linspace(0,1,15))
-            x,y = w*(s-.5),cy+h*(t-.5)
-            z = face_z(x,y)+(1.2 if shape==key else -4.)
-            uv = np.stack(((left+s*(right-left))/1024,(top+t*(bottom-top))/1536),-1)
-            grid(name,np.stack((x,y,z),-1),'ffffff',uv,SMILES)
+    s,t = np.meshgrid(np.linspace(0,1,23),np.linspace(0,1,15))
+    for mesh,paint,frames in groups:
+        for shape in (None,*FACE_MORPHS[mesh]):
+            name = mesh+(' ('+shape+')' if shape else '')
+            for key,((left,top,right,bottom),w,h,cy) in zip(FACE_MORPHS[mesh],frames,strict=True):
+                x,y = w*(s-.5),cy+h*(t-.5)
+                z = face_z(x,y)+(1.2 if shape==key else -4.)
+                uv = np.stack(((left+s*(right-left))/1024,(top+t*(bottom-top))/1536),-1)
+                grid(name,np.stack((x,y,z),-1),'ffffff',uv,paint)
 
 
 def ear(side):

@@ -3,7 +3,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 const {readScene,separateClothes} = require("../scene.js");
-const {suits,seasons,poses} = require("../catalog.js");
+const {suits,seasons,poses,posePageSize} = require("../catalog.js");
+const smileKeys=[["wave","delight","welcome"],["cheer","bloom","pout"],["surprise","dream","hooray"]];
 const rig = require("../pose.js");
 const {newGame,act,saveData,restore,allModels,modelPath,requiredModels,cardsFor,loadingEstimate} = require("../game.js");
 const vm = require("node:vm");
@@ -52,10 +53,11 @@ for (const id of allModels) {
       const joint=rig.joint(node.name);
       if (/^14 |\| (Kidskin gloves|Riding gloves)$/.test(node.name)) {
         assert.equal(joint,3);
-        assert.equal(part.targets.length,1);
+        assert.deepEqual(d.meshes[node.mesh].extras.targetNames,["Open palm","fist"]);
+        assert.equal(part.targets.length,2);
       }
-      if (id==="Princess" && [5,6,7,9].includes(joint)) {
-        const keys=joint===9?["wave","delight","welcome"]:joint===7?["hide","purse"]:["blink","joy"];
+      if (id==="Princess" && [5,6,7].includes(joint)) {
+        const keys=joint===7?["hide","purse"]:["blink","joy"];
         assert.deepEqual(d.meshes[node.mesh].extras.targetNames,keys);
         assert.equal(part.targets.length,keys.length);
         if (joint===5) assert.ok(attrs.TEXCOORD_1!==undefined);
@@ -84,32 +86,44 @@ for (const id of allModels) {
   }
   if(id==="Princess"){
     const {base,winterBase,aqua}=separateClothes(d.meshes);
-    assert.equal(base.length,17);
-    assert.equal(winterBase.length,15);
+    assert.equal(base.length,19);
+    assert.equal(winterBase.length,17);
     assert.equal(aqua.length,3);
     const mouth=d.meshes.find(m=>rig.joint(m.name)===7);
     assert.ok(mouth.primitives.every(p=>d.materials[p.material].name==="Ink"));
-    const [smile]=d.meshes.find(m=>rig.joint(m.name)===9).primitives;
-    const mat=d.materials[smile.material];
-    assert.equal(mat.alphaMode,"BLEND");
-    const map=mat.pbrMetallicRoughness.baseColorTexture;
-    const image=d.images[d.textures[map.index].source];
-    assert.equal(image.mimeType,"image/png");
-    const png=bytes(image.bufferView), header=new DataView(png.buffer,png.byteOffset);
-    assert.ok(fs.readFileSync(path.join(__dirname,"EliseSmiles.png")).equals(png));
-    assert.deepEqual([header.getUint32(16),header.getUint32(20),png[25]],[1024,1536,6]);
-    const uv=bytes(d.accessors[smile.attributes.TEXCOORD_0].bufferView);
-    const coords=new Float32Array(uv.buffer,uv.byteOffset,uv.length/4);
-    assert.ok(coords.every(v=>v>0 && v<1));
-    // Each shape key must raise only the vertices from its own atlas row.
-    for(const [row,target] of smile.targets.entries()){
-      const b=bytes(d.accessors[target.POSITION].bufferView);
-      const delta=new Float32Array(b.buffer,b.byteOffset,b.length/4);
-      for(let i=0;i<coords.length/2;i++) {
-        assert.equal(delta[i*3+2]>.001,Math.floor(3*coords[2*i+1])===row);
+    const decals=d.meshes.filter(m=>rig.joint(m.name)===9);
+    assert.equal(decals.length,3);
+    const used=new Set();
+    for (const [group,mesh] of decals.entries()) {
+      const [smile]=mesh.primitives;
+      assert.deepEqual(mesh.extras.targetNames,smileKeys[group]);
+      assert.equal(smile.targets.length,3);
+      const mat=d.materials[smile.material];
+      assert.equal(mat.alphaMode,"BLEND");
+      const map=mat.pbrMetallicRoughness.baseColorTexture;
+      const image=d.images[d.textures[map.index].source];
+      assert.equal(image.mimeType,"image/png");
+      const png=bytes(image.bufferView), header=new DataView(png.buffer,png.byteOffset);
+      const file=group===0?"EliseSmiles.png":"EliseReactions.png";
+      assert.ok(fs.readFileSync(path.join(__dirname,file)).equals(png));
+      assert.deepEqual([header.getUint32(16),header.getUint32(20),png[25]],[1024,1536,6]);
+      const uv=bytes(d.accessors[smile.attributes.TEXCOORD_0].bufferView);
+      const coords=new Float32Array(uv.buffer,uv.byteOffset,uv.length/4);
+      assert.ok(coords.every(v=>v>0 && v<1));
+      for(const [slot,target] of smile.targets.entries()){
+        const b=bytes(d.accessors[target.POSITION].bufferView);
+        const delta=new Float32Array(b.buffer,b.byteOffset,b.length/4);
+        for(let i=0;i<coords.length/2;i++) {
+          const row=Math.floor(3*coords[2*i+1]);
+          const tile=group===0?row:2*row+Math.floor(2*coords[2*i]);
+          assert.equal(delta[i*3+2]>.001,tile===slot+Math.max(0,group-1)*3);
+        }
+        assert.equal(rig.poses.filter(p=>p.decal===mesh.name && p.mouth[slot]===1).length,1);
       }
+      assert.equal(smile.attributes.TEXCOORD_1,undefined);
+      used.add(map.index);
     }
-    assert.equal(smile.attributes.TEXCOORD_1,undefined);
+    assert.equal(used.size,2);
   }
   const costume=suits.find(s=>s.key===id);
   if (costume?.winter) {
@@ -121,7 +135,9 @@ for (const id of allModels) {
 }
 
 assert.equal(rig.poses.length,poses.length);
-assert.deepEqual(rig.poses.map(p=>p.mouth.slice(0,3)),[
+assert.equal(poses.length,12);
+assert.equal(posePageSize,6);
+assert.deepEqual(rig.poses.slice(0,6).map(p=>p.mouth.slice(0,3)),[
   [0,0,0],[1,0,0],[0,1,0],[0,0,0],[0,0,1],[0,0,0]
 ]);
 assert.deepEqual(["01 • Face","02 • Eyes","03 • Lashes","04 • Expression","04 • Smile decals"].map(rig.joint),[8,5,6,7,9]);
@@ -135,7 +151,9 @@ for (const a of rig.poses) for (const b of rig.poses) {
   for (const t of [0,.25,.5,.75,1]) {
     const pose=rig.interpolate(a,b,t);
     const {joints,spread,mouth,gaze}=pose;
-    assert.ok([...mouth,...gaze].every(Number.isFinite));
+    assert.ok([...mouth,...gaze,...pose.brows].every(Number.isFinite));
+    assert.equal(pose.decal,(t<.5?a:b).decal);
+    assert.ok(pose.fist>=0 && pose.spread.every(v=>v+pose.fist<=1.000001));
     assert.ok(pose.blush>=0 && pose.blush<=1);
     assert.deepEqual(mouth.slice(0,3),(t<.5?a:b).mouth.slice(0,3));
     assert.ok(mouth.every(v=>v>=0 && v<=1) && mouth.filter(v=>v>0).length<=1);
@@ -155,14 +173,20 @@ for (const a of rig.poses) for (const b of rig.poses) {
 }
 let state=newGame();
 const press=(...ids)=>ids.forEach(id=>act(state,id,suits));
+press("poses","posePage1");
+assert.equal(state.previewPose,6);
+press("pose10","posePage9");
+assert.equal(state.previewPose,10);
+press("close");
+assert.equal(state.previewPose,0);
 for (const [i] of poses.entries()) {
   const before=state.pose;
-  press("poses","pose"+i);
+  press("poses","posePage"+Math.floor(i/posePageSize),"pose"+i);
   assert.equal(state.previewPose,i);
   assert.equal(restore(saveData(state)).pose,before);
   press("close");
   assert.equal(state.previewPose,before);
-  press("poses","pose"+i,"applyPose");
+  press("poses","posePage"+Math.floor(i/posePageSize),"pose"+i,"applyPose");
   state=restore(saveData(state));
   assert.equal(state.pose,i);
   assert.equal(state.previewPose,i);
@@ -175,13 +199,13 @@ for (const [i] of poses.entries()) {
 }
 press("poses","pose72","close","wardrobe","suit1","equip","seasons","season2","camera","close");
 assert.equal(state.pose,poses.length-1);
-for(const pose of [undefined,null,"1",-1,7,1.5]) {
+for(const pose of [undefined,null,"1",-1,poses.length,1.5]) {
   const old=restore(JSON.stringify({...JSON.parse(saveData(state)),pose}));
   assert.equal(old.pose,0);
   assert.equal(old.equipped,1);
   assert.equal(old.season,2);
 }
-console.log("6 poses, expressions, blinks, hand shapes, clothing, preview, cancel and legacy saves passed.");
+console.log(poses.length,"poses, expressions, blinks, hand shapes, clothing, preview, cancel and legacy saves passed.");
 state=newGame();
 for(const choice of [1,2,3,0]){
   const original=state.equipped;
@@ -263,6 +287,8 @@ assert.equal(languages.detect(["fr-FR","ko_KR"]),"ko");
 assert.equal(languages.detect(["de","zh-Hans"]),"en");
 assert.doesNotMatch(JSON.stringify(texts.en),/[가-힣]/);
 const english=languages.catalog("en");
+assert.equal(english.poses.length,poses.length);
+assert.equal(new Set(english.poses).size,poses.length);
 assert.doesNotMatch(JSON.stringify(english),/[가-힣]/);
 assert.deepEqual(english.suits.map(s=>s.key),suits.map(s=>s.key));
 assert.deepEqual(english.seasons.map(s=>s.key),seasons.map(s=>s.key));

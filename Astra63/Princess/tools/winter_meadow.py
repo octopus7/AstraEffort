@@ -225,7 +225,7 @@ def sleeves(group,cloth,ink):
 
 def gloves(spread=False):
     """Resew the glove shells over the model's posed fingers."""
-    group = 'Alpine | Riding gloves'+(' (spread)' if spread else '')
+    group = 'Alpine | Riding gloves'+(' (fist)' if spread=='fist' else ' (spread)' if spread else '')
     for s in (-1,1):
         figure.limbs(s,spread)
         for key in (figure.ARMS,figure.HANDS,figure.LEGS):
@@ -330,6 +330,7 @@ def duffle():
     sleeves('Alpine | Sleeves',honey,gold_ink)
     gloves()
     gloves(True)
+    gloves('fist')
 
 
 def snowflake(draw,x,y,r,tint,width):

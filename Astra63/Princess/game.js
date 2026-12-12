@@ -59,6 +59,12 @@ function act(s,id,clothes) {
     s.screen="poses";
     s.previewPose=s.pose;
   } else if (s.screen==="poses") {
+    if (/^posePage\d+$/.test(id)) {
+      const size=gameCatalog.posePageSize;
+      const page=Number(id.slice(8)),first=page*size;
+      if (validPose(first) && page!==Math.floor(s.previewPose/size))
+        s.previewPose=page===Math.floor(s.pose/size)?s.pose:first;
+    }
     if (/^pose\d+$/.test(id) && validPose(Number(id.slice(4)))) s.previewPose=Number(id.slice(4));
     if (id==="applyPose") {
       s.pose=s.previewPose;

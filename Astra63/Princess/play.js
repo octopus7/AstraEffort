@@ -28,7 +28,7 @@ async function fileReader() {
 
 async function startGame() {
   const el=id=>document.getElementById(id);
-  const {seasons,suits,poses}=salonLanguage.catalog(playLang);
+  const {seasons,suits,poses,posePageSize,widePoses}=salonLanguage.catalog(playLang);
   const canvas=el("view"), overlay=el("hud"), controls=el("controls");
   const ctx=overlay.getContext("2d");
   const {upload,draw,thumbnail,portraits}=renderer(canvas);
@@ -119,9 +119,13 @@ async function startGame() {
     try {
       await prepare(next);
       for (const i of cardsFor(next)) thumbs[i] ||= thumbnail(dressFor(i));
-      if (next.screen==="poses" && portraitSuit!==next.equipped) {
-        cards=portraits(bodyFor(next.equipped),dressFor(next.equipped),suits[next.equipped].ribbon);
-        portraitSuit=next.equipped;
+      if (next.screen==="poses") {
+        const i=next.equipped,first=Math.floor(next.previewPose/posePageSize)*posePageSize;
+        if (portraitSuit!==i) {cards=[];portraitSuit=i;}
+        if (!cards[first]) {
+          const page=portraits(bodyFor(i),dressFor(i),suits[i].ribbon,first,posePageSize);
+          page.forEach((image,slot)=>cards[first+slot]=image);
+        }
       }
       if (next.previewPose!==s.previewPose) {
         const now=performance.now();
@@ -209,7 +213,7 @@ async function startGame() {
         const blink=poseRig.blinkAt(now-blinkStart);
         const pose=moving||s.previewPose||blinking?poseAt(now):null;
         draw({background,light:season.light,actor:(s.visible[0]||layout)?bodyFor(idx):null,ribbon:suits[idx].ribbon,
-              dress:dressFor(idx),angle:s.angle,full:s.full,layout,pose,offset,wide:s.pose===4,
+              dress:dressFor(idx),angle:s.angle,full:s.full,layout,pose,offset,wide:widePoses.includes(s.pose),
               zoom:s.screen==="photo"?offset.zoom:s.zoom,blink});
         changed=false;
         if (moving || blinking) redraw(true,false);
