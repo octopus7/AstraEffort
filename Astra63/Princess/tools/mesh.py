@@ -101,7 +101,7 @@ def grid(name, p, color, uv=None, paint='Ink', seam=False, outline=None, flip=Fa
         PARTS[name]['Contour'].append((offset, -normal, np.broadcast_to(rgb(tint), p.shape), uv, tris[:,::-1]))
 
 
-def export(filename, morphs=None):
+def export(filename, morphs=None, transparent=()):
     blob = bytearray()
     root = dict(asset=dict(version='2.0', generator='Princess / silver hair study'),
                 scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], materials=[],
@@ -147,6 +147,8 @@ def export(filename, morphs=None):
                     pbr['baseColorTexture'] = dict(index=add('textures', sampler=0, source=img))
                 mats[paint] = add('materials', name=paint, pbrMetallicRoughness=pbr,
                                   extensions={'KHR_materials_unlit':{}})
+                if paint in transparent:
+                    root['materials'][mats[paint]]['alphaMode'] = 'BLEND'
             pts, normals, colors, uvs, faces = zip(*surfaces)
             def join(data, n=3):
                 return np.concatenate([a.reshape(-1,n) for a in data])

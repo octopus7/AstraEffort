@@ -54,19 +54,18 @@ const poseRig = (() => {
     [[14,0,0],[11,0,-2],bow,bow]
   ];
   // Resting lids and smiling lids are independent on the two sides.
-  // Mouth channels are laugh, shy smile, pursed lips and cheek colour.
-  // The wave uses the first smile texture. The next two rows tint delight and welcome.
+  // Mouth weights select wave, delight, welcome and the closed pout.
   const faces=[
-    {lids:[0,0,0,0],mouth:[0,0,0,0],gaze:[0,0]},
-    {lids:[0,0,0,1],mouth:[.78,0,0,.27],gaze:[.012,-.01]},
-    {lids:[0,0,.08,.08],mouth:[0,1,0,1],smile:[1,0],gaze:[.018,.055]},
-    {lids:[.12,.12,0,0],mouth:[0,0,1,0],gaze:[.087,.057]},
-    {lids:[0,0,1,1],mouth:[1,0,0,.56],smile:[0,1],gaze:[0,0]},
-    {lids:[1,1,0,0],mouth:[0,0,.16,.18],gaze:[0,0]}
+    {lids:[0,0,0,0],mouth:[0,0,0,0],blush:0,gaze:[0,0]},
+    {lids:[0,0,0,1],mouth:[1,0,0,0],blush:.27,gaze:[.012,-.01]},
+    {lids:[0,0,.08,.08],mouth:[0,1,0,0],blush:1,gaze:[.018,.055]},
+    {lids:[.12,.12,0,0],mouth:[0,0,0,1],blush:0,gaze:[.087,.057]},
+    {lids:[0,0,1,1],mouth:[0,0,1,0],blush:.56,gaze:[0,0]},
+    {lids:[1,1,0,0],mouth:[0,0,0,.16],blush:.18,gaze:[0,0]}
   ];
   const poses=presets.map(([torso,head,left,right,spread=[0,0]],i)=>({
     joints:new Float32Array([euler(torso),euler(head),...arm(-1,left),...arm(1,right)].flat()),
-    spread,smile:[0,0],...faces[i]
+    spread,...faces[i]
   }));
 
   const blinkDuration=250;
@@ -91,7 +90,12 @@ const poseRig = (() => {
       joints.set(q,i);
     }
     const mix=key=>a[key].map((x,i)=>x+(b[key][i]-x)*t);
-    return {joints,spread:mix("spread"),lids:mix("lids"),mouth:mix("mouth"),smile:mix("smile"),gaze:mix("gaze")};
+    // Switch drawings on a single frame so two mouths never overlap.
+    // The pout can still move smoothly between the closed expressions.
+    const mouth=(t<.5 ? a:b).mouth.slice();
+    if (!mouth[0] && !mouth[1] && !mouth[2]) mouth[3]=a.mouth[3]+(b.mouth[3]-a.mouth[3])*t;
+    return {joints,spread:mix("spread"),lids:mix("lids"),mouth,
+      blush:a.blush+(b.blush-a.blush)*t,gaze:mix("gaze")};
   }
 
   function joint(name) {
@@ -99,6 +103,7 @@ const poseRig = (() => {
     if (name.startsWith("03 • Lashes")) return 6;
     if (name.startsWith("04 • Expression")) return 7;
     if (name.startsWith("01 • Face")) return 8;
+    if (name.startsWith("04 • Smile decals")) return 9;
     if (/^(0[5-9]|1[01]) |\| (Accessory (beret|beanie|earmuffs|ribbon|tiara)|Forest hood)$/.test(name)) return 2;
     if (/^1[34] |\| (Sleeves|Kidskin gloves|Riding gloves|Accessory mittens)$/.test(name)) return 3;
     if (/\| (Shoulder cape and clasp|Ermine capeline)$/.test(name)) return 4;

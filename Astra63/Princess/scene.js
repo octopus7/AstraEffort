@@ -26,6 +26,7 @@ layout(location=6) in vec2 lidUV;
 uniform vec2 spread;
 uniform vec4 lids;
 uniform vec4 mouth;
+uniform float blush;
 uniform vec2 gaze;
 uniform vec4 camera;
 uniform vec2 turn;
@@ -82,10 +83,13 @@ void main() {
       point += vec2(pos.x<0. ? -gaze.x : gaze.x,gaze.y);
     }
   } else if (joint==7) {
+    a += shape0*dot(mouth.xyz,vec3(1.)) + shape1*mouth.w;
+  } else if (joint==9) {
+    // Only the selected patch moves from inside the head to the skin.
     a += shape0*mouth.x + shape1*mouth.y + shape2*mouth.z;
-  } else if (joint==8 && mouth.w>0.) {
+  } else if (joint==8 && blush>0.) {
     vec2 delta = (vec2(abs(uv.x-.5),uv.y)-vec2(.110,.755))/vec2(.052,.066);
-    tint *= mix(vec3(1.),vec3(1.,.51,.57),mouth.w*exp(-dot(delta,delta)));
+    tint *= mix(vec3(1.),vec3(1.,.51,.57),blush*exp(-dot(delta,delta)));
   }
   a = posed(a);
   vec3 p = vec3(a.x*turn.x-a.z*turn.y, a.y, a.x*turn.y+a.z*turn.x);
@@ -103,19 +107,14 @@ in vec3 tint;
 in vec2 point;
 uniform sampler2D paint;
 uniform highp int joint;
-uniform vec2 smile;
 out vec4 outColor;
 void main() {
-  vec3 c = texture(paint,point).rgb;
-  if (joint==7) {
-    // Crossfade the three tiles without sliding across their boundaries.
-    vec3 shy = texture(paint,point+vec2(0.,1./3.)).rgb;
-    vec3 welcome = texture(paint,point+vec2(0.,2./3.)).rgb;
-    c = c*(1.-smile.x-smile.y) + shy*smile.x + welcome*smile.y;
-  }
-  c *= tint;
+  vec4 texel = texture(paint,point);
+  // The single ink stroke in the top tile needs extra coverage in small pose cards.
+  if (joint==9 && point.y<1./3.) texel.a=min(1.,texel.a*2.1);
+  vec3 c = texel.rgb*tint;
   vec3 srgb = mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c));
-  outColor = vec4(srgb,1.);
+  outColor = vec4(srgb,joint==9 ? texel.a : 1.);
 }`;
 
 function renderer(canvas) {
@@ -135,6 +134,7 @@ function renderer(canvas) {
   gl.useProgram(program);
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
+  gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   gl.vertexAttrib4f(1,1,1,1,1);
   for (let slot=3;slot<=6;slot++) gl.vertexAttrib3f(slot,0,0,0);
   const camera = gl.getUniformLocation(program,"camera");
@@ -148,7 +148,7 @@ function renderer(canvas) {
   const spread = gl.getUniformLocation(program,"spread");
   const lids = gl.getUniformLocation(program,"lids");
   const mouth = gl.getUniformLocation(program,"mouth");
-  const smile = gl.getUniformLocation(program,"smile");
+  const blush = gl.getUniformLocation(program,"blush");
   const gaze = gl.getUniformLocation(program,"gaze");
   gl.uniform3f(illumination,1,1,1);
   const white = gl.createTexture();
@@ -196,12 +196,15 @@ function renderer(canvas) {
 
   function paint(parts,ribbon,posed=false) {
     for (const {name,jointId,vao,indices,texture} of parts) {
+      if (!posed && jointId===9) continue;
       if (posed) gl.uniform1i(joint,jointId);
+      if (jointId===9) {gl.enable(gl.BLEND);gl.depthMask(false);}
       const recolor=ribbon && name.startsWith("10 ");
       if (recolor) gl.uniform3fv(satin,ribbon);
       gl.bindVertexArray(vao);
       gl.bindTexture(gl.TEXTURE_2D,texture);
       gl.drawElements(gl.TRIANGLES,indices.count,indices.componentType,indices.byteOffset || 0);
+      if (jointId===9) {gl.depthMask(true);gl.disable(gl.BLEND);}
       if (recolor) gl.uniform3f(satin,0,0,0);
     }
   }
@@ -261,7 +264,7 @@ function renderer(canvas) {
         gl.uniform4fv(joints,pose.joints);
         gl.uniform4fv(lids,poseRig.eyelids(pose,blink));
         gl.uniform4fv(mouth,pose.mouth);
-        gl.uniform2fv(smile,pose.smile);
+        gl.uniform1f(blush,pose.blush);
         gl.uniform2fv(gaze,pose.gaze);
         // The padded mittens enclose the curled hand.
         if (!dress.some(p=>p.name.endsWith("| Accessory mittens"))) gl.uniform2fv(spread,pose.spread);

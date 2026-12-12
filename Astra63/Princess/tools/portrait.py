@@ -1,7 +1,9 @@
 """Sculpted profile, facial linework and procedural face paint."""
+from pathlib import Path
+
 import numpy as np
 
-from mesh import PI, g, grid, mix, rgb, smooth, spline, texture
+from mesh import IMAGES, PI, g, grid, mix, rgb, smooth, spline, texture
 
 # Y, temple/jaw half-width, front, back.
 PROFILE = [
@@ -124,8 +126,9 @@ def eye_paint(side):
 EYES = '02 • Eyes'
 LASHES = '03 • Lashes'
 MOUTH = '04 • Expression'
+SMILES = '04 • Smile decals'
 FACE_MORPHS = {EYES: ('blink','joy'), LASHES: ('blink','joy'),
-               MOUTH: ('laugh','shy','purse')}
+               MOUTH: ('hide','purse'), SMILES: ('wave','delight','welcome')}
 
 
 def eyes(side,shape=None):
@@ -187,44 +190,40 @@ def eyes(side,shape=None):
          ('a77568','795464'))
 
 
-def smile_atlas():
-    # Three 128 x 64 tiles, in pose.js order. Extend the edges into the
-    # eight-row gutters so the mipmaps stay clean in the pose picker.
-    u,t = np.meshgrid(np.linspace(-1,1,128),np.clip((np.arange(64)+.5-8)/48,0,1))
-    def tile(shadow,rose,peach,arc):
-        color = mix(shadow,rose,smooth(-.08,.65,t))
-        return mix(color,peach,smooth(arc-.12,arc+.16,t-.30*u*u))
-    texture('Smile atlas',np.vstack([
-        tile('913845','cc5964','fb938c',.56),  # wave
-        tile('a54851','dc6b70','ffa09a',.49),  # delight
-        tile('883643','c85460','fd928b',.52)   # welcome
-    ]))
-
-
 def expression(shape=None):
+    # Keep the two original closed-mouth strokes, including the small pout.
     name = MOUTH+(' ('+shape+')' if shape else '')
-    width,corner,curve,gap = {None:(35,110,9.7,.03),'laugh':(39,105,6,21),
-                              'shy':(28,111,5,7.5),'purse':(16,118,-3,.03)}[shape]
+    width,corner,curve = (16,118,-3) if shape=='purse' else (35,110,9.7)
     u = np.linspace(-1,1,43)
     x = width*u
     arch = 1-u*u
     top = corner+curve*arch
-    bottom = top+gap*(.001+.999*arch**.81)
-    def band(y,color,depth,uv=None,paint='Ink'):
+    bottom = top+.03*(.001+.999*arch**.81)
+    edge = np.linspace(-1,1,3)[:,None]*(.12+1.35*arch**.45)
+    for y,color,depth in [(top+edge,'692e38',3.),(bottom+edge,'913d42',3.1)]:
         xx = np.broadcast_to(x,y.shape)
-        p = np.stack((xx,y,face_z(xx,y)+depth),-1)
-        grid(name,p,color,uv,paint)
-    # The texture follows the curved opening as it morphs. Closed poses
-    # retain the original two overlapping pen strokes and the nose line.
-    t = np.linspace(0,1,23)[:,None]
-    uv = np.stack(np.broadcast_arrays((u+1)/2,(8+48*t)/192),-1)
-    band(top+(bottom-top)*t,'ffffff',2.6,uv,'Smile atlas')
-    ink = .12+1.35*arch**.45
-    edge = np.linspace(-1,1,3)[:,None]*ink
-    opened = shape in ('laugh','shy')
-    band(top+edge*(.78 if opened else 1.),'692e38',3.)
-    band(bottom+edge*(.04 if opened else 1.),'913d42',3.1)
-    stroke([(0,61,.1),(-1.5,64,1.15),(-.4,68,.94),(1.2,70,.1)],'b07b69',name=name)
+        z = face_z(xx,y)+(-4. if shape=='hide' else depth)
+        grid(name,np.stack((xx,y,z),-1),color)
+
+
+def smile_decals():
+    # The generated RGBA sheet is embedded verbatim. Padded UV rectangles
+    # isolate the three drawings at every viewing angle, including profile.
+    IMAGES[SMILES] = Path(__file__).with_name('EliseSmiles.png').read_bytes()
+    frames = [
+        # key, source rectangle in pixels, width, height, vertical centre
+        ('wave',    (124,164,900,366), 69,19,115),
+        ('delight', (405,636,619,910), 25,29,117),
+        ('welcome', (195,1080,829,1498), 67,44,116)
+    ]
+    for shape in (None,*FACE_MORPHS[SMILES]):
+        name = SMILES+(' ('+shape+')' if shape else '')
+        for key,(left,top,right,bottom),w,h,cy in frames:
+            s,t = np.meshgrid(np.linspace(0,1,23),np.linspace(0,1,15))
+            x,y = w*(s-.5),cy+h*(t-.5)
+            z = face_z(x,y)+(1.2 if shape==key else -4.)
+            uv = np.stack(((left+s*(right-left))/1024,(top+t*(bottom-top))/1536),-1)
+            grid(name,np.stack((x,y,z),-1),'ffffff',uv,SMILES)
 
 
 def ear(side):
@@ -250,8 +249,9 @@ def make_face(animated=False):
             for shape in FACE_MORPHS[EYES]:
                 eyes(side,shape)
         ear(side)
-    smile_atlas()
+    stroke([(0,61,.1),(-1.5,64,1.15),(-.4,68,.94),(1.2,70,.1)],'b07b69',name='01 • Face')
     expression()
     if animated:
         for shape in FACE_MORPHS[MOUTH]:
             expression(shape)
+        smile_decals()

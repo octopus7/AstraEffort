@@ -54,8 +54,8 @@ for (const id of allModels) {
         assert.equal(joint,3);
         assert.equal(part.targets.length,1);
       }
-      if (id==="Princess" && [5,6,7].includes(joint)) {
-        const keys=joint===7?["laugh","shy","purse"]:["blink","joy"];
+      if (id==="Princess" && [5,6,7,9].includes(joint)) {
+        const keys=joint===9?["wave","delight","welcome"]:joint===7?["hide","purse"]:["blink","joy"];
         assert.deepEqual(d.meshes[node.mesh].extras.targetNames,keys);
         assert.equal(part.targets.length,keys.length);
         if (joint===5) assert.ok(attrs.TEXCOORD_1!==undefined);
@@ -84,22 +84,31 @@ for (const id of allModels) {
   }
   if(id==="Princess"){
     const {base,winterBase,aqua}=separateClothes(d.meshes);
-    assert.equal(base.length,16);
-    assert.equal(winterBase.length,14);
+    assert.equal(base.length,17);
+    assert.equal(winterBase.length,15);
     assert.equal(aqua.length,3);
-    // Only the inside of the smile gets a texture. Keep the nose and lip strokes separate.
     const mouth=d.meshes.find(m=>rig.joint(m.name)===7);
-    const smile=mouth.primitives.find(p=>d.materials[p.material].name==="Smile atlas");
-    assert.ok(smile,"missing smile texture");
-    assert.ok(mouth.primitives.some(p=>d.materials[p.material].name==="Ink"));
-    const map=d.materials[smile.material].pbrMetallicRoughness.baseColorTexture;
+    assert.ok(mouth.primitives.every(p=>d.materials[p.material].name==="Ink"));
+    const [smile]=d.meshes.find(m=>rig.joint(m.name)===9).primitives;
+    const mat=d.materials[smile.material];
+    assert.equal(mat.alphaMode,"BLEND");
+    const map=mat.pbrMetallicRoughness.baseColorTexture;
     const image=d.images[d.textures[map.index].source];
     assert.equal(image.mimeType,"image/png");
     const png=bytes(image.bufferView), header=new DataView(png.buffer,png.byteOffset);
-    assert.equal(header.getUint32(20),3*header.getUint32(16)/2);
+    assert.ok(fs.readFileSync(path.join(__dirname,"EliseSmiles.png")).equals(png));
+    assert.deepEqual([header.getUint32(16),header.getUint32(20),png[25]],[1024,1536,6]);
     const uv=bytes(d.accessors[smile.attributes.TEXCOORD_0].bufferView);
     const coords=new Float32Array(uv.buffer,uv.byteOffset,uv.length/4);
-    assert.ok(coords.every((v,i)=>i%2?v>0 && v<1/3:v>=0 && v<=1));
+    assert.ok(coords.every(v=>v>0 && v<1));
+    // Each shape key must raise only the vertices from its own atlas row.
+    for(const [row,target] of smile.targets.entries()){
+      const b=bytes(d.accessors[target.POSITION].bufferView);
+      const delta=new Float32Array(b.buffer,b.byteOffset,b.length/4);
+      for(let i=0;i<coords.length/2;i++) {
+        assert.equal(delta[i*3+2]>.001,Math.floor(3*coords[2*i+1])===row);
+      }
+    }
     assert.equal(smile.attributes.TEXCOORD_1,undefined);
   }
   const costume=suits.find(s=>s.key===id);
@@ -112,9 +121,10 @@ for (const id of allModels) {
 }
 
 assert.equal(rig.poses.length,poses.length);
-assert.deepEqual(rig.poses.map(p=>p.smile),[[0,0],[0,0],[1,0],[0,0],[0,1],[0,0]]);
-assert.deepEqual(rig.interpolate(rig.poses[2],rig.poses[4],.25).smile,[.75,.25]);
-assert.deepEqual(["01 • Face","02 • Eyes","03 • Lashes","04 • Expression"].map(rig.joint),[8,5,6,7]);
+assert.deepEqual(rig.poses.map(p=>p.mouth.slice(0,3)),[
+  [0,0,0],[1,0,0],[0,1,0],[0,0,0],[0,0,1],[0,0,0]
+]);
+assert.deepEqual(["01 • Face","02 • Eyes","03 • Lashes","04 • Expression","04 • Smile decals"].map(rig.joint),[8,5,6,7,9]);
 assert.deepEqual([-100,0,90,105,rig.blinkDuration,500].map(rig.blinkAt),[0,0,1,1,0,0]);
 assert.deepEqual(rig.eyelids(rig.poses[1],1),[1,0,0,1]);
 assert.equal(new Set(rig.poses.map(p=>JSON.stringify([p.lids,p.mouth,p.gaze]))).size,poses.length);
@@ -126,7 +136,9 @@ for (const a of rig.poses) for (const b of rig.poses) {
     const pose=rig.interpolate(a,b,t);
     const {joints,spread,mouth,gaze}=pose;
     assert.ok([...mouth,...gaze].every(Number.isFinite));
-    assert.ok(pose.smile.every(v=>v>=0 && v<=1) && pose.smile[0]+pose.smile[1]<=1);
+    assert.ok(pose.blush>=0 && pose.blush<=1);
+    assert.deepEqual(mouth.slice(0,3),(t<.5?a:b).mouth.slice(0,3));
+    assert.ok(mouth.every(v=>v>=0 && v<=1) && mouth.filter(v=>v>0).length<=1);
     for (const ms of [0,45,90,170,250]) {
       const lids=rig.eyelids(pose,rig.blinkAt(ms));
       assert.ok(lids.every(v=>v>=-1e-6 && v<1.000001));
