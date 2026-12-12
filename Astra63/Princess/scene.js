@@ -102,9 +102,18 @@ precision highp float;
 in vec3 tint;
 in vec2 point;
 uniform sampler2D paint;
+uniform highp int joint;
+uniform vec2 smile;
 out vec4 outColor;
 void main() {
-  vec3 c = texture(paint,point).rgb*tint;
+  vec3 c = texture(paint,point).rgb;
+  if (joint==7) {
+    // Crossfade the three tiles without sliding across their boundaries.
+    vec3 shy = texture(paint,point+vec2(0.,1./3.)).rgb;
+    vec3 welcome = texture(paint,point+vec2(0.,2./3.)).rgb;
+    c = c*(1.-smile.x-smile.y) + shy*smile.x + welcome*smile.y;
+  }
+  c *= tint;
   vec3 srgb = mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c));
   outColor = vec4(srgb,1.);
 }`;
@@ -139,6 +148,7 @@ function renderer(canvas) {
   const spread = gl.getUniformLocation(program,"spread");
   const lids = gl.getUniformLocation(program,"lids");
   const mouth = gl.getUniformLocation(program,"mouth");
+  const smile = gl.getUniformLocation(program,"smile");
   const gaze = gl.getUniformLocation(program,"gaze");
   gl.uniform3f(illumination,1,1,1);
   const white = gl.createTexture();
@@ -251,6 +261,7 @@ function renderer(canvas) {
         gl.uniform4fv(joints,pose.joints);
         gl.uniform4fv(lids,poseRig.eyelids(pose,blink));
         gl.uniform4fv(mouth,pose.mouth);
+        gl.uniform2fv(smile,pose.smile);
         gl.uniform2fv(gaze,pose.gaze);
         // The padded mittens enclose the curled hand.
         if (!dress.some(p=>p.name.endsWith("| Accessory mittens"))) gl.uniform2fv(spread,pose.spread);

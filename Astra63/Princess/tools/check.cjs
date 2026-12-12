@@ -87,6 +87,20 @@ for (const id of allModels) {
     assert.equal(base.length,16);
     assert.equal(winterBase.length,14);
     assert.equal(aqua.length,3);
+    // Only the inside of the smile gets a texture. Keep the nose and lip strokes separate.
+    const mouth=d.meshes.find(m=>rig.joint(m.name)===7);
+    const smile=mouth.primitives.find(p=>d.materials[p.material].name==="Smile atlas");
+    assert.ok(smile,"missing smile texture");
+    assert.ok(mouth.primitives.some(p=>d.materials[p.material].name==="Ink"));
+    const map=d.materials[smile.material].pbrMetallicRoughness.baseColorTexture;
+    const image=d.images[d.textures[map.index].source];
+    assert.equal(image.mimeType,"image/png");
+    const png=bytes(image.bufferView), header=new DataView(png.buffer,png.byteOffset);
+    assert.equal(header.getUint32(20),3*header.getUint32(16)/2);
+    const uv=bytes(d.accessors[smile.attributes.TEXCOORD_0].bufferView);
+    const coords=new Float32Array(uv.buffer,uv.byteOffset,uv.length/4);
+    assert.ok(coords.every((v,i)=>i%2?v>0 && v<1/3:v>=0 && v<=1));
+    assert.equal(smile.attributes.TEXCOORD_1,undefined);
   }
   const costume=suits.find(s=>s.key===id);
   if (costume?.winter) {
@@ -98,6 +112,8 @@ for (const id of allModels) {
 }
 
 assert.equal(rig.poses.length,poses.length);
+assert.deepEqual(rig.poses.map(p=>p.smile),[[0,0],[0,0],[1,0],[0,0],[0,1],[0,0]]);
+assert.deepEqual(rig.interpolate(rig.poses[2],rig.poses[4],.25).smile,[.75,.25]);
 assert.deepEqual(["01 • Face","02 • Eyes","03 • Lashes","04 • Expression"].map(rig.joint),[8,5,6,7]);
 assert.deepEqual([-100,0,90,105,rig.blinkDuration,500].map(rig.blinkAt),[0,0,1,1,0,0]);
 assert.deepEqual(rig.eyelids(rig.poses[1],1),[1,0,0,1]);
@@ -110,6 +126,7 @@ for (const a of rig.poses) for (const b of rig.poses) {
     const pose=rig.interpolate(a,b,t);
     const {joints,spread,mouth,gaze}=pose;
     assert.ok([...mouth,...gaze].every(Number.isFinite));
+    assert.ok(pose.smile.every(v=>v>=0 && v<=1) && pose.smile[0]+pose.smile[1]<=1);
     for (const ms of [0,45,90,170,250]) {
       const lids=rig.eyelids(pose,rig.blinkAt(ms));
       assert.ok(lids.every(v=>v>=-1e-6 && v<1.000001));

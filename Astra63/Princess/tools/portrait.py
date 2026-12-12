@@ -187,28 +187,43 @@ def eyes(side,shape=None):
          ('a77568','795464'))
 
 
+def smile_atlas():
+    # Three 128 x 64 tiles, in pose.js order. Extend the edges into the
+    # eight-row gutters so the mipmaps stay clean in the pose picker.
+    u,t = np.meshgrid(np.linspace(-1,1,128),np.clip((np.arange(64)+.5-8)/48,0,1))
+    def tile(shadow,rose,peach,arc):
+        color = mix(shadow,rose,smooth(-.08,.65,t))
+        return mix(color,peach,smooth(arc-.12,arc+.16,t-.30*u*u))
+    texture('Smile atlas',np.vstack([
+        tile('913845','cc5964','fb938c',.56),  # wave
+        tile('a54851','dc6b70','ffa09a',.49),  # delight
+        tile('883643','c85460','fd928b',.52)   # welcome
+    ]))
+
+
 def expression(shape=None):
     name = MOUTH+(' ('+shape+')' if shape else '')
-    # Keep the lip contour, tooth edge and tongue on the curved cheek plane.
-    width,corner,curve,gap = {None:(35,110,9.7,.03),'laugh':(45,98,6,35),
-                              'shy':(24,110,2,14),'purse':(16,118,-3,.03)}[shape]
+    width,corner,curve,gap = {None:(35,110,9.7,.03),'laugh':(39,105,6,21),
+                              'shy':(28,111,5,7.5),'purse':(16,118,-3,.03)}[shape]
     u = np.linspace(-1,1,43)
     x = width*u
     arch = 1-u*u
     top = corner+curve*arch
     bottom = top+gap*(.001+.999*arch**.81)
-    def band(y,color,depth):
+    def band(y,color,depth,uv=None,paint='Ink'):
         xx = np.broadcast_to(x,y.shape)
         p = np.stack((xx,y,face_z(xx,y)+depth),-1)
-        grid(name,p,color)
+        grid(name,p,color,uv,paint)
+    # The texture follows the curved opening as it morphs. Closed poses
+    # retain the original two overlapping pen strokes and the nose line.
     t = np.linspace(0,1,23)[:,None]
-    inside = mix('773341','c15460',t)
-    inside = mix(inside,'ff9b99',smooth(.51,.62,t-.34*u*u))
-    inside = mix(inside,'fff4e9',smooth(.21,.12,t+.15*u*u))
-    band(top+(bottom-top)*t,inside,2.6)
+    uv = np.stack(np.broadcast_arrays((u+1)/2,(8+48*t)/192),-1)
+    band(top+(bottom-top)*t,'ffffff',2.6,uv,'Smile atlas')
     ink = .12+1.35*arch**.45
-    for edge,tint,z in [(top,'692e38',3.),(bottom,'913d42',3.1)]:
-        band(edge+np.linspace(-1,1,3)[:,None]*ink,tint,z)
+    edge = np.linspace(-1,1,3)[:,None]*ink
+    opened = shape in ('laugh','shy')
+    band(top+edge*(.78 if opened else 1.),'692e38',3.)
+    band(bottom+edge*(.04 if opened else 1.),'913d42',3.1)
     stroke([(0,61,.1),(-1.5,64,1.15),(-.4,68,.94),(1.2,70,.1)],'b07b69',name=name)
 
 
@@ -235,6 +250,7 @@ def make_face(animated=False):
             for shape in FACE_MORPHS[EYES]:
                 eyes(side,shape)
         ear(side)
+    smile_atlas()
     expression()
     if animated:
         for shape in FACE_MORPHS[MOUTH]:

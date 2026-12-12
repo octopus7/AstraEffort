@@ -55,17 +55,18 @@ const poseRig = (() => {
   ];
   // Resting lids and smiling lids are independent on the two sides.
   // Mouth channels are laugh, shy smile, pursed lips and cheek colour.
+  // The wave uses the first smile texture. The next two rows tint delight and welcome.
   const faces=[
     {lids:[0,0,0,0],mouth:[0,0,0,0],gaze:[0,0]},
     {lids:[0,0,0,1],mouth:[.78,0,0,.27],gaze:[.012,-.01]},
-    {lids:[0,0,.08,.08],mouth:[0,1,0,1],gaze:[.018,.055]},
+    {lids:[0,0,.08,.08],mouth:[0,1,0,1],smile:[1,0],gaze:[.018,.055]},
     {lids:[.12,.12,0,0],mouth:[0,0,1,0],gaze:[.087,.057]},
-    {lids:[0,0,1,1],mouth:[1,0,0,.56],gaze:[0,0]},
+    {lids:[0,0,1,1],mouth:[1,0,0,.56],smile:[0,1],gaze:[0,0]},
     {lids:[1,1,0,0],mouth:[0,0,.16,.18],gaze:[0,0]}
   ];
   const poses=presets.map(([torso,head,left,right,spread=[0,0]],i)=>({
     joints:new Float32Array([euler(torso),euler(head),...arm(-1,left),...arm(1,right)].flat()),
-    spread,...faces[i]
+    spread,smile:[0,0],...faces[i]
   }));
 
   const blinkDuration=250;
@@ -90,7 +91,7 @@ const poseRig = (() => {
       joints.set(q,i);
     }
     const mix=key=>a[key].map((x,i)=>x+(b[key][i]-x)*t);
-    return {joints,spread:mix("spread"),lids:mix("lids"),mouth:mix("mouth"),gaze:mix("gaze")};
+    return {joints,spread:mix("spread"),lids:mix("lids"),mouth:mix("mouth"),smile:mix("smile"),gaze:mix("gaze")};
   }
 
   function joint(name) {

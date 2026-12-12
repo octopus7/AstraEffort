@@ -177,8 +177,9 @@ def export(filename, morphs=None):
                 # Vertical eye UV offsets let the lids slide over a stationary iris.
                 base = join(uvs,2)
                 offsets = [join([s[3] for s in PARTS[t][paint]],2)-base for t in targets]
-                assert len(offsets)==2 and all(np.allclose(d[:,0],0) for d in offsets)
-                attrs['TEXCOORD_1'] = acc(np.stack([d[:,1] for d in offsets],1),'f','VEC2')
+                if any(np.any(d) for d in offsets):
+                    assert len(offsets)==2 and all(np.allclose(d[:,0],0) for d in offsets)
+                    attrs['TEXCOORD_1'] = acc(np.stack([d[:,1] for d in offsets],1),'f','VEC2')
         mesh = add('meshes', name=name,primitives=primitives)
         if targets:
             labels = ['Open palm' if k=='spread' else k for k in shapes[name]]
