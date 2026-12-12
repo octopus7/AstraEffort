@@ -1,0 +1,83 @@
+import {open} from './browser.mjs'
+import {writeFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+const {page,close,click,deploy,errors,browser}=await open()
+const log=[]
+function check(s){console.log(s);log.push(s)}
+const snap=name=>page.screenshot({path:'evidence/'+name+'.png'})
+try{
+  check('Chrome '+browser.version()+' at '+new Date().toISOString())
+  await click('controls')
+  assert((await page.locator('#bindings').innerText()).includes('W A S D'))
+  await snap('controls')
+  await page.keyboard.press('Escape')
+  await click('audio')
+  assert.equal(await page.locator('#audio').getAttribute('aria-label'),'Enable sound')
+  await page.keyboard.press('m')
+  assert.equal(await page.locator('#audio').getAttribute('aria-label'),'Mute sound')
+  check('Controls, Esc back and audio toggle passed')
+  await deploy()
+  await page.mouse.move(664,346)
+  await page.mouse.down()
+  await page.waitForTimeout(500)
+  await page.mouse.up()
+  await page.keyboard.down('d')
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(315)
+  await page.keyboard.up('d')
+  await page.keyboard.press('r')
+  await page.waitForTimeout(120)
+  await snap('dash-reload')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('[data-go=resume]')
+  await snap('pause')
+  await page.locator('[data-go=controls]').click()
+  await page.locator('[data-go=back]').click()
+  await page.locator('[data-go=resume]').click()
+  await page.waitForTimeout(150)
+  await click('pausegame')
+  await page.locator('[data-go=retry]').click()
+  await page.waitForSelector('.playing')
+  check('Pointer shoot, right + dash, R, pause controls, resume and mission restart exercised')
+  await page.getByRole('heading',{name:'Marine Down'}).waitFor({timeout:30000})
+  await snap('lost')
+  await page.locator('[data-go=retry]').click()
+  check('Defeat and Try Again passed')
+  for(let i=0;i<5;i++){
+    await page.waitForSelector('.playing')
+    await page.keyboard.down('f')
+    let start=Date.now(),tick=0
+    while(await page.locator('body.playing').count()){
+      const key=tick%2?'d':'a'
+      await page.keyboard.down(key)
+      if(tick%6===1)await page.keyboard.press('e')
+      if(tick===3||tick===10||tick===17)await snap('combat-'+i+'-'+tick)
+      await page.waitForTimeout(1250)
+      await page.keyboard.up(key)
+      tick++
+      if(Date.now()-start>90000)throw Error('Mission took too long')
+    }
+    await page.keyboard.up('f')
+    const status=await page.locator('h2').innerText()
+    const stats=await page.locator('.stats').innerText()
+    check('Level '+(i+1)+' '+status+' '+stats.replaceAll('\n',' '))
+    await snap('result-'+i)
+    assert.equal(status.toLowerCase(),i===4?'haven saved':'mission clear')
+    if(i<4)await page.locator('[data-go=next]').click()
+  }
+  await page.locator('[data-go=replay]').click()
+  await page.waitForSelector('.playing')
+  await page.keyboard.press('p')
+  assert((await page.locator('.kicker').innerText()).includes('EARTH'))
+  await page.locator('[data-go=home]').click()
+  await page.reload()
+  await click('missions')
+  assert.equal(await page.locator('.mission small').count(),5)
+  check('New Campaign, P, home and five persistent scores passed')
+  await snap('saved')
+  assert.deepEqual(errors,[])
+  check('No console errors or uncaught exceptions')
+}finally{
+  await close()
+  writeFileSync('evidence/browser.txt',log.join('\n')+'\n')
+}

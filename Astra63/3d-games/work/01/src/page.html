@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#18132f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23dbff36' d='M10 5h30L30 35H0z'/%3E%3Cpath d='M13 12h18l-6 16H7z'/%3E%3C/svg%3E">
+<link rel="preload" href="./orbit.js" as="script">
+<link rel="preload" href="./barlow.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./oxanium.woff2" as="font" type="font/woff2" crossorigin>
+<title>Orbit Rally — Astra Arcade</title>
+<style>/* CSS */</style>
+</head>
+<body data-mode="loading">
+<canvas id="world" aria-label="Orbit Rally 3D race"></canvas>
+<svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<symbol id="medal" viewBox="0 0 100 100" fill="currentColor" stroke="none">
+  <path d="M30 4H70L96 30V70L70 96H30L4 70V30Z"/>
+  <path fill="#fff" opacity=".64" d="M30 4H70L96 30L65 18H35L4 30Z"/>
+  <path fill="#311332" opacity=".53" d="M4 70L35 78H65L96 70L70 96H30Z"/>
+  <path fill="#fff" opacity=".38" d="M4 30L18 35V65L4 70ZM96 30L82 35V65L96 70Z"/>
+  <path fill="#17122f" d="M34 14H66L86 34V66L66 86H34L14 66V34Z"/>
+  <path d="M50 21L58 40L78 43L63 56L66 75L50 65L34 75L37 56L22 43L42 40Z"/>
+  <path fill="#fff" opacity=".6" d="M50 21V51L42 40ZM22 43L50 51L37 56ZM78 43L63 56L50 51Z"/>
+  <path fill="#50133a" opacity=".35" d="M50 51V65L34 75ZM50 51L63 56L66 75Z"/>
+  <path fill="none" stroke="currentColor" stroke-width="3" d="M16 50Q0 62 3 68C8 83 115 38 96 29L84 29"/>
+</symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M3 22V3M4 4C10 0 14 8 22 4V16C14 20 10 12 4 16"/><path fill="currentColor" stroke="none" d="M4 4l6-1v6H4zm6 5 6 1v6l-6-1zm6-4 6-1v6l-6 1z"/></symbol>
+<symbol id="pad" viewBox="0 0 24 24"><path d="M7 5h10q3 0 4 5l1 6q0 6-5 2l-2-2H9l-2 2q-5 4-5-2l1-6q1-5 4-5Z"/><path d="M6 10.5h5m-2.5-2.5v5m7.2-1.5h.1m2-2h.1"/></symbol>
+<symbol id="rival" viewBox="0 0 24 24"><path d="M4 21V10a8 8 0 0 1 16 0v11l-4-3-4 3-4-3zM9 10v2m6-2v2"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+<symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+<symbol id="restore" viewBox="0 0 24 24"><path d="M9 4v5H4m11-5v5h5M4 15h5v5m6 0v-5h5"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+<symbol id="arrows" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-14 7 7-7 7" stroke-width="3.4" stroke-linecap="square"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m0 8 3-4m3-2 2-2"/></symbol>
+<symbol id="left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke-width="3"/></symbol>
+<symbol id="turn0" viewBox="0 0 32 32"><path d="M8 28v-6q0-3 3-6L24 4M13 4h11v11"/></symbol>
+<symbol id="turn1" viewBox="0 0 32 32"><path d="M7 28v-7q0-11 12-11h8M20 3l7 7-7 7"/></symbol>
+<symbol id="turn2" viewBox="0 0 32 32"><path d="M6 28V11h21M20 4l7 7-7 7"/></symbol>
+</defs>
+</svg>
+<div id="shade"></div>
+<div id="loading" role="status">
+  <svg viewBox="0 0 178 93" aria-hidden="true">
+    <defs><linearGradient id="orb" x1="0" y1="0" x2=".84" y2="1"><stop stop-color="#ffeeaa"/><stop offset=".37" stop-color="#fc7474"/><stop offset="1" stop-color="#75217d"/></linearGradient></defs>
+    <g transform="rotate(-18 89 46)">
+      <ellipse cx="89" cy="46" rx="83" ry="11" stroke="#ffb180" stroke-width="3" fill="none"/>
+      <circle cx="89" cy="46" r="39" fill="url(#orb)"/>
+      <path d="M6 46a83 11 0 0 0 166 0" fill="none" stroke="#ffe4ad" stroke-width="4"/>
+    </g>
+  </svg>
+  <b>Orbit <span class="lime">Rally</span></b><small>Preparing Ember Pass</small><i></i>
+</div>
+<main id="home" hidden>
+  <div id="brand"><svg viewBox="0 0 54 36" aria-hidden="true"><g fill="currentColor"><path d="M13 22 29 2h8l3 10-8 3-.7-4L25 18ZM13 27l10-3-6 8H9zm13-1 15-6 3 12h-9l-1-6-9 4Z"/><path d="M17 14Q4 19 2 24Q.5 30 28 20Q57 8 52 5Q51 4 40 5Q48 5 44 8Q38 12 27 16Q1 27 17 14Z"/></g></svg>ASTRA <span>ARCADE</span></div>
+  <section id="intro">
+    <h1 aria-label="Orbit Rally">
+    <svg viewBox="0 0 526 212" role="img" aria-label="Orbit Rally">
+    <g transform="translate(50 1) skewX(-13)" fill="currentColor" fill-rule="evenodd">
+    <path d="M15 0H92L106 14V83L90 99H14L0 85V15ZM33 27V72H73V27Z"/>
+    <path d="M114 0H206L219 13V53L207 65H199L223 99H184L162 68H147V99H114ZM147 25V44H185V25Z"/>
+    <path d="M228 0H317L330 13V39L321 48L332 58V85L318 99H228ZM260 24V39H297V24ZM260 59V75H298V59Z"/>
+    <path d="M340 0H374V99H340ZM382 0H476V28H446V99H412V28H382Z"/>
+    <g class="lime" transform="translate(0 111)">
+    <path d="M0 0H88L101 13V53L89 65H82L103 99H66L46 68H33V99H0ZM33 25V44H68V25Z"/>
+    <path d="M108 99L144 0H190L222 99H187L182 82H150L144 99ZM155 58H177L167 24Z"/>
+    <path d="M227 0H261V71H305V99H227ZM313 0H347V71H391V99H313Z"/>
+    <path d="M355 0H393L414 33L436 0H476L431 61V99H397V61Z"/>
+    </g></g></svg>
+    </h1>
+    <div class="actions">
+      <button class="primary" id="start"><svg><use href="#flag"/></svg>Start race<svg><use href="#arrows"/></svg></button>
+      <button class="secondary" id="controls"><svg><use href="#pad"/></svg>Controls</button>
+    </div>
+    <div id="paints" role="group" aria-label="Car livery">
+      <div><small>Livery</small><b id="paintName" aria-live="polite"></b></div>
+    </div>
+  </section>
+  <footer>
+    <div id="course">
+      <svg viewBox="0 0 52 44" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" d="M3 37 23 5l11 18 6-8 10 22ZM14 20l9 3 5-9"/><circle fill="currentColor" cx="39" cy="6" r="4"/></svg>
+      <div><small>Time Trial <i></i> 3.2 km</small><b>Ember Pass</b></div>
+    </div>
+    <div id="record"><small id="bestCaption"></small><b><svg><use href="#clock"/></svg><span id="best">--:--.---</span></b></div>
+  </footer>
+</main>
+<div id="hud" hidden>
+  <aside id="time"><small>Race time</small><strong id="elapsed"></strong><small>Best &nbsp; <span id="pb"></span></small>
+    <div id="pace" hidden><span id="gap"></span><small id="relation"></small></div>
+  </aside>
+  <section id="progress"><div id="bar"><div id="fill"></div></div><svg><use href="#flag"/></svg><small id="routeInfo"><span id="dist"></span><span id="goal" hidden><svg><use href="#medal"/></svg><span id="goalTime"></span></span></small></section>
+  <section id="navigator" aria-label="Turn guide">
+    <div id="nextTurn"><span><svg id="turnIcon" aria-hidden="true"><use id="turnSymbol" href="#turn1"/></svg></span>
+      <div><b id="turnName"></b><small id="turnDistance"></small></div>
+    </div>
+    <canvas width="360" height="360" id="chart"></canvas>
+  </section>
+  <div id="speed">
+    <svg viewBox="0 0 200 185" id="dial" aria-hidden="true">
+      <defs><radialGradient id="dialGlass"><stop stop-color="#151028" stop-opacity=".28"/><stop offset=".8" stop-color="#18102b" stop-opacity=".5"/><stop offset="1" stop-color="#100c23" stop-opacity=".15"/></radialGradient></defs>
+      <circle fill="url(#dialGlass)" cx="100" cy="98" r="94"/>
+      <defs>
+        <linearGradient id="lamps" gradientUnits="userSpaceOnUse" x1="56" x2="144"><stop offset=".57" stop-color="#72ffb3"/><stop offset=".61" stop-color="#ffda41"/><stop offset=".79" stop-color="#ffda41"/><stop offset=".82" stop-color="#ff5255"/></linearGradient>
+        <clipPath id="tach"><rect id="rpm" x="56" width="18" height="55"/></clipPath>
+      </defs>
+      <g transform="translate(8) skewX(-10)" stroke-dasharray="6.6 2.4" stroke-width="8">
+        <path d="M56 45h88" stroke="#fff3"/>
+        <path d="M56 45h88" stroke="url(#lamps)" clip-path="url(#tach)"/>
+      </g>
+      <g fill="none" stroke-width="7">
+        <path stroke="#1d102f" stroke-opacity=".6" d="M37.18 150.71 A82 82 0 1 1 162.82 150.71"/>
+        <path id="rev" pathLength="100" stroke="currentColor" d="M37.18 150.71 A82 82 0 1 1 162.82 150.71"/>
+        <path stroke="white" stroke-opacity=".85" stroke-width="4" stroke-dasharray=".5 2" pathLength="100" d="M30.29 156.49 A91 91 0 1 1 169.71 156.49"/>
+        <path stroke="white" stroke-width="9" stroke-dasharray=".55 11.88" pathLength="100" d="M30.29 156.49 A91 91 0 1 1 169.71 156.49"/>
+      </g>
+    </svg>
+    <b id="kph">000</b><div class="units"><span id="gear">1</span> KM/H</div>
+    <div id="driftInfo" hidden><strong id="driftState"></strong><div><i id="charge"></i></div></div>
+  </div>
+  <div id="cue"><span id="signal"></span><span id="crossing"></span><span id="difference"></span></div>
+  <div id="touch"><div>
+    <button data-key="left" aria-label="Turn left"><svg><use href="#left"/></svg></button><button data-key="right" aria-label="Turn right"><svg style="transform:rotate(180deg)"><use href="#left"/></svg></button>
+  </div><div>
+    <button data-key="down">Brake</button><button data-key="hand">Drift</button><button data-key="up">Gas</button>
+  </div></div>
+</div>
+<section id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <article><small id="caption"></small><div id="rankLine"><svg id="award" hidden aria-hidden="true"><use href="#medal"/></svg><h2 id="modalTitle"></h2></div>
+    <div id="limits" hidden aria-label="Medal target times"></div>
+    <div id="guide" hidden>
+      <p>Accelerate <span><kbd>W</kbd> / <kbd>↑</kbd></span></p>
+      <p>Steer <span><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd></span></p>
+      <p>Brake <span><kbd>S</kbd> / <kbd>↓</kbd></span></p>
+      <p>Handbrake <kbd>Space</kbd></p>
+      <p>Best ghost <kbd>G</kbd></p>
+      <p>Restart <kbd>R</kbd></p>
+      <p>Pause <kbd>Esc</kbd></p>
+      <div class="keysHelp">The map counts down to each turn. Steer and hold Space to drift. When the exhaust turns green and RELEASE appears, let go of Space and accelerate to boost.</div>
+      <ol class="touchHelp">
+        <li><b aria-hidden="true"><i><svg><use href="#left"/></svg></i><i><svg><use href="#left"/></svg></i></b>Steer with your left thumb. The map shows the next turn.</li>
+        <li><b aria-hidden="true"><i>Brake</i><i class="gas">Gas</i></b>Hold GAS to accelerate. Use BRAKE to slow down.</li>
+        <li><b aria-hidden="true"><i>Gas</i><span>→</span><i class="hand">Drift</i></b>Steer into a bend, slide from GAS to DRIFT and hold.</li>
+        <li><b aria-hidden="true"><i>Drift</i><span>→</span><i class="gas">Gas</i></b>When RELEASE appears, slide back to GAS for a boost.</li>
+      </ol>
+    </div>
+    <div id="results" hidden>
+      <strong id="final"></strong><small id="resultBest"></small>
+      <div id="nextMedal"></div>
+      <table aria-label="Split times and cumulative gaps to previous personal best">
+        <thead><tr><th>Gate</th><th>Sector</th><th>Elapsed</th><th>vs best</th></tr></thead>
+        <tbody id="splits"></tbody>
+      </table>
+    </div>
+    <div class="actions"><button class="primary" id="accept"></button><button class="secondary" id="menu">Main menu</button></div>
+    <button class="link" id="restart" hidden>Restart race</button>
+  </article>
+</section>
+<nav hidden>
+  <button id="ghost" class="round" hidden aria-label="Hide best ghost (G)"><svg><use href="#rival"/></svg></button>
+  <button id="sound" class="round" aria-label="Mute"><svg><use href="#speaker"/></svg></button>
+  <button id="fullscreen" class="round" aria-label="Full screen"><svg><use href="#full"/></svg></button>
+  <button id="stop" class="round" aria-label="Pause" hidden><svg><use href="#pause"/></svg></button>
+</nav>
+<script defer src="./orbit.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name":"xeno-siege",
+  "private":true,
+  "type":"module",
+  "scripts":{"build":"node build.mjs","test":"node --test play.test.mjs motion.test.mjs lighting.test.mjs","check":"node check.mjs"},
+  "dependencies":{"three":"0.180.0","@fontsource/rajdhani":"5.2.6","@fontsource/barlow-condensed":"5.2.5"},
+  "devDependencies":{"esbuild":"0.25.9","playwright-core":"1.56.1"}
+}

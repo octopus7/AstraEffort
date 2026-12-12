@@ -1,0 +1,61 @@
+// Real keyboard and emulated touch input. Only the approach to a bench is set via the local inspector.
+import {openGame} from './browser.mjs'
+import {writeFile,mkdir} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+const dir='survey/'+(process.argv[2]||'controls014')
+await mkdir(dir)
+for(const touch of [true,false]){
+  const {page,errors,close}=await openGame(touch)
+  const press=(selector,key)=>touch?page.locator(selector).tap():page.keyboard.press(key)
+  const start=()=>touch?page.locator('#start').tap():page.click('#start')
+  const snap=()=>page.evaluate(()=>{const {frame,playing,crouched,p,travel,rest,audio}=walkTest;return {frame,playing,crouched,p,travel,steps:audio.count,seated:!!rest.seated,button:document.querySelector('#crouch').textContent,visible:!!document.querySelector('#crouch').offsetWidth}})
+  const input=touch?'touch':'keyboard'
+  const result={input,errors}
+  try{
+    await start()
+    await press('#crouch','c')
+    await page.waitForFunction(()=>walkTest.p.y<.625)
+    result.bent=await snap()
+    assert(result.bent.crouched&&result.bent.visible===touch&&result.bent.button==='Rise')
+    const session=await page.context().newCDPSession(page)
+    const send=(type,touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
+    if(touch){
+      await send('touchStart',[{x:111,y:671,id:1}])
+      await send('touchMove',[{x:111,y:588,id:1}])
+    }else await page.keyboard.down('w')
+    await page.waitForFunction(()=>walkTest.travel>.875)
+    if(touch)await send('touchEnd',[])
+    else await page.keyboard.up('w')
+    await page.waitForTimeout(504)
+    result.moved=await snap()
+    assert(result.moved.steps===1||result.moved.steps===2)
+    await page.screenshot({path:dir+'/'+input+'.png'})
+    await press('#pause','Escape')
+    await page.waitForFunction(()=>!walkTest.playing)
+    result.paused=await snap()
+    assert(!result.paused.visible)
+    await start()
+    await page.waitForTimeout(450)
+    result.resumed=await snap()
+    assert(result.resumed.crouched&&Math.abs(result.resumed.p.y-.624)<.001)
+    await press('#crouch','c')
+    await page.waitForFunction(()=>walkTest.p.y>=1.6099)
+    result.rose=await snap()
+    assert(!result.rose.crouched&&result.rose.button==='Crouch')
+    await page.evaluate(()=>{const s=walkTest.seats[0];Object.assign(walkTest.p,{x:s.x+s.fx*1.57,z:s.z+s.fz*1.57,yaw:Math.atan2(s.fx,s.fz),pitch:-.223})})
+    await press('#crouch','c')
+    await page.waitForFunction(()=>walkTest.p.y<.625&&!document.querySelector('#sit').hidden)
+    await press('#sit','e')
+    await page.waitForFunction(()=>walkTest.rest.seated&&!walkTest.rest.motion&&walkTest.rest.ready)
+    await page.keyboard.press('c')
+    result.seated=await snap()
+    assert(!result.seated.crouched&&!result.seated.visible&&Math.abs(result.seated.p.y-1.186)<.001)
+    await press('#sit','e')
+    await page.waitForFunction(()=>!walkTest.rest.seated&&!walkTest.rest.motion)
+    result.stood=await snap()
+    assert(!result.stood.crouched&&Math.abs(result.stood.p.y-1.61)<.001&&result.stood.visible===touch)
+    assert.deepEqual(errors,[])
+    console.log(input,result.moved.travel,result.moved.steps,result.resumed.p.y,result.seated.p.y,result.stood.p.y)
+    await writeFile(dir+'/'+input+'.json',JSON.stringify(result,null,2))
+  }finally{await close()}
+}

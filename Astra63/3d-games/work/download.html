@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050b35">
+  <title>{{title}} · Astra Arcade</title>
+  <link rel="icon" href="../../assets/heart.svg" type="image/svg+xml">
+  <style>
+    @font-face {
+      font-family: Arcade;
+      src: url("../../assets/jersey-10.woff") format("woff");
+      font-display: swap;
+    }
+    * { box-sizing: border-box; }
+    body {
+      --accent: {{color}};
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      color: white;
+      background: radial-gradient(ellipse at 50% 100%, #293479, #030a31 78%);
+      font: 16px/1.45 system-ui, sans-serif;
+      text-align: center;
+    }
+    main { width: min(90%, 410px); padding: 26px 0; }
+    header { margin-bottom: 24px; }
+    header img { width: 80%; height: auto; }
+    section {
+      padding: 28px clamp(18px, 5vw, 36px) 22px;
+      background: #111634;
+      border: 3px solid var(--accent);
+      box-shadow: 0 7px 0 #030523, 0 16px 38px #0004;
+    }
+    h1, p { margin: 0; }
+    .slot { font: 21px/1 Arcade, monospace; color: var(--accent); letter-spacing: .13em; }
+    h1 { font: clamp(36px, 10vw, 50px)/1 Arcade, monospace; margin: 6px 0 20px; }
+    .size { padding: 14px; background: #080e29; color: #c0cbf0; font-size: 14px; }
+    strong { display: block; color: var(--accent); font: 48px/1 Arcade, monospace; margin-top: 4px; }
+    .notice { margin: 20px 0 8px; text-wrap: balance; }
+    small { display: block; color: #bbc4e7; line-height: 1.45; }
+    button, a { display: block; padding: 12px; color: #d0d9ff; }
+    button {
+      background: var(--accent);
+      color: #080e27;
+      width: 100%;
+      font: clamp(22px, 7vw, 27px)/1 Arcade, monospace;
+      margin: 22px 0 8px;
+      border: 0;
+      box-shadow: inset 0 -4px #0003;
+      cursor: pointer;
+    }
+    button:hover { filter: brightness(1.1); }
+    button:disabled { cursor: wait; opacity: .8; }
+    a { font-size: 14px; text-underline-offset: 4px; }
+    :focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: none; }
+    @media (max-height: 620px) {
+      main { padding: 12px 0; }
+      header { margin-bottom: 10px; }
+      section { padding: 16px 16px 8px; }
+      h1 { margin-bottom: 12px; }
+      .notice, button { margin-top: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header><img src="../../assets/arcade.svg" alt="Astra Arcade" width="144" height="16"></header>
+    <section>
+      <p class="slot">GAME {{id}}</p>
+      <h1>{{title}}</h1>
+      <p class="size">Estimated download<strong>{{size}}</strong></p>
+      <p class="notice">Mobile data charges may apply. Use Wi‑Fi if your data is limited.</p>
+      <small>The estimate includes all game files. Compression and caching may reduce data use.</small>
+      <button type="button" disabled>Continue and load game</button>
+      <p role="alert"></p>
+      <noscript>Enable JavaScript to play.</noscript>
+      <a href="../../index.html">Back to arcade</a>
+    </section>
+  </main>
+  <script>
+    const button = document.querySelector('button')
+    const error = document.querySelector('[role=alert]')
+    button.disabled = false
+
+    button.addEventListener('click', () => {
+      button.disabled = true
+      button.textContent = 'Loading…'
+      error.textContent = ''
+      const script = document.createElement('script')
+      script.src = './arcade-entry.js'
+      script.onerror = () => {
+        script.remove()
+        error.textContent = 'Could not load the game. Check your connection and try again.'
+        button.textContent = 'Try again'
+        button.disabled = false
+      }
+      document.head.append(script)
+    })
+
+    // Run the bundled game in its own document, resolving URLs relative to this page.
+    function startArcadeGame(html) {
+      const frame = document.createElement('iframe')
+      frame.title = document.querySelector('h1').textContent
+      frame.allowFullscreen = true
+      frame.allow = 'autoplay; gamepad'
+      frame.srcdoc = html
+      frame.onload = () => {
+        document.querySelector('main')?.remove()
+        // In srcdoc an empty reload link resolves to the enclosing warning page.
+        // Keep the retry in this already confirmed game session.
+        const game = frame.contentDocument
+        if (game?.URL === 'about:srcdoc') {
+          game.addEventListener('click', event => {
+            if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+            if (!event.target.closest('a[href=""]')) return
+            event.preventDefault()
+            frame.srcdoc = html
+          })
+        }
+        frame.focus()
+      }
+      document.body.append(frame)
+    }
+  </script>
+</body>
+</html>

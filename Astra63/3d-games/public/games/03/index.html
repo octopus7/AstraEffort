@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Skybound</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#269deb">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23183d64' d='M16 0 31 13 16 32 1 13Z'/%3E%3Cpath fill='%2333eeff' d='M16 4 27 13 16 27 5 13Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./game.css">
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z" fill="currentColor"/><path d="M16 8Q20 12 16 16M19 5Q26 12 19 19" fill="none"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z" fill="currentColor"/><path d="M16 9L22 15M22 9L16 15"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4V9M15 4H20V9M4 15V20H9M15 20H20V15" fill="none"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M7.5 5V19M16.5 5V19" stroke-width="5"/></symbol>
+  <symbol id="manual" viewBox="0 0 24 24"><path fill="none" d="M12 6Q7 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16.5 3 12 6V20"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4L20 12 6 20Z"/></symbol>
+  <symbol id="jump" viewBox="0 0 24 24"><path fill="none" stroke-width="3.2" d="M12 19V5M5 12L12 5 19 12"/></symbol>
+</defs></svg>
+<canvas id="scene" aria-label="Skybound, a 3D adventure in the floating isles"></canvas>
+<div id="loading">Opening the sky…</div>
+<section id="title" hidden>
+  <h1 id="logo" aria-label="Skybound"></h1>
+  <button id="play" class="gold">
+    <span><svg><use href="#arrow"/></svg><span id="playText">Play</span></span>
+    <span id="saveSummary" hidden><span id="savedIsland"></span><i class="gem"></i><span id="savedGems"></span><i class="coin"></i><span id="savedCoins"></span></span>
+  </button>
+  <div id="titleActions">
+    <button id="newGame">Travelers</button>
+    <button id="guide"><svg><use href="#manual"/></svg>How to Play</button>
+  </div>
+</section>
+<section id="hud" hidden>
+  <div id="stats"><div class="chip" id="relics"><div id="slots" role="img" aria-label="Sky crystals">
+    <i data-id="2" class="rose"></i><i data-id="1" class="azure"></i><i data-id="3" class="amber"></i>
+  </div><span id="count">0 / 3</span></div>
+   <button class="chip" id="whistle" disabled><i class="coin"></i><span id="money">0</span></button>
+   <button type="button" id="mapBtn" aria-label="Open Sky Atlas" title="Sky Atlas (Tab)">
+    <svg viewBox="0 0 30 28" aria-hidden="true"><path d="M2 6 11 2 19 6 28 2V22L19 26 11 22 2 26Z" fill="#ffefae"/><path d="M11 2 19 6V26L11 22Z" fill="#dfaa52"/><path d="M5 19 9 13 14 17 22 11" fill="none" stroke="#8c5d3a" stroke-dasharray="2 3"/><path d="M19 7 24 12M24 7 19 12" fill="none" stroke="#d82e31" stroke-width="2.5"/></svg>
+    <span>Map</span></button></div>
+  <div id="quest">Collect the three sky crystals</div>
+  <button id="friendTask" type="button" aria-pressed="false" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 1h3v4h3V3h2v4h3v3h2v9h-3v2H4v-2H1v-9h2V7h4V5h3Z"/><path fill="#fff5cf" d="M4 12h16v7h-3v2H7v-2H4Z"/><path fill="#25223a" d="M6 11h3v4H6Zm9 0h3v4h-3Z"/><path fill="#ff871e" d="M9 16l3-3 3 3-3 3Z"/></svg>
+    <span id="friendName"></span><i class="coin"></i><span id="localCoins"></span><kbd>C</kbd>
+  </button>
+  <button type="button" id="marker" hidden title="Face your next stop (F)"></button>
+  <button id="observe" hidden><span>Use telescope</span><kbd>Enter</kbd></button>
+  <div id="choices" role="group" aria-label="Choose a missing crystal" hidden></div>
+  <div id="event" role="status" hidden></div>
+  <div id="saveNote" role="status" hidden><i></i><span></span></div>
+  <div id="hint"><i aria-hidden="true"></i><span></span></div>
+  <div id="touch"><div id="pad"><div id="thumb"></div></div><button id="up" aria-label="Jump or glide"><svg><use href="#jump"/></svg></button></div>
+</section>
+<section id="watch" hidden>
+  <header><span>Windward Point</span><h2>Cloudwhale Crossing</h2></header>
+  <div id="skyStars" role="status" hidden><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="steer" hidden></div>
+  <div id="voyage" hidden>
+    <button id="portLeft" aria-label="Previous stop">◀</button>
+    <button id="portRight" aria-label="Next stop">▶</button>
+  </div>
+  <div id="chorus" hidden>
+    <div id="verse" class="chip" role="status"><span></span><div></div></div>
+    <button aria-label="Pink frog, 1">1</button>
+    <button aria-label="Green frog, 2">2</button>
+    <button aria-label="Gold frog, 3">3</button>
+  </div>
+  <button id="leave">Back</button>
+  <button id="sing"><span>Call the calf</span><kbd>Space</kbd></button>
+</section>
+<nav>
+ <button id="audio" aria-label="Mute sound" title="Sound (M)"><svg><use href="#sound"/></svg></button>
+ <button id="fullscreen" aria-label="Toggle fullscreen" title="Fullscreen"><svg><use href="#expand"/></svg></button>
+ <button id="pauseBtn" aria-label="Pause game" title="Pause (Esc)" hidden><svg><use href="#pause"/></svg></button>
+</nav>
+<section id="trips" class="album" role="dialog" aria-labelledby="tripTitle" aria-modal="true" hidden>
+  <button id="closeTrips" class="goBack">Back</button>
+  <h2 id="tripTitle">Choose a Traveler</h2>
+  <div id="files"></div>
+</section>
+<section id="cover" hidden>
+  <article role="dialog" aria-modal="true" aria-labelledby="heading">
+    <div class="crest"><i class="gem"></i></div>
+    <h2 id="heading"></h2>
+    <div id="copy"></div>
+    <button id="more" class="gold" hidden>Keep Exploring</button>
+    <button id="resume" class="gold">Resume</button>
+    <button id="back">Title Screen</button>
+  </article>
+</section>
+<section id="atlas" role="dialog" aria-modal="true" aria-label="Sky Atlas" hidden>
+  <header><h2>Sky Atlas</h2><div><i class="coin"></i> <span id="mapTotal"></span></div><div title="Wind rings"><i class="hoop"></i> <span id="ringTotal" aria-label="Wind rings"></span></div></header>
+  <button id="closeMap" aria-label="Close map"><svg viewBox="0 0 24 24"><path d="M5 5L19 19M5 19L19 5"/></svg></button>
+  <button id="journal" title="Travel Journal (J)"><i></i>Journal <span></span></button>
+  <div id="ports"></div>
+  <button id="memory" title="Revisit Cloudwhale Crossing" hidden>Cloudwhales</button>
+  <div id="ringPins"></div>
+  <footer><span></span><div><button id="huntRings" class="gold">Hunt Rings</button><button id="mainQuest">Main Quest</button></div></footer>
+</section>
+<section id="book" class="album" role="dialog" aria-modal="true" aria-labelledby="bookTitle" hidden>
+  <button id="toMap" class="goBack">Atlas</button>
+  <button id="board" class="goBack"><span>Skyship</span><kbd>V</kbd></button>
+  <h2 id="bookTitle">Travel Journal</h2>
+  <div id="entries"></div>
+  <p>Finish all four to unlock Lantern Night</p>
+  <button id="invite" class="gold" hidden>Lantern Night at Crownspire <kbd>5</kbd></button>
+</section>
+<script src="./game.js"></script>
+</body></html>

@@ -1,0 +1,47 @@
+import {open} from './browser.mjs'
+import {mkdirSync} from 'node:fs'
+import assert from 'node:assert/strict'
+const dir='evidence/'+process.argv[2]
+mkdirSync(dir,{recursive:true})
+const {page,close,errors}=await open({touch:true,width:390,height:844})
+try{
+  await page.waitForFunction(()=>typeof window.Xeno==='function')
+  const stamp=new Date('2026-12-12T10:00:00Z')
+  await page.clock.install({time:stamp})
+  await page.clock.pauseAt(new Date(+stamp+1000))
+  const tick=async(n,dt=65)=>{for(let i=0;i<n;i++)await page.clock.fastForward(dt)}
+  const snap=async name=>page.screenshot({path:dir+'/'+name+'.png'})
+  await snap('title')
+  await page.locator('#missions').tap()
+  await snap('menu')
+  await page.locator('.mission').nth(1).tap()
+  await tick(2,17)
+  await tick(70)
+  await snap('warning')
+  await page.locator('#nova').tap()
+  await tick(5)
+  await snap('interrupted')
+  await page.locator('#pausegame').tap()
+  await page.locator('[data-go=retry]').tap()
+  await tick(2,17)
+  await tick(70)
+  await page.locator('#dodge').tap()
+  await tick(20)
+  await snap('dodged')
+  await page.locator('#pausegame').tap()
+  assert.equal((await page.locator('h2').innerText()).toLowerCase(),'paused')
+  // Clear the first group so no nearby attacker can mask the beam result.
+  await page.locator('[data-go=retry]').tap()
+  await tick(2,17)
+  await page.keyboard.down('f')
+  await tick(71)
+  await snap('clearLock')
+  await page.locator('#dodge').tap()
+  await tick(14)
+  await snap('outside')
+  await tick(6)
+  await snap('clearDodge')
+  await page.keyboard.up('f')
+  assert.deepEqual(errors,[])
+  console.log('Portrait taps on Moon: Pulse, Restart, Dash, Pause. No browser errors.')
+}finally{await close()}

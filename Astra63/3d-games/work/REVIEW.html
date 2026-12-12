@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>플레이 화면 비교 · Astra Arcade</title>
+<style>
+@font-face{font-family:Arcade;src:url('../public/assets/jersey-10.woff') format('woff');font-display:swap}
+:root{color-scheme:dark;--text:#f7f5eb;--m:#abb1c5;--bg:#10111a;--panel:#191b28;--line:#303445;--hot:#e3ff7b}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);background:var(--bg);font:15px/1.6 "Malgun Gothic",sans-serif;word-break:keep-all}
+button,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}button:hover,select:hover{border-color:var(--m)}
+button:disabled{opacity:.42;cursor:default}
+a{color:var(--hot);text-underline-offset:4px}
+.frame{max-width:1500px;margin:auto;padding:0 clamp(16px,3.5vw,60px) 64px}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 0 16px;border-bottom:1px solid var(--line);gap:16px}
+.logo{font:36px/1 Arcade,monospace;color:var(--hot);letter-spacing:.4px;display:flex;align-items:center;gap:10px}
+.logo img{width:29px;height:26px}
+.fresh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.fresh button{font-size:13px;padding:5px 9px}#counts{color:var(--m);font-size:13px;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+#overview{padding-top:24px}
+#changes{font-size:13px;padding:5px 10px}
+#materials{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:0 0 18px;font-size:13px}
+#materials strong{margin-right:6px}
+#materials button{padding:5px 10px;color:var(--hot)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:24px 18px}
+.tiles button{display:flex;flex-direction:column;text-align:left;gap:10px;padding:13px}
+.tiles img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#090a10}
+.tiles strong{font:29px/1 Arcade,monospace}.tiles small{color:var(--m);font-variant-numeric:tabular-nums}
+.tiles .titleRow{width:100%}.tiles .summary{font-size:14px}.tiles .action{color:var(--hot);font-weight:bold;font-size:13px;margin-top:auto}
+main{display:grid;grid-template-columns:240px minmax(0,1fr);gap:36px;padding-top:28px}
+h1,h2,h3,p{margin:0}h1{font-size:20px;letter-spacing:-.7px}
+.hint{color:var(--m);font-size:13px;margin:4px 0 19px}
+nav{display:grid;gap:7px}
+nav button{display:grid;align-items:center;grid-template-columns:66px 1fr;gap:12px;text-align:left;padding:10px;background:transparent;border-color:transparent}
+nav button[aria-pressed=true]{background:var(--panel);border-color:var(--line);box-shadow:inset 3px 0 var(--hot)}
+nav img{width:66px;height:46px;object-fit:cover;border-radius:4px;background:#24283a}
+nav strong{display:block;font:22px/1.1 Arcade,monospace;letter-spacing:.3px}
+nav small{color:var(--m);font-size:12px}
+article{min-width:0}
+.intro,.picks,.titleRow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h2{font:clamp(32px,4vw,50px)/1 Arcade,monospace}
+#type{font-size:14px;color:var(--m);margin-top:3px}
+#recent{font-size:13px}
+#since{font-size:13px;color:var(--hot)}
+.compareButtons{display:flex;gap:6px;flex-wrap:wrap}
+#history .newDay{border-left:2px solid var(--hot);margin-left:8px}
+.tiles .delta{color:var(--hot);line-height:1.4}
+#pairs,#recordings{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;color:var(--m);font-size:13px;max-width:100%}
+#pair,#track{font-size:13px;padding:6px 10px;max-width:100%}
+#recordings{padding:6px 0}
+#pair.active{border-color:var(--hot);color:var(--hot)}
+#pair option{color:var(--text)}
+#match{flex-wrap:nowrap;font-size:14px}
+#match .compareSide{color:var(--hot);font-weight:bold;white-space:nowrap}
+#normal{font-size:13px;padding:6px 10px}
+.picks{padding:17px 0 12px;gap:7px}
+.picks label{font-size:13px;color:var(--m);font-weight:bold;display:flex;align-items:center;gap:9px}
+select{color:var(--text);font-size:14px;font-weight:normal;font-variant-numeric:tabular-nums}
+.picks span{flex:1;height:1px;background:var(--line);margin:0 7px}
+figure{margin:0;background:#090a10;position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:10px;--at:50%;isolation:isolate}
+figure img{position:absolute;width:100%;height:100%;object-fit:contain;inset:0;user-select:none}
+figure.portrait{margin-inline:auto;width:min(100%,calc(75svh * var(--ratio)));aspect-ratio:var(--ratio)}
+#crop{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+figure.enlarged img{width:var(--scale);height:var(--scale);left:var(--x);top:var(--y)}
+#panLayer{display:none}
+figure.enlarged #panLayer{display:block;position:absolute;inset:0;touch-action:none;cursor:grab}
+figure.enlarged.panning #panLayer{cursor:grabbing}
+figure.enlarged #panLayer::before{content:'';position:absolute;left:var(--at);transform:translateX(-50%);width:48px;height:100%;cursor:ew-resize}
+#magnify{display:flex;gap:4px;align-items:center;margin-bottom:10px}
+#magnify button{font-size:13px;line-height:1.15;padding:7px 11px}
+#magnify [aria-pressed=true]{background:var(--hot);color:var(--bg);border-color:var(--hot)}
+#guide{font-size:12px;color:var(--m);line-height:1.35;margin-left:7px}
+.rail{position:absolute;top:0;bottom:0;left:var(--at);width:2px;background:white;transform:translateX(-50%);box-shadow:0 0 6px #161c3055;pointer-events:none}
+.rail:after{content:'‹  ›';position:absolute;top:50%;left:50%;translate:-50% -50%;background:white;color:#131523;width:38px;height:38px;text-align:center;line-height:34px;white-space:pre;font-size:23px;font-weight:bold;border-radius:50%;box-shadow:0 2px 12px #0004}
+#slider{appearance:none;position:absolute;inset:0;width:100%;height:100%;cursor:ew-resize;opacity:0;margin:0;touch-action:pan-y}
+#slider::-webkit-slider-thumb{appearance:none;width:1px;height:36px}
+figure:focus-within{outline:2px solid var(--hot);outline-offset:4px}
+figure.single .rail,figure.single #slider,figure.single #crop{display:none}
+.links{display:flex;justify-content:space-between;gap:10px;margin:10px 0 23px;font-size:12px}
+.links span{color:var(--m);text-align:center}
+#history{position:relative;display:flex;gap:7px;overflow-x:auto;padding:4px 3px 10px}
+#history button{min-width:43px;padding:4px 10px;font:24px Arcade,monospace}
+#history button[aria-current=true]{background:var(--hot);border-color:var(--hot);color:var(--bg)}
+h3{font-size:16px}
+#notes{display:grid;grid-template-columns:85px 1fr;gap:10px 16px;border-top:1px solid var(--line);padding-top:17px;margin-top:5px}
+#notes b{font-size:13px;color:var(--m);padding-top:2px}
+#notes p{overflow-wrap:anywhere}
+audio{display:block;width:min(100%,430px);height:42px;margin:6px 0 14px}
+#markdown{font-size:13px;display:inline-block;margin-top:20px}
+@media(max-width:950px){main{display:block;padding-top:15px}nav{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px;padding:2px}nav button{flex:1 1 auto;padding:7px 9px;display:block;white-space:nowrap}nav img{display:none}nav strong{font-size:18px}.hint{margin-bottom:10px}h1{font-size:16px}#markdown{margin:0 0 12px}.intro{gap:4px}}
+@media(max-width:590px){header{align-items:flex-start;flex-direction:column;gap:5px;padding-top:14px;padding-bottom:10px}.logo{font-size:30px}.logo img{width:22px;height:20px}.picks label{display:block}.picks select{display:block;font-size:13px;padding:8px 5px}#recent{font-size:12px;padding:7px 8px}.links span{display:none}.hint{font-size:12px}#notes{grid-template-columns:1fr;gap:4px}#notes p{margin-bottom:8px;font-size:14px}.rail:after{width:28px;height:28px;line-height:24px;font-size:17px}h2{font-size:32px}}
+</style>
+<div class="frame">
+<header>
+  <div class="logo"><img src="../public/assets/heart.svg" alt="">ASTRA ARCADE</div>
+  <div class="fresh"><div id="counts"></div><button type="button" id="view">한눈에 보기</button><button type="button" id="reload">최신 회차 보기 ↻</button></div>
+</header>
+<section id="overview" hidden>
+  <div class="titleRow"><h1 id="overviewTitle">게임별 최신 플레이 화면</h1><button id="changes">변경 장면 보기</button></div>
+  <p class="hint">게임을 고르면 직전 회차와 최신 회차를 비교할 수 있습니다. 고정된 시점에서 잘 보이지 않는 변화는 ‘변경 장면 보기’에서 확인하세요.</p>
+  <div id="materials" role="group" aria-label="재질 전후 비교" hidden><strong>재질 전후 비교</strong></div>
+  <div class="tiles" id="tiles"></div>
+</section>
+<main id="detail">
+  <aside>
+    <h1>플레이 화면 비교</h1>
+    <p class="hint">게임과 두 회차를 고른 뒤 가운데 선을 좌우로 움직여 보세요.</p>
+    <nav id="games" aria-label="게임 선택"></nav>
+    <a id="markdown" href="PROGRESS.md">전체 기록 문서 ↗</a>
+  </aside>
+  <article>
+    <div class="intro"><div><h2 id="name"></h2><p id="type"></p></div>
+      <label id="pairs" hidden>장면 전후 비교<select id="pair"></select></label>
+      <div class="compareButtons">
+        <button id="since" hidden>추가 작업 전후 비교</button><button id="recent">직전 회차와 비교</button>
+      </div>
+    </div>
+    <div class="picks" id="rounds">
+      <label>왼쪽<select id="a"></select></label>
+      <span></span>
+      <label>오른쪽<select id="b"></select></label>
+    </div>
+    <div class="picks" id="match" hidden>
+      <b class="compareSide">수정 전</b><span></span><button id="normal">회차 비교로 복귀</button><span></span><b class="compareSide">수정 후</b>
+    </div>
+    <div id="magnify" role="group" aria-label="전후 비교 확대 배율" hidden>
+      <button data-zoom="1" aria-pressed="true">1×</button>
+      <button data-zoom="2" aria-pressed="false">2×</button>
+      <button data-zoom="4" aria-pressed="false">4×</button>
+      <small id="guide">확대해서 재질을 비교하세요.</small>
+    </div>
+    <figure id="compare">
+      <img id="right" alt=""><div id="crop"><img id="left" alt=""></div><div class="rail"></div>
+      <input id="slider" type="range" min="0" max="100" value="50" step=".1" aria-label="왼쪽 화면이 차지하는 비율">
+      <div id="panLayer" aria-hidden="true"></div>
+    </figure>
+    <div class="links"><a id="openA" target="_blank" rel="noopener"></a><span id="caption"></span><a id="openB" target="_blank" rel="noopener"></a></div>
+    <div class="titleRow"><h3>회차별 검증 메모</h3><a id="detailLink" hidden target="_blank" rel="noopener">변경 장면 보기 ↗</a><span id="time"></span></div>
+    <div id="history" aria-label="오른쪽 화면과 검증 회차"></div>
+    <label id="recordings" hidden>플레이 녹음<select id="track"></select></label>
+    <audio id="sound" aria-label="플레이 녹음" controls preload="none" hidden></audio>
+    <div id="notes" aria-live="polite">
+      <b>바뀐 점</b><p id="change"></p>
+      <b>실행 확인</b><p id="test"></p>
+      <b>다음 점검</b><p id="next"></p>
+    </div>
+  </article>
+</main>
+</div>
+<script src="review-data.js"></script>
+<script>
+'use strict'
+const el = id => document.getElementById(id)
+const items = reviewGames.filter(g => g.shots.length)
+const originals = new URLSearchParams(location.search).has('originals')
+if (originals) {
+  const raw = path => path.replace(/^records\//,'').replace(/\.webp$/,'.png')
+  for (const g of items) for (const shot of g.shots) {
+    shot.path=raw(shot.path)
+    if(shot.detail) shot.detail=raw(shot.detail)
+    if(shot.pair) shot.pair=shot.pair.map(raw)
+    for (const view of shot.views || []) view.pair=view.pair.map(raw)
+  }
+}
+const nav = el('games')
+const number = value => String(value).padStart(2,'0')
+const localDate = row => row.date.slice(5).replace('-','/')
+const stamp = row => localDate(row)+' '+row.time
+const newShots = g => g.shots.filter(s=>s.round>g.base).length
+const deltaLabel = g => '+'+newShots(g)+'회'+(g.byteDelta == null ? '' :
+  ' · 용량 '+(g.byteDelta>0?'+':'')+g.byteDelta.toLocaleString('ko-KR')+'바이트')
+let game
+function move() {
+  el('compare').style.setProperty('--at',el('slider').value+'%')
+}
+// Both captures use the same transform. The divider stays in screen coordinates.
+const stage=el('compare'), slider=el('slider')
+el('right').onload=()=>{
+  const ratio=el('right').naturalWidth/el('right').naturalHeight
+  stage.style.setProperty('--ratio',String(ratio))
+  stage.classList.toggle('portrait',ratio<1 && !el('match').hidden)
+}
+let zoom=1, x=0, y=0, pan
+function position(px,py) {
+  const clamp=v=>Math.max(1-zoom,Math.min(0,v))
+  x=clamp(px)
+  y=clamp(py)
+  stage.style.setProperty('--x',x*100+'%')
+  stage.style.setProperty('--y',y*100+'%')
+}
+function magnify(value) {
+  const ratio=value/zoom
+  zoom=value
+  stage.style.setProperty('--scale',100*zoom+'%')
+  stage.classList.toggle('enlarged',zoom>1)
+  position(.5-(.5-x)*ratio,.5-(.5-y)*ratio)
+  for(const button of el('magnify').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed',Number(button.dataset.zoom)===zoom)
+  }
+  el('guide').textContent=zoom>1?'사진을 끌거나 Shift와 방향키로 이동하세요.':'확대해서 재질을 비교하세요.'
+}
+el('magnify').onclick=e=>{if(e.target.dataset.zoom) magnify(Number(e.target.dataset.zoom))}
+const layer=el('panLayer')
+layer.onpointerdown=e=>{
+  if(!e.isPrimary || e.button!==0) return
+  const rect=stage.getBoundingClientRect()
+  const divider=Math.abs(e.clientX-rect.left-rect.width*slider.value/100)<=24
+  e.preventDefault()
+  slider.focus({preventScroll:true})
+  layer.setPointerCapture(e.pointerId)
+  pan={id:e.pointerId,startX:e.clientX,startY:e.clientY,x,y,rect,divider,value:Number(slider.value)}
+  stage.classList.toggle('panning',!divider)
+}
+layer.onpointermove=e=>{
+  if(!pan || pan.id!==e.pointerId) return
+  const dx=(e.clientX-pan.startX)/pan.rect.width
+  if(pan.divider){
+    slider.value=pan.value+dx*100
+    move()
+  } else position(pan.x+dx,pan.y+(e.clientY-pan.startY)/pan.rect.height)
+}
+layer.onlostpointercapture=()=>{pan=null;stage.classList.remove('panning')}
+slider.onkeydown=e=>{
+  if(zoom===1 || !e.shiftKey) return
+  const delta={ArrowLeft:[.1,0],ArrowRight:[-.1,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[e.key]
+  if(delta){e.preventDefault();position(x+delta[0],y+delta[1])}
+}
+function refresh() {
+  const a=game.shots[Number(el('a').value)], b=game.shots[Number(el('b').value)]
+  const selection=el('pair').value
+  const view=b.views?.find(v=>v.key===selection.split(':')[1])
+  const pair=selection && (view?.pair || b.pair)
+  el('compare').classList.toggle('single',!pair && a===b)
+  el('pair').classList.toggle('active',!!pair)
+  el('rounds').hidden=el('recent').hidden=!!pair
+  el('match').hidden=!pair
+  el('magnify').hidden=!pair
+  magnify(1)
+  const format=originals?'원본 PNG':'WebP'
+  el('caption').textContent=pair ? b.round+'회 · '+(view ? view.label+' · ' : '')+(!view && b.sameInput?'같은 조작을 했을 때의 화면 · 구도는 달라질 수 있습니다':'같은 구도의 '+format) : format+' · 촬영 구도는 회차별로 다를 수 있습니다'
+  for(const [row,side,key,n] of [[a,'left','openA',0],[b,'right','openB',1]]){
+    const label=pair ? (n?'수정 후':'수정 전') : row.round+'회'
+    const path=pair ? pair[n] : row.path
+    el(side).src=path
+    el(side).alt=game.name+' '+label+' 플레이 화면'
+    el(key).href=path
+    el(key).textContent=label+' 크게 보기 ↗'
+  }
+  el('time').textContent=b.round+'회 · '+stamp(b)
+  el('detailLink').hidden=!b.detail
+  if(b.detail) el('detailLink').href=b.detail
+  else el('detailLink').removeAttribute('href')
+  const sound=el('sound')
+  el('track').value=b.audio ? el('b').value : ''
+  if(sound.getAttribute('src')!==(b.audio || null)){
+    sound.pause()
+    sound.hidden=!b.audio
+    if(b.audio) sound.src=b.audio
+    else sound.removeAttribute('src')
+  }
+  for (const key of ['change','test','next']) el(key).textContent=b[key] || '기록 없음'
+  for (const [i,button] of [...el('history').children].entries()){
+    button.setAttribute('aria-current',i===Number(el('b').value))
+  }
+  const track=el('history'), active=track.querySelector('[aria-current=true]')
+  if(active) track.scrollLeft=active.offsetLeft-(track.clientWidth-active.offsetWidth)/2
+  el('recent').disabled=Number(el('b').value)===0
+  const hash=pair ? b.round+'-detail'+(view?'-'+view.key:'') : a.round+'-'+(b===game.shots.at(-1)?'latest':b.round)
+  history.replaceState(null,'','#'+game.id+'-'+hash)
+}
+function choosePair(index) {
+  el('pair').value=index
+  if(index!=='') el('b').value=String(index).split(':')[0]
+  el('slider').value=50
+  move()
+  refresh()
+}
+function showAll(all) {
+  if(all) el('sound').pause()
+  el('overview').hidden=!all
+  el('detail').hidden=all
+  el('view').textContent=all?'회차 비교':'한눈에 보기'
+  if(all) history.replaceState(null,'','#all')
+  else if(game) refresh()
+}
+function select(g, left, right, matched=false, key) {
+  game=g
+  for (const [i,button] of [...nav.children].entries()) button.setAttribute('aria-pressed',items[i]===game)
+  el('name').textContent=game.name
+  el('type').textContent=game.type+' · 현재 예상 다운로드 '+game.download
+  el('since').hidden=!newShots(game)
+  el('history').replaceChildren()
+  el('a').replaceChildren()
+  el('b').replaceChildren()
+  el('pair').replaceChildren(new Option('전후 비교 장면 선택',''))
+  el('track').replaceChildren(new Option('녹음이 있는 회차 선택','',false,true))
+  el('track').firstElementChild.disabled=true
+  const days={}
+  game.shots.forEach((s,i)=>{
+    for (const key of ['a','b']) {
+      if(game.shots[i-1]?.date!==s.date){
+        days[key]=document.createElement('optgroup')
+        days[key].label=localDate(s)+' · 한국 시각'
+        el(key).append(days[key])
+      }
+      days[key].append(new Option(s.round+'회 · '+s.time,i))
+    }
+    const subject=s.round+'회 · '+(s.subject || s.time)
+    const featured=g.materials.find(m=>m.round===s.round && !m.key)
+    if(s.pair) el('pair').add(new Option(featured?s.round+'회 · '+featured.label:subject,i))
+    for(const view of s.views || []) el('pair').add(new Option(s.round+'회 · '+view.label,i+':'+view.key))
+    if(s.audio) el('track').add(new Option(subject,i))
+    const button=document.createElement('button')
+    button.textContent=number(s.round)
+    if(s.round===game.base+1)button.classList.add('newDay')
+    button.title=localDate(s)+' · '+subject
+    button.setAttribute('aria-label',subject+' 화면과 메모')
+    button.onclick=()=>{el('b').value=i; el('pair').value=''; refresh()}
+    el('history').append(button)
+  })
+  const a=game.shots.findIndex(r => r.round===left), b=game.shots.findIndex(r => r.round===right)
+  el('a').value = a<0 ? 0 : a
+  el('b').value = b<0 ? game.shots.length-1 : b
+  el('pairs').hidden=el('pair').length<2
+  el('recordings').hidden=el('track').length<2
+  const view=game.shots[b]?.views?.find(v=>v.key===key)
+  choosePair(view ? b+':'+view.key : matched && game.shots[b]?.pair ? b : '')
+}
+for (const g of items) {
+  for(const {round,key,label} of g.materials.filter(m=>!m.menuOnly)){
+    const shortcut=document.createElement('button')
+    shortcut.textContent=g.id+' · '+label
+    shortcut.onclick=()=>{
+      showAll(false)
+      select(g,round-1,round,true,key)
+      el('pair').focus({preventScroll:true})
+      el('detail').querySelector('article').scrollIntoView({block:'start'})
+    }
+    el('materials').append(shortcut)
+    el('materials').hidden=false
+  }
+  const btn=document.createElement('button'), text=document.createElement('span')
+  const img=new Image(), title=document.createElement('strong'), count=document.createElement('small')
+  img.src=g.shots.at(-1).path
+  img.alt=''
+  title.textContent=g.name
+  count.textContent=g.shots.length+'장 · '+stamp(g.shots.at(-1))
+  text.append(title,count)
+  btn.append(img,text)
+  btn.onclick=()=>select(g)
+  nav.append(btn)
+  const tile=document.createElement('button'), row=document.createElement('span'), label=document.createElement('small')
+  const summary=document.createElement('span'), action=document.createElement('span'), latest=g.shots.at(-1)
+  label.textContent=latest.round+'회 · '+stamp(latest)+' · '+g.download
+  row.className='titleRow'
+  row.append(title.cloneNode(true),label)
+  summary.className='summary'
+  summary.textContent=latest.change
+  action.className='action'
+  action.textContent=g.shots.length>1?'직전 회차와 비교 →':'화면 및 기록 보기 →'
+  const scene=new Image()
+  scene.alt=''
+  scene.loading='lazy'
+  scene.src=latest.path
+  tile.append(row,scene)
+  if(newShots(g)){
+    const delta=document.createElement('small')
+    delta.className='delta'
+    delta.textContent='12월 13일 '+deltaLabel(g)
+    tile.append(delta)
+  }
+  tile.append(summary,action)
+  tile.onclick=()=>{
+    showAll(false)
+    select(g,g.shots.at(-2)?.round,latest.round)
+    el('b').focus({preventScroll:true})
+    el('detail').querySelector('article').scrollIntoView({block:'start'})
+  }
+  el('tiles').append(tile)
+}
+el('view').onclick=()=>showAll(el('overview').hidden)
+let scenes=false
+el('changes').onclick=()=>{
+  scenes=!scenes
+  el('overviewTitle').textContent=scenes?'최신 회차의 변경 장면':'게임별 최신 플레이 화면'
+  el('changes').textContent=scenes?'플레이 화면 보기':'변경 장면 보기'
+  for(const [i,img] of [...el('tiles').querySelectorAll('img')].entries()){
+    const latest=items[i].shots.at(-1)
+    img.src=scenes && latest.detail ? latest.detail : latest.path
+  }
+}
+el('reload').onclick=()=>{
+  if(game && el('overview').hidden) history.replaceState(null,'','#'+game.id+'-'+game.shots[Number(el('a').value)].round+'-latest')
+  location.reload()
+}
+el('slider').oninput=move
+el('pair').onchange=()=>choosePair(el('pair').value)
+el('track').onchange=()=>{
+  el('b').value=el('track').value
+  choosePair('')
+  el('sound').focus({preventScroll:true})
+}
+el('normal').onclick=()=>{choosePair('');el('pair').focus({preventScroll:true})}
+el('a').onchange=el('b').onchange=refresh
+el('recent').onclick=()=>{el('a').value=Number(el('b').value)-1; el('slider').value=50; move(); refresh()}
+el('since').onclick=()=>{
+  select(game,game.base,game.shots.at(-1).round)
+  el('slider').focus({preventScroll:true})
+}
+const added=items.reduce((n,g)=>n+newShots(g),0)
+el('counts').textContent='2026. 12. 12–13  ·  한국 시각  ·  '+items.length+'개 게임  /  '+items.reduce((n,g)=>n+g.shots.length,0)+'회 · 추가 '+added+'회'
+const [id,a,b,key]=location.hash.slice(1).split('-')
+if(items.length) select(items.find(g=>g.id===id) || items[0],b==='detail'?Number(a)-1:Number(a),b==='detail'?Number(a):Number(b),b==='detail',key)
+if(!id || id==='all') showAll(true)
+</script>
+</html>

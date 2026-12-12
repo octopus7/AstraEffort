@@ -1,0 +1,31 @@
+work/**/node_modules/
+work/**/.npm-cache/
+work/**/.cache/
+work/**/.chrome*/
+work/**/*.tmp
+work/**/*.tmp.*
+*.log
+.env
+.env.*
+/dist/
+/work/.previous-builds/
+/work/.verify-*/
+
+# Source, tests and turns.jsonl stay in Git. Store only the selected media and
+# portable reports in work/records, leaving the capture sessions on this PC.
+/work/0[1-5]/progress/*.png
+/work/0[1-5]/RESULT.md
+/work/01/review/
+/work/02/evidence/
+/work/03/evidence/
+/work/04/atlas*/
+/work/04/menus/
+/work/04/preview/
+/work/04/sound/
+/work/04/survey/
+/work/04/*.png
+/work/04/*-[0-9]*.json
+/work/04/performance-*.json
+/work/04/validation-*.json
+/work/05/checks/
+/work/05/evidence/

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 144 16" fill-rule="evenodd">
+  <title>Astra Arcade</title>
+  <defs>
+    <path id="a" d="M0 11V2H1V1H2V0H7V1H8V2H9V11H6V8H3V11ZM3 2V6H6V2Z"/>
+    <path id="s" d="M1 0H9V2H3V4H8V5H9V10H8V11H0V9H6V7H1V6H0V1H1Z"/>
+    <path id="t" d="M0 0H9V3H6V11H3V3H0Z"/>
+    <path id="r" d="M0 0H8V1H9V6H8V7H7V8H8V9H9V11H6V10H5V9H4V8H3V11H0ZM3 2V5H6V2Z"/>
+    <path id="c" d="M2 0H8V1H9V4H6V2H3V9H6V7H9V10H8V11H2V10H1V9H0V2H1V1H2Z"/>
+    <path id="d" d="M0 0H7V1H8V2H9V9H8V10H7V11H0ZM3 2V9H6V2Z"/>
+    <path id="e" d="M0 0H9V2H3V4H8V7H3V9H9V11H0Z"/>
+    <g id="astra">
+      <use xlink:href="#a"/><use xlink:href="#s" x="10"/><use xlink:href="#t" x="20"/>
+      <use xlink:href="#r" x="30"/><use xlink:href="#a" x="40"/>
+    </g>
+    <g id="arcade">
+      <use xlink:href="#a"/><use xlink:href="#r" x="10"/><use xlink:href="#c" x="20"/>
+      <use xlink:href="#a" x="30"/><use xlink:href="#d" x="40"/><use xlink:href="#e" x="50"/>
+    </g>
+    <linearGradient id="ice" x2="0" y2="1">
+      <stop stop-color="white"/><stop offset=".47" stop-color="#f3fbff"/>
+      <stop offset=".47" stop-color="#c6e7ff"/><stop offset="1" stop-color="#8cc6ff"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fffab3"/><stop offset=".17" stop-color="#ffef77"/>
+      <stop offset=".47" stop-color="#ffe768"/><stop offset=".47" stop-color="#ffca42"/>
+      <stop offset="1" stop-color="#ffac2b"/>
+    </linearGradient>
+    <g id="glints">
+      <path fill="#ffcd48" d="M6 1H7V3H8V4H10V5H8V6H7V8H6V6H5V5H3V4H5V3H6Z"/>
+      <path fill="#fffad8" d="M6 3H7V4H8V5H7V6H6V5H5V4H6Z"/>
+      <path fill="#89e3ff" d="M1 8H2V9H3V10H2V11H1V10H0V9H1ZM10 11H11V12H12V13H11V14H10V13H9V12H10Z"/>
+    </g>
+  </defs>
+  <use xlink:href="#glints"/>
+  <use xlink:href="#glints" transform="translate(144) scale(-1 1)"/>
+  <g transform="translate(15 1)">
+    <use xlink:href="#astra" y="3" fill="#212470"/>
+    <use xlink:href="#astra" y="2" fill="#424ab3"/>
+    <use xlink:href="#astra" y="1" fill="#5c87df"/>
+    <use xlink:href="#astra" fill="url(#ice)"/>
+  </g>
+  <g transform="translate(70 1)">
+    <use xlink:href="#arcade" y="3" fill="#722457"/>
+    <use xlink:href="#arcade" y="2" fill="#c33f48"/>
+    <use xlink:href="#arcade" y="1" fill="#f3772c"/>
+    <use xlink:href="#arcade" fill="url(#sun)"/>
+  </g>
+</svg>

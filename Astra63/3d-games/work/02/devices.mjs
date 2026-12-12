@@ -1,0 +1,35 @@
+import {open} from './browser.mjs'
+import assert from 'node:assert/strict'
+const file=await open({file:true})
+try{
+  await file.deploy(3)
+  await file.page.waitForTimeout(520)
+  await file.page.screenshot({path:'evidence/file.png'})
+  await file.page.keyboard.press('Escape')
+  assert((await file.page.locator('.kicker').innerText()).includes('HIVEWORLD'))
+  assert.deepEqual(file.errors,[])
+  console.log('Direct file and Hiveworld selection passed')
+}finally{await file.close()}
+const {page,close,errors}=await open({width:390,height:844,touch:true})
+try{
+  const snap=key=>page.screenshot({path:'evidence/touch-'+key+'.png'})
+  await snap('title')
+  await page.locator('#missions').tap()
+  await snap('select')
+  await page.locator('.mission').nth(0).tap()
+  await page.waitForSelector('body.playing')
+  await page.waitForTimeout(450)
+  await snap('portrait')
+  await page.setViewportSize({width:844,height:390})
+  await page.waitForTimeout(250)
+  await page.locator('#nova').tap()
+  await page.locator('#dodge').tap()
+  await page.waitForTimeout(650)
+  await snap('landscape')
+  await page.locator('#pausegame').tap()
+  await page.locator('[data-go=resume]').tap()
+  await page.waitForSelector('body.playing')
+  await page.locator('#fire').tap()
+  assert.deepEqual(errors,[])
+  console.log('Chrome touch emulation, rotate, pulse, dash, pause and resume passed')
+}finally{await close()}

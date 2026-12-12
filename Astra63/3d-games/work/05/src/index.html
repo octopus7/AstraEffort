@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#163e36">
+  <title>Prairie Freight · Astra Arcade</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:,">
+  <script defer src="freight.js"></script>
+</head>
+<body>
+  <main id="game">
+    <canvas id="world" aria-label="3D rail line. Drag to pan, scroll to zoom and right drag to rotate."></canvas>
+    <div class="shade"></div>
+    <header>
+      <div class="brand enamel">
+        <div class="crest" data-icon="engine"></div>
+        <div><h1>Prairie Freight</h1><div class="date">Great Plains <i>✦</i> 1900</div></div>
+      </div>
+      <nav class="enamel speed" aria-label="Train speed">
+        <span id="clock" title="Railroad time advances with distance"><span id="skyIcon"></span><time></time></span>
+        <button title="Pause or resume (P)" data-icon="pause" id="pause" aria-label="Pause or resume"></button>
+        <button data-rate="1" class="on">1×</button>
+        <button data-rate="2">2×</button>
+        <button data-rate="4">4×</button>
+      </nav>
+      <div class="bank">
+        <button id="ledger" class="balance enamel" aria-label="Railroad Office" aria-haspopup="dialog">
+          <span class="coin">$</span><strong id="cash">$240</strong>
+          <span class="separator"></span><span class="delivery" title="Deliveries" data-icon="package"></span><b id="delivered">0</b>
+          <span class="officeTab"><span data-icon="office"></span><span class="officeText">Office</span><span id="rating"></span></span>
+        </button>
+        <button class="small enamel" id="audio" data-icon="sound" aria-label="Toggle sound" title="Toggle sound (V)"></button>
+        <button class="small enamel" id="help" aria-label="How to play" title="How to play (H)">?</button>
+      </div>
+    </header>
+    <aside id="notice" role="status"></aside>
+    <div id="yard" class="paper">
+      <div class="yardHead">
+        <span id="sector" class="badge"></span>
+        <div><div class="eyebrow" id="status"></div><h2 id="station"></h2></div>
+        <button id="focus" data-icon="locate" title="Follow train (F)" aria-label="Follow train"></button>
+      </div>
+      <button id="special" hidden><span data-icon="moon"></span><span><b>Moonlight Special</b><small></small></span></button>
+      <div id="offers" role="group" aria-label="Choose a buyer (C)">
+        <button data-hops="1" title="Local delivery · Next stop"></button>
+        <button data-hops="2" title="Long haul · Pass one station"></button>
+      </div>
+      <div class="ticket" id="ticket">
+        <div class="goods"><span id="cargoIcon"></span><span id="quantity"></span><span data-icon="arrow"></span><span id="recipient"></span></div>
+        <strong id="fare"></strong>
+      </div>
+      <div id="signal" hidden>
+        <span data-icon="whistle"></span><span id="tip"></span>
+        <div id="line"><i></i><i></i><b></b></div>
+      </div>
+      <button id="order"><span id="progress"></span><span id="actionIcon"></span><span id="action"></span><kbd>SPACE</kbd></button>
+    </div>
+    <nav id="tools" aria-label="Train and camera">
+      <button class="enamel" id="ride" title="Caboose view (T)" aria-label="Caboose view" data-icon="caboose" hidden></button>
+      <button class="enamel" id="scenic" title="Scenic view (R)" aria-label="Scenic view" data-icon="vista"></button>
+      <button class="enamel" id="whistle" title="Steam whistle (B)" aria-label="Steam whistle" data-icon="whistle"></button>
+      <button class="enamel" id="follow" title="Follow train (F)" aria-label="Follow train" data-icon="engine"></button>
+    </nav>
+    <div class="mapPanel paper" id="mini">
+      <button class="mapTitle" title="Open route map (M)" id="mapToggle">
+        <span data-icon="map"></span> Route map <kbd>M</kbd><span data-icon="expand"></span>
+      </button>
+      <canvas id="minimap" width="540" height="290" aria-label="Select a location to move the camera"></canvas>
+      <button id="mapPlan" hidden><span></span><span data-icon="arrow"></span></button>
+    </div>
+    <button id="mapMobile" data-icon="map" class="small enamel" aria-label="Route map"></button>
+    <dialog id="atlas" class="paper" aria-labelledby="mapName">
+      <div class="dialogHead">
+        <h2 id="mapName">Prairie Line</h2>
+        <span class="mapHint">Select a station to move the camera. Freight stays on the rails.</span>
+        <button class="primary" id="return"><span data-icon="engine"></span> Follow train <kbd>F</kbd></button>
+        <button class="close" aria-label="Close map" data-icon="close"></button>
+      </div>
+      <div id="network">
+        <canvas id="bigmap" width="1080" height="580" aria-label="Select a station to move the camera"></canvas>
+        <div id="stops" role="group" aria-label="View a station"></div>
+      </div>
+      <div id="dispatch">
+        <div id="waybill" class="enamel">
+          <div class="railLabel"><span data-icon="engine"></span>No. 5<span id="runState"></span></div>
+          <div id="itinerary"></div>
+          <div id="tripGoods"><span></span><strong></strong></div>
+          <button id="mapSignal"><span data-icon="whistle"></span><span></span><kbd>B</kbd></button>
+        </div>
+        <div id="quotes">
+          <div class="railLabel"><span id="boardTitle"></span><kbd>C</kbd></div>
+          <h3 id="shipper"></h3>
+          <div id="routes" role="group" aria-label="Choose a buyer"></div>
+          <div id="planHint"></div>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="office" class="paper" aria-labelledby="officeTitle">
+      <div class="dialogHead"><h2 id="officeTitle">Railroad Office</h2><button class="close" aria-label="Close office" data-icon="close"></button></div>
+      <div class="account enamel">
+        <div class="officeRow"><span class="accountTitle">Company value</span><div id="stars"><i>★</i><i>★</i><i>★</i></div></div>
+        <div class="officeRow"><strong id="worth"></strong><span id="nextStar"></span></div>
+        <div id="starTrack"><div id="starFill"></div></div>
+      </div>
+      <div class="books">
+        <div>Cash <strong id="funds"></strong></div>
+        <div>Invested <strong id="invested"></strong></div>
+        <div>Deliveries <strong id="trips"></strong></div>
+      </div>
+      <h3 class="accountTitle">Railroad upgrades</h3>
+      <div id="shop"></div>
+      <p id="officeNote" role="status"></p>
+      <button class="primary close">Back to the line <kbd>O</kbd></button>
+    </dialog>
+    <dialog id="guide" class="paper">
+      <div class="dialogHead"><h2>Run the Prairie Line</h2><button class="close" aria-label="Close guide" data-icon="close"></button></div>
+      <p>Grow your railroad to <strong>$1,000</strong>, <strong>$2,500</strong> and <strong>$5,000</strong> for three stars. Cash and upgrades both count. At three stars, try the Moonlight Special for a red caboose.</p>
+      <div class="how"><span data-icon="package"></span><div><b>Choose a buyer</b><br>Compare the loads, travel times and fees, then load the wagons. Long hauls skip one stop and pay more per unit. Distant buyers restock their orders more slowly.</div></div>
+      <div class="how"><span data-icon="whistle"></span><div><b>Whistle for a bonus</b><br>Between the W board and the white cross, press B or tap the gold button for an extra $25 per section. Unload at your destination to collect the fare and any bonuses.</div></div>
+      <div class="how"><span data-icon="map"></span><div><b>Plan the next load</b><br>Press M to view stations and compare fares. During a trip, select a buyer for the next load. A dashed line shows your plan. Unload first, then confirm with Load. Station buttons move only the camera.</div></div>
+      <div class="controls">
+        <div>Pan <b>Drag / WASD</b></div><div>Zoom <b>Wheel / pinch</b></div>
+        <div>Rotate <b>Right drag / Q E</b></div><div>Freight <b>Space</b></div>
+        <div>Route map <b>M / 1–4</b></div><div>Whistle <b>B</b></div>
+        <div>Follow <b>F</b></div><div>Pause <b>P</b></div>
+        <div>Switch buyer <b>C</b></div><div>Sound <b>V</b></div>
+        <div>Scenic view <b>R</b></div><div>Help <b>H</b></div>
+        <div>Railroad Office <b>O</b></div><div>Close <b>Esc</b></div>
+      </div>
+      <button class="primary close">Back to the line</button>
+    </dialog>
+    <div id="loading" role="status"><div data-icon="engine"></div><h2>Prairie Freight</h2><div class="ties" aria-hidden="true"></div><p id="loadingMsg">Opening the depot…</p></div>
+  </main>
+</body>
+</html>
