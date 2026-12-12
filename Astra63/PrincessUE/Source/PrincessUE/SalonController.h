@@ -23,6 +23,7 @@ public:
     UPROPERTY() FLook Look;
     UPROPERTY() int32 Day=1;
     UPROPERTY() int32 Season=1;
+    UPROPERTY() int32 Hour=1;
     UPROPERTY() int32 Hearts=1;
     UPROPERTY() bool Talked=false;
     UPROPERTY() bool Sound=false;
@@ -99,5 +100,6 @@ private:
     int32 GpuSamples=0;
     double GpuMilliseconds=0;
     void RunMatrix();
+    void RunLightReview(float Dt);
 #endif
 };

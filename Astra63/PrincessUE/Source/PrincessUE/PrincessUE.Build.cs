@@ -6,6 +6,6 @@ public class PrincessUE : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "UMG", "SlateCore", "Slate" });
-        PrivateDependencyModuleNames.AddRange(new[] { "RenderCore", "RHI", "Renderer" });
+        PrivateDependencyModuleNames.AddRange(new[] { "RenderCore", "RHI", "Renderer", "Niagara" });
     }
 }

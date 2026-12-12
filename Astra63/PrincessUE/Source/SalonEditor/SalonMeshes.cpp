@@ -26,10 +26,11 @@ static USkeleton* MakeSkeleton()
     return S;
 }
 
-static void ImportMesh(const FString& Name,USkeleton* Rig)
+static void ImportMesh(const FString& Name,USkeleton* Rig,bool IsDecor=false)
 {
     TArray<uint8> Bytes;
-    if (!FFileHelper::LoadFileToArray(Bytes,*(ImportDir()/(Name+TEXT(".mesh"))))) UE_LOG(LogTemp,Fatal,TEXT("Read failed"));
+    const auto Folder=IsDecor?FPaths::ProjectSavedDir()/TEXT("Decor/Import"):ImportDir();
+    if (!FFileHelper::LoadFileToArray(Bytes,*(Folder/(Name+TEXT(".mesh"))))) UE_LOG(LogTemp,Fatal,TEXT("Read failed: %s"),*Name);
     FMemoryReader File(Bytes);
     int32 Skinned=0,Parts=0;
     File<<Skinned<<Parts;
@@ -66,7 +67,7 @@ static void ImportMesh(const FString& Name,USkeleton* Rig)
         TArray<int32> Indices;
         Indices.SetNumUninitialized(Count);
         File.Serialize(Indices.GetData(),Count*sizeof(int32));
-        auto* Mat=Surface(Kind,TextureId);
+        auto* Mat=IsDecor?DecorSurface(FCString::Atoi(*Kind.Mid(5)),TextureId):Surface(Kind,TextureId);
         const FName Slot(*FString::Printf(TEXT("%s_%d"),*Kind,Part));
         const FPolygonGroupID Group=Desc.CreatePolygonGroup();
         Slots[Group]=Slot;
@@ -144,6 +145,12 @@ static void ImportMesh(const FString& Name,USkeleton* Rig)
         Build.bUseFullPrecisionUVs=true;
         Mesh->CreateMeshDescription(0,MoveTemp(Desc));
         Mesh->CommitMeshDescription(0);
+        if(IsDecor)
+        {
+            // Include the maximum wind displacement when culling small layers.
+            Mesh->SetPositiveBoundsExtension(FVector(12,12,52));
+            Mesh->SetNegativeBoundsExtension(FVector(12,12,52));
+        }
         Mesh->Build(false);
         FAssetCompilingManager::Get().FinishAllCompilation();
         Save(Mesh);
@@ -183,6 +190,16 @@ static void ImportMesh(const FString& Name,USkeleton* Rig)
         if(!Mesh->FindMorphTarget(Morph)) UE_LOG(LogTemp,Error,TEXT("%s missing morph %s"),*Name,*Morph.ToString());
     UE_LOG(LogTemp,Display,TEXT("%s saved with %d morphs"), *Name, Mesh->GetMorphTargets().Num());
     Save(Mesh);
+}
+
+void ImportDecor()
+{
+    TArray<FString> Assets;
+    if(!FFileHelper::LoadFileToStringArray(Assets,*(FPaths::ProjectSavedDir()/TEXT("Decor/Import/assets.txt")))||Assets.Num()!=15)
+        UE_LOG(LogTemp,Fatal,TEXT("Generate all three GLB sets and run node Tools/Decor.cjs"));
+    CreateDecorMaterials();
+    for(const FString& Name:Assets)ImportMesh(Name,nullptr,true);
+    UE_LOG(LogTemp,Display,TEXT("DECOR_IMPORTED %d layers"),Assets.Num());
 }
 
 void ImportModels()

@@ -28,9 +28,11 @@ struct FMenuPage
         FString Name=TEXT("WBP_")+Page+TEXT("_GPT6");
         UPackage* Package=CreatePackage(*(TEXT("/Game/Salon/Interface/GPT6/")+Name));
         Package->FullyLoad();
-        BP=FWidgetBlueprintOperationUtils::CreateWidgetBlueprint(Package,*Name,BPTYPE_Normal,UUserWidget::StaticClass(),
+        BP=FindObject<UWidgetBlueprint>(Package,*Name);
+        if(!BP)BP=FWidgetBlueprintOperationUtils::CreateWidgetBlueprint(Package,*Name,BPTYPE_Normal,UUserWidget::StaticClass(),
             UCanvasPanel::StaticClass(),NAME_None,false);
         Canvas=CastChecked<UCanvasPanel>(BP->WidgetTree->RootWidget);
+        Canvas->ClearChildren();
         Canvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
     }
     void Finish()
@@ -42,8 +44,12 @@ struct FMenuPage
     }
     template<class T> T* Add(const FString& Id,float X,float Y,float W,float H)
     {
-        T* Item=BP->WidgetTree->ConstructWidget<T>(T::StaticClass(),*Id);
-        BP->OnVariableAdded(Item->GetFName());
+        T* Item=FindObject<T>(BP->WidgetTree,*Id);
+        if(!Item)
+        {
+            Item=BP->WidgetTree->ConstructWidget<T>(T::StaticClass(),*Id);
+            BP->OnVariableAdded(Item->GetFName());
+        }
         UCanvasPanelSlot* Slot=Canvas->AddChildToCanvas(Item);
         Slot->SetAnchors(FAnchors(AX,AY));
         Slot->SetAlignment({.5,.5});
@@ -106,6 +112,26 @@ struct FMenuPage
         Slot->SetOffsets(FMargin(0));
     }
 };
+
+void ImportCalendar()
+{
+    FMenuPage P(TEXT("Calendar"));
+    P.Dim();
+    P.Dialog(0,0,500,566,TEXT("계절과 시간"));
+    for(int I=0;I<4;I++)
+    {
+        const float X=I%2?109:-109,Y=I<2?-115:33;
+        const auto Id=Numbered(TEXT("Season"),I);
+        P.Button(Id,TEXT("Tile0"),X,Y,210,142);
+        P.Art(Numbered(TEXT("Medal"),I),Id,X,Y-16,95,95);
+        P.Text(TEXT("Label_")+Id,TEXT(""),X,Y+42,184,15);
+    }
+    P.Text(TEXT("LightLabel"),TEXT("시간대"),0,130,300,14);
+    for(int I=0;I<4;I++)
+        P.Pick(Numbered(TEXT("Hour"),I),TEXT(""),(I-1.5f)*110,176,108,49,13,false,true);
+    P.Text(TEXT("Hint"),TEXT(""),0,226,430,12);
+    P.Finish();
+}
 
 void ImportMenu()
 {
@@ -207,21 +233,7 @@ void ImportMenu()
         P.Pick(TEXT("Apply"),TEXT("이 포즈로 선택"),-196,309,280,61,14,true,true);
         P.Finish();
     }
-    {
-        FMenuPage P(TEXT("Calendar"));
-        P.Dim();
-        P.Dialog(0,0,476,474,TEXT("계절 바꾸기"));
-        for(int I=0;I<4;I++)
-        {
-            float X=I%2?106:-106,Y=I<2?-64:84;
-            const auto Id=Numbered(TEXT("Season"),I);
-            P.Button(Id,TEXT("Tile0"),X,Y,204,141);
-            P.Art(Numbered(TEXT("Medal"),I),Id,X,Y-16,95,95);
-            P.Text(TEXT("Label_")+Id,TEXT(""),X,Y+42,184,15);
-        }
-        P.Text(TEXT("Hint"),TEXT(""),0,194,430,12);
-        P.Finish();
-    }
+    ImportCalendar();
     {
         FMenuPage P(TEXT("Chat"));
         P.AY=1;

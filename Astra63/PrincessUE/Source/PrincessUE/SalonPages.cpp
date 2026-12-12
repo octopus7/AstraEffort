@@ -158,7 +158,11 @@ void ASalonController::DrawPage()
     }
     if(Menu==EMenu::Calendar)
     {
-        Title(TEXT("계절 바꾸기"),TEXT("Change Season"));
+        Title(TEXT("계절과 시간"),TEXT("Season & Time"));
+        const TCHAR* Hours[][4]={{TEXT("아침"),TEXT("낮"),TEXT("노을"),TEXT("밤")},
+                                 {TEXT("Morning"),TEXT("Day"),TEXT("Sunset"),TEXT("Night")}};
+        Caption(TEXT("LightLabel"),En?TEXT("Time of day"):TEXT("시간대"));
+        for(int I=0;I<4;I++)Select(Item(TEXT("Hour"),I),Hours[En][I],Data->Hour==I,true);
         for(int I=0;I<4;I++)Select(Item(TEXT("Season"),I),Season[En][I],S==I);
         Hint(TEXT("날짜와 입고 있는 옷은 그대로 유지돼요."),TEXT("Your day and outfit stay the same."));
     }

@@ -12,6 +12,11 @@ USalonImportCommandlet::USalonImportCommandlet()
 }
 int32 USalonImportCommandlet::Main(const FString& Params)
 {
+    if(FParse::Param(*Params,TEXT("Weather"))){ SalonImport::ImportWeather(); return 0; }
+    if(FParse::Param(*Params,TEXT("Decor"))){ SalonImport::ImportDecor(); SalonImport::RelightCharacter(); return 0; }
+    if(FParse::Param(*Params,TEXT("Bounce"))){ SalonImport::RelightCharacter(); return 0; }
+    if(FParse::Param(*Params,TEXT("DecorMaterials"))){ SalonImport::CreateDecorMaterials(); return 0; }
+    if(FParse::Param(*Params,TEXT("Calendar"))){ SalonImport::ImportCalendar(); return 0; }
     if (!Params.Contains(TEXT("MenuOnly"))) SalonImport::ImportModels();
     if (!Params.Contains(TEXT("ModelsOnly"))) SalonImport::ImportMenu();
     return 0;

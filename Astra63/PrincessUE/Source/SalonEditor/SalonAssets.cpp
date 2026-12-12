@@ -10,6 +10,9 @@
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionVertexColor.h"
+#include "Materials/MaterialExpressionCameraVectorWS.h"
+#include "Materials/MaterialExpressionPixelNormalWS.h"
+#include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "MaterialEditingLibrary.h"
 
@@ -33,7 +36,17 @@ UTexture2D* Texture(const FString& Id, bool UI)
     static TMap<FString,UTexture2D*> Cache;
     FString Key = (UI ? TEXT("UI_") : TEXT("T_")) + Id;
     if (UTexture2D* T = Cache.FindRef(Key)) return T;
-    FString File = ImportDir() / (UI ? TEXT("Art") : TEXT("")) / Id;
+    if(UI || Id==TEXT("White"))
+    {
+        const FString Existing=TEXT("/Game/Salon/")+FString(UI?TEXT("Interface/Art/"):TEXT("Paint/"))+Key+TEXT(".")+Key;
+        if(auto* Old=LoadObject<UTexture2D>(nullptr,*Existing,nullptr,LOAD_NoWarn|LOAD_Quiet))
+        {
+            Cache.Add(Key,Old);
+            return Old;
+        }
+    }
+    const bool Decor=Id.StartsWith(TEXT("Studio_"));
+    FString File = (Decor?FPaths::ProjectSavedDir()/TEXT("Decor/Import"):ImportDir()) / (UI ? TEXT("Art") : TEXT("")) / Id;
     FImage Image;
     if (Id == TEXT("White"))
     {
@@ -51,7 +64,7 @@ UTexture2D* Texture(const FString& Id, bool UI)
     T->SRGB = true;
     T->AddressX = T->AddressY = TA_Clamp;
     T->CompressionSettings = TC_EditorIcon; // Preserve delicate ink and alpha in the originals.
-    T->LODGroup = UI ? TEXTUREGROUP_UI : TEXTUREGROUP_Character;
+    T->LODGroup = UI ? TEXTUREGROUP_UI : (Decor?TEXTUREGROUP_World:TEXTUREGROUP_Character);
     T->MipGenSettings = UI ? TMGS_NoMipmaps : TMGS_SimpleAverage;
     T->NeverStream = UI;
     T->PostEditChange();
@@ -144,11 +157,32 @@ static UMaterial* Master(const FString& Kind)
         Alpha->Code=TEXT("return saturate(Coverage * Ink.r);");
         UMaterialEditingLibrary::ConnectMaterialProperty(Alpha,TEXT(""),MP_Opacity);
     }
-    UMaterialEditingLibrary::ConnectMaterialProperty(Shader,TEXT(""),MP_EmissiveColor);
+    UMaterialExpression* Result=Shader;
+    if(Kind!=TEXT("Room"))
+    {
+        auto* Bounce=Node.operator()<UMaterialExpressionCustom>(-116,-188);
+        Bounce->Description=TEXT("Window and hearth bounce");
+        Bounce->Inputs.Reset();
+        Bounce->OutputType=CMOT_Float3;
+        Input(Bounce,TEXT("Albedo"),Shader);
+        Input(Bounce,TEXT("Studio"),Param(TEXT("StageLight"),FLinearColor(1,1,0),-890,-751));
+        Input(Bounce,TEXT("SurfaceNormal"),Node.operator()<UMaterialExpressionPixelNormalWS>(-580,-288));
+        Input(Bounce,TEXT("EyeDir"),Node.operator()<UMaterialExpressionCameraVectorWS>(-580,-455));
+        Input(Bounce,TEXT("LocationCM"),Node.operator()<UMaterialExpressionWorldPosition>(-585,-594));
+        if(!FFileHelper::LoadFileToString(Bounce->Code,*(FPaths::ProjectDir()/TEXT("Tools/Bounce.hlsl"))))
+            UE_LOG(LogTemp,Fatal,TEXT("Missing Bounce.hlsl"));
+        Result=Bounce;
+    }
+    UMaterialEditingLibrary::ConnectMaterialProperty(Result,TEXT(""),MP_EmissiveColor);
     M->PostEditChange();
     Save(M);
     Cache.Add(Kind,M);
     return M;
+}
+
+void RelightCharacter()
+{
+    for(auto* Kind:{TEXT("Skin"),TEXT("Paint"),TEXT("Brow"),TEXT("Iris"),TEXT("Ribbon"),TEXT("Smile")})Master(Kind);
 }
 
 UMaterialInterface* Surface(const FString& Kind, const FString& Paint)

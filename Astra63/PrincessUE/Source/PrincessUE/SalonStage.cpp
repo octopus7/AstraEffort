@@ -8,6 +8,8 @@
 #include "Components/PostProcessComponent.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 #include "SceneViewExtension.h"
 #include "SceneView.h"
 #include "TemporalUpscaler.h"
@@ -142,18 +144,39 @@ ASalonStage::ASalonStage()
     for(auto Key:{TEXT("Elise"),TEXT("Face"),TEXT("Eyes"),TEXT("Brows"),TEXT("Lips"),TEXT("SummerLegs")})AddPiece(Key,true);
     for(int32 I=1;I<=5;I++)AddPiece(FString::Printf(TEXT("Smile%d"),I),false);
     for(int32 I=0;I<12;I++)AddPiece(Salon::Garments[I],I==0);
-    for(int32 I=0;I<6;I++)
+    FString RunNameForImport;
+    const bool Authoring=IsRunningCommandlet()&&FParse::Value(FCommandLine::Get(),TEXT("run="),RunNameForImport);
+    const bool Rebuild=Authoring&&RunNameForImport.Equals(TEXT("SalonImport"),ESearchCase::IgnoreCase);
+    auto Layer=[&](FString Key,bool Visible)
     {
-        FString Key=I==0?TEXT("Architecture"):I==1?TEXT("Furniture"):Salon::Gardens[I-2];
-        auto* Background=CreateDefaultSubobject<UStaticMeshComponent>(*Key);
-        Background->SetupAttachment(RootComponent);
-        Background->SetCastShadow(false);
-        Background->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Background->SetVisibility(I<2||I==3);
-        ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(*(TEXT("/Game/Salon/Scenery/SM_")+Key));
-        Background->SetStaticMesh(Asset.Object);
-        Room.Add(Background);
-    }
+        auto* Mesh=CreateDefaultSubobject<UStaticMeshComponent>(*Key);
+        Mesh->SetupAttachment(RootComponent);
+        Mesh->SetCastShadow(false);
+        Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Mesh->SetGenerateOverlapEvents(false);
+        Mesh->SetVisibility(Visible);
+        if(!Rebuild)
+        {
+            ConstructorHelpers::FObjectFinder<UStaticMesh> Asset(*(TEXT("/Game/Salon/Scenery/SM_")+Key));
+            Mesh->SetStaticMesh(Asset.Object);
+        }
+        return Mesh;
+    };
+    for(int I=0;I<6;I++)
+        Room.Add(Layer(I==0?TEXT("Architecture"):I==1?TEXT("Furniture"):Salon::Gardens[I-2],I<2||I==3));
+    Details.Add(Layer(TEXT("ShutterOpen"),true));
+    Details.Add(Layer(TEXT("ShutterClosed"),false));
+    Details.Add(Layer(TEXT("Clock"),true));
+    Details.Add(Layer(TEXT("Hearthlight"),true));
+    Details.Add(Layer(TEXT("Sunbeams"),true));
+    for(auto Name:{TEXT("DressingSpring"),TEXT("DressingSummer"),TEXT("DressingAutumn"),TEXT("DressingWinter")})
+        Details.Add(Layer(Name,Details.Num()==6));
+    Details[2]->SetRelativeLocation(FVector(253.2308,257.4318,169.30));
+    Details[3]->SetTranslucentSortPriority(2);
+    Details[4]->SetTranslucentSortPriority(3);
+    Weather=CreateDefaultSubobject<UNiagaraComponent>(TEXT("Falling petals"));
+    Weather->SetupAttachment(RootComponent);
+    Weather->SetAutoActivate(false);
 }
 
 void ASalonStage::PostRegisterAllComponents()
@@ -174,9 +197,75 @@ void ASalonStage::PostRegisterAllComponents()
         Resolution=FSceneViewExtensions::NewExtension<FSalonResolution>(GetWorld());
 }
 
+void ASalonStage::OnConstruction(const FTransform& Transform)
+{
+    Super::OnConstruction(Transform);
+#if WITH_EDITOR
+    if(GetWorld()&&GetWorld()->WorldType==EWorldType::Editor&&!IsRunningCommandlet())
+    {
+        const bool All[]={true,true,true,true};
+        LastLight=FIntVector(-1);
+        DressRoom(FMath::Clamp(PreviewSeason,0,3),All);
+    }
+#endif
+}
+
+void ASalonStage::SetHand()
+{
+    const float Base[]={9.f,43.f,20.f,51.f};
+    const double Degrees=6.*Base[FMath::Clamp(Hour,0,3)]+HandSeconds*.1;
+    Details[2]->SetRelativeRotation(FQuat(FVector(-.74317,-.6691,0).GetSafeNormal(),FMath::DegreesToRadians(Degrees)));
+}
+
+void ASalonStage::DressRoom(int32 SeasonIndex,const bool* Shown)
+{
+    if(Details.Num()!=9||Room.Num()!=6)return;
+    for(int I=0;I<6;I++)Room[I]->SetVisibility(I<2?Shown[I+1]:Shown[3]&&I==SeasonIndex+2);
+    Details[0]->SetVisibility(Shown[1]&&SeasonIndex!=3);
+    Details[1]->SetVisibility(Shown[1]&&SeasonIndex==3);
+    Details[2]->SetVisibility(Shown[2]);
+    Details[3]->SetVisibility(Shown[2]);
+    Details[4]->SetVisibility(Shown[1]);
+    for(int I=0;I<4;I++)Details[5+I]->SetVisibility(Shown[2]&&SeasonIndex==I);
+    if(IsPortrait)return;
+    // Loading a cooked stateless system during native CDO registration is too
+    // early for Niagara's module templates. Resolve it on the world instance.
+    if(Weather&&!Weather->GetAsset()&&!IsRunningCommandlet())
+    {
+        if(auto* FX=LoadObject<UNiagaraSystem>(nullptr,TEXT("/Game/Salon/Scenery/NS_Weather.NS_Weather")))
+            Weather->SetAsset(FX);
+    }
+    if(Weather&&Weather->GetAsset())
+    {
+        if(!SeasonParticles)
+        {
+            if(auto* Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Salon/Materials/M_Petals.M_Petals")))
+            {
+                SeasonParticles=UMaterialInstanceDynamic::Create(Material,this);
+                Weather->SetVariableMaterial(TEXT("User.PetalMaterial"),SeasonParticles);
+            }
+        }
+        const bool Active=Shown[3]&&!Still;
+        if(Active&&!Weather->IsActive())Weather->Activate(true);
+        else if(!Active&&Weather->IsActive())Weather->DeactivateImmediate();
+        Weather->SetVisibility(Active);
+    }
+    // Set a single packed parameter only when the lighting state changes.
+    const FIntVector State(SeasonIndex,Hour,(Still?1:0)+(ShowActor?2:0));
+    if(LastLight==State)return;
+    LastLight=State;
+    const FVector Values(State);
+    for(auto& C:Room)C->SetVectorParameterValueOnMaterials(TEXT("SeasonClock"),Values);
+    for(auto& C:Details)C->SetVectorParameterValueOnMaterials(TEXT("SeasonClock"),Values);
+    for(auto& C:Pieces)C->SetVectorParameterValueOnMaterials(TEXT("StageLight"),FVector(SeasonIndex,Hour,1.));
+    if(SeasonParticles)SeasonParticles->SetVectorParameterValue(TEXT("SeasonClock"),Values);
+    SetHand();
+}
+
 void ASalonStage::BeginPlay()
 {
     Super::BeginPlay();
+    LastLight=FIntVector(-1);
     From=Current=Salon::Poses[0];
     Skin=Pieces[Face]->CreateDynamicMaterialInstance(0);
     for(int I=Decals;I<Dresses;I++)
@@ -198,11 +287,7 @@ void ASalonStage::Display(const FLook& Next,int32 SeasonIndex,const bool* Shown,
     }
     Look=Next;
     ShowActor=Shown[0]||ForceActor;
-    for(int32 I=0;I<Room.Num();I++)
-    {
-        Room[I]->SetVisibility(I<2?Shown[I+1]:Shown[3]&&I==SeasonIndex+2);
-        if(I<2)Room[I]->SetVectorParameterValueOnMaterials(TEXT("LightTint"),FVector(Salon::Light[SeasonIndex]));
-    }
+    DressRoom(SeasonIndex,Shown);
     for(int32 I=0;I<Pieces.Num();I++)
     {
         // Animate owns decal visibility. Recreating a skinned proxy twice within
@@ -222,6 +307,7 @@ void ASalonStage::Display(const FLook& Next,int32 SeasonIndex,const bool* Shown,
 
 void ASalonStage::PreparePortraitStudio()
 {
+    IsPortrait=true;
     Resolution.Reset();
     SetActorTickEnabled(false);
     Still=true;
@@ -314,6 +400,11 @@ void ASalonStage::Tick(float Seconds)
 {
     Super::Tick(Seconds);
     Pivot->SetRelativeRotation(FRotator(0,Angle,0));
+    if(!Still && Details.Num()==9 && Details[2]->IsVisible())
+    {
+        HandSeconds=FMath::Fmod(HandSeconds+Seconds,3600.f);
+        SetHand();
+    }
     if(ShowActor) Animate(Seconds);
 }
 

@@ -13,6 +13,7 @@ if not stage:
     stage = actors.spawn_actor_from_class(unreal.SalonStage, unreal.Vector(0, 0, 0))
 stage.set_actor_label('Elise | Four Seasons')
 assert len(stage.get_components_by_class(unreal.SkeletalMeshComponent)) == 23
-assert len(stage.get_components_by_class(unreal.StaticMeshComponent)) == 6
+assert len(stage.get_components_by_class(unreal.StaticMeshComponent)) == 15
+assert all(c.static_mesh for c in stage.get_components_by_class(unreal.StaticMeshComponent))
 assert levels.save_current_level()
 unreal.log('PARLOR_SAVED')

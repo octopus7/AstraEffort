@@ -16,5 +16,11 @@ void Save(UObject* Object);
 UTexture2D* Texture(const FString& Id, bool UI = false);
 UMaterialInterface* Surface(const FString& Kind, const FString& Paint);
 void ImportModels();
+void ImportDecor();
+void ImportWeather();
+void ImportCalendar();
+void CreateDecorMaterials();
+void RelightCharacter();
+UMaterialInterface* DecorSurface(int32 Type, const FString& Paint);
 void ImportMenu();
 }

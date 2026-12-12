@@ -62,7 +62,13 @@ public:
     void Display(const FLook& Next, int32 SeasonIndex, const bool* Shown, bool ForceActor);
     void PreparePortraitStudio();
     double Angle=0, Zoom=1;
-    bool Full=false, Still=false;
+    bool Full=false;
+    UPROPERTY(EditAnywhere, Category="Salon|Light",meta=(ClampMin="0",ClampMax="3",ToolTip="0 Morning, 1 Day, 2 Sunset, 3 Night"))
+    int32 Hour=1;
+    UPROPERTY(EditAnywhere, Category="Salon|Light",meta=(ClampMin="0",ClampMax="3",ToolTip="0 Spring, 1 Summer, 2 Autumn, 3 Winter"))
+    int32 PreviewSeason=1;
+    UPROPERTY(EditAnywhere, Category="Salon|Light") bool Still=false;
+    virtual void OnConstruction(const FTransform& Transform) override;
     enum class EFrame { Main, Fitting, Poses, Mouth, Brows };
     EFrame Frame=EFrame::Main;
     FVector2D Pan=FVector2D::ZeroVector;
@@ -71,8 +77,16 @@ public:
     UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<USkeletalMeshComponent>> Pieces;
     UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> Room;
     UPROPERTY(VisibleAnywhere) TObjectPtr<class UCameraComponent> Camera;
+    UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> Details;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<class UNiagaraComponent> Weather;
 private:
     void Animate(double Seconds);
+    void DressRoom(int32 SeasonIndex, const bool* Shown);
+    void SetHand();
+    UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SeasonParticles;
+    float HandSeconds=0;
+    FIntVector LastLight=FIntVector(-1);
+    bool IsPortrait=false;
     TSharedPtr<class FSalonResolution,ESPMode::ThreadSafe> Resolution;
     FLook Look;
     FPreset Current,From;
