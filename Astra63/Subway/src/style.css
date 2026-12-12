@@ -1,0 +1,46 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--r:max(24px,env(safe-area-inset-right));--b:max(23px,env(safe-area-inset-bottom));--l:max(24px,env(safe-area-inset-left));color-scheme:dark}
+body{margin:0;overflow:hidden;overscroll-behavior:none;background:#221e1a;color:#fffaf2;font:14px/1.5 system-ui,"Malgun Gothic",sans-serif;user-select:none;-webkit-user-select:none}
+#station{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#station:active{cursor:grabbing}
+#loading{position:fixed;inset:0;display:flex;gap:18px;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:1.5rem;letter-spacing:.02em;color:#f7ebd5;background:#241e19}
+#loading span{width:30px;height:30px;border-radius:50%;border:1.5px solid #ffffff29;border-top-color:#ebb066;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+[hidden],.touch,#stick{display:none!important}
+button{font:inherit;color:inherit;border:none;background:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;pointer-events:none}
+#controls,.panel{position:fixed;right:var(--r);bottom:var(--b);background:#211d19b3;border:1px solid #fff3df2d;border-radius:15px;box-shadow:0 5px 24px #1c100b24;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#controls{display:flex;padding:3px;transition:opacity .36s}
+#controls button{width:41px;height:40px;border-radius:11px;transition:background .18s}
+button:focus-visible{outline:2px solid #ffcb71}
+button[aria-expanded=true],.panel button:active{background:#ffe9c324;color:#ffe2a3}
+button[aria-pressed=false] .on,button[aria-pressed=true] .off{display:none}
+.panel{bottom:calc(var(--b) + 59px);padding:10px;width:239px;max-height:calc(100dvh - var(--b) - 72px);overflow:auto;background:#211d19dc}
+.panel h2{font-size:13px;letter-spacing:.025em;color:#efc890;margin:6px 10px 9px;font-weight:650}
+.panel button{width:100%;height:39px;padding:0 10px;border-radius:8px;justify-content:space-between}
+.panel kbd{font-size:11px;opacity:.77}
+#help{width:min(298px,92vw)}
+dl{display:grid;grid-template-columns:auto auto;gap:9px 17px;font-size:13px;margin:12px 10px 8px}
+dd{margin:0;text-align:right;color:#ebddc8}
+#hint{position:fixed;display:flex;align-items:center;gap:19px;bottom:calc(var(--b) + 10px);left:var(--l);pointer-events:none;font-size:13px;font-weight:550;text-shadow:0 1px 3px #24170a,0 1px 8px #201813;transition:opacity .65s}
+#hint span{display:flex;align-items:center;gap:4px}
+kbd{display:inline-flex;align-items:center;justify-content:center;border:1px solid #fff9;border-radius:5px;background:#17130d48;font:500 12px system-ui;width:23px;height:24px}
+kbd:last-child{margin-right:4px}
+#blink{position:fixed;inset:0;pointer-events:none;opacity:0;background:#201c16;transition:opacity .16s}
+#blink.active{opacity:1}
+body.idle #controls:not(:focus-within){opacity:.28}
+@media (hover:hover){button:hover{background:#fff2}body.idle #controls:hover{opacity:1}}
+@media (pointer:coarse){
+  :root{--b:max(16px,env(safe-area-inset-bottom));--r:max(15px,env(safe-area-inset-right))}
+  .mouse{display:none!important}
+  .touch{display:grid!important}
+  #hint{left:0;right:0;justify-content:center;bottom:auto;top:max(22px,env(safe-area-inset-top));font-size:12px}
+  .panel kbd{display:none}
+  #controls button{width:44px;height:44px}
+  #stick{display:grid!important;place-items:center;position:fixed;width:104px;height:104px;left:var(--l);bottom:var(--b);border-radius:50%;border:1px solid #fffc;background:#17100d30;touch-action:none;opacity:.54}
+  #stick i{width:43px;height:43px;border:1px solid white;background:#fffb;border-radius:50%;box-shadow:0 2px 20px #1b120c48}
+  #stick:active{opacity:.83}
+}
+@media (max-width:351px) and (pointer:coarse){#stick{width:87px;height:87px;left:12px}#controls button{width:39px}}
+@media (max-width:600px) and (pointer:fine){#hint{top:17px;bottom:auto;gap:10px;left:12px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
