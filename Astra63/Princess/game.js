@@ -1,7 +1,8 @@
 "use strict";
 
 const SAVE_ID = "princess.salon.v1";
-const gameCatalog=typeof module==="undefined" ? salonCatalog : require("./catalog.js");
+const gameLanguage=typeof module==="undefined"?salonLanguage:require("./language.js");
+const gameCatalog=gameLanguage.catalog("ko");
 const clothingFiles=gameCatalog.suits.slice(1).map(s=>s.key);
 const gardens=gameCatalog.seasons.map(s=>s.key);
 const settingsNames=["Princess","Architecture","Furniture"];
@@ -11,8 +12,8 @@ const isSuit=i=>Number.isInteger(i) && i>=0 && i<gameCatalog.suits.length;
 const validSeason=i=>Number.isInteger(i) && i>=0 && i<gardens.length;
 const validPose=i=>Number.isInteger(i) && i>=0 && i<gameCatalog.poses.length;
 
-function newGame() {
-  return {screen:"main",equipped:0,preview:0,day:1,hearts:1,talked:false,history:[],page:0,season:SUMMER,
+function newGame(lang="ko") {
+  return {lang,screen:"main",equipped:0,preview:0,day:1,hearts:1,talked:false,history:[],page:0,season:SUMMER,
     visible:[true,true,true,true],full:false,zoom:1,sound:false,angle:0,saved:true,
     pose:0,previewPose:0,toast:"",line:""};
 }
@@ -22,8 +23,8 @@ function saveData(s) {
   return JSON.stringify({equipped,day,hearts,talked,history,season,pose,full,sound});
 }
 
-function restore(raw) {
-  const state=newGame();
+function restore(raw,lang="ko") {
+  const state=newGame(lang);
   if (!raw) return state;
   let v;
   try {v=JSON.parse(raw);} catch {return state;}
@@ -38,7 +39,10 @@ function restore(raw) {
     full:v.full===true,sound:v.sound===true});
 }
 
-function act(s,id,clothes=gameCatalog.suits) {
+function act(s,id,clothes) {
+  const {poses,seasons,suits}=gameLanguage.catalog(s.lang);
+  const en=s.lang==="en";
+  clothes ||= suits;
   s.toast="";
   const leave=()=>{
     s.screen="main";
@@ -60,7 +64,7 @@ function act(s,id,clothes=gameCatalog.suits) {
       s.pose=s.previewPose;
       s.visible[0]=true;
       s.screen="main";
-      s.toast=gameCatalog.poses[s.pose]+" 포즈를 적용했어요.";
+      s.toast=en?poses[s.pose]+" pose selected.":poses[s.pose]+" 포즈를 적용했어요.";
     }
   } else if (id==="wardrobe") {
     s.screen="wardrobe";
@@ -75,7 +79,7 @@ function act(s,id,clothes=gameCatalog.suits) {
     if (id==="spinL") s.angle-=Math.PI/4;
     if (id==="spinR") s.angle+=Math.PI/4;
     if (id==="equip") {
-      if (s.equipped!==s.preview) s.toast=clothes[s.preview].name+" 착용 완료";
+      if (s.equipped!==s.preview) s.toast=en?"Now wearing "+clothes[s.preview].name+".":clothes[s.preview].name+" 착용 완료";
       s.equipped=s.preview;
       s.visible[0]=true;
       leave();
@@ -85,7 +89,7 @@ function act(s,id,clothes=gameCatalog.suits) {
   } else if (s.screen==="seasons" && /^season[0-3]$/.test(id)) {
     s.season=Number(id.slice(-1));
     s.screen="main";
-    s.toast=gameCatalog.seasons[s.season].line;
+    s.toast=seasons[s.season].line;
   } else if (id==="camera") {
     s.screen="photo";
   } else if (id==="sound") {
@@ -107,15 +111,16 @@ function act(s,id,clothes=gameCatalog.suits) {
   } else if (id==="previous" || id==="next") {
     s.page=Math.max(0, Math.min(Math.ceil(s.history.length/4)-1, s.page+(id==="next"?1:-1)));
   } else if (id==="talk") {
-    const greet=gameCatalog.seasons[s.season].line;
+    const greet=seasons[s.season].line;
     s.screen="talk";
     s.visible[0]=true;
     s.angle=0;
     const closer=!s.talked && s.hearts<5;
     if (closer) s.hearts++;
     s.talked=true;
-    s.line=clothes[s.equipped].line+"\n"+(closer?"친밀도가 올랐어요.  ♥ "+s.hearts+" / 5":
-       s.hearts===5?"이렇게 함께 있는 시간이 제일 좋아요.":greet);
+    const gained=(en?"We’re closer now!":"친밀도가 올랐어요.")+"  ♥ "+s.hearts+" / 5";
+    const close=en?"I love spending time with you.":"이렇게 함께 있는 시간이 제일 좋아요.";
+    s.line=clothes[s.equipped].line+"\n"+(closer?gained:s.hearts===5?close:greet);
   } else if (id==="tomorrow") {
     s.screen="tomorrow";
   } else if (s.screen==="tomorrow" && id==="advance") {
@@ -123,7 +128,8 @@ function act(s,id,clothes=gameCatalog.suits) {
     s.day++;
     s.talked=false;
     leave();
-    s.toast=gameCatalog.seasons[s.season].name+" "+s.day+"일의 아침이에요.";
+    const season=seasons[s.season].name;
+    s.toast=en?"Good morning! "+season+", Day "+s.day:season+" "+s.day+"일의 아침이에요.";
   }
 }
 
@@ -144,9 +150,9 @@ function requiredModels(s) {
   return [...new Set([...settingsNames,gardens[s.season],...indices.filter(i=>i!==0).map(i=>gameCatalog.suits[i].key)])];
 }
 
-function loadSession() {
-  try {return restore(localStorage.getItem(SAVE_ID));}
-  catch {return newGame();}
+function loadSession(lang="ko") {
+  try {return restore(localStorage.getItem(SAVE_ID),lang);}
+  catch {return newGame(lang);}
 }
 
 function sizeOf(id) {

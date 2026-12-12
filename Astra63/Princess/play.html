@@ -31,13 +31,25 @@
   <div id="controls" role="group" aria-label="게임 메뉴"></div>
   <div id="live" role="status" aria-live="polite"></div>
   <dialog id="notice" open>
-    <h1>엘리제의 사계절</h1>
+    <h1 id="gameTitle">엘리제의 사계절</h1>
     <div id="message">응접실을 준비하고 있어요.</div>
     <div id="amount" role="status"></div>
     <progress id="progress" value="0" max="1" aria-label="모델 불러오기"></progress>
     <input type="file" id="files" webkitdirectory multiple hidden aria-label="Princess 폴더 선택">
   </dialog>
   <script src="catalog.js"></script>
+  <script src="language.js"></script>
+  <script src="ui.js"></script>
+  <script>
+    const playLang=salonLanguage.preferred(),playText=salonUI[playLang];
+    document.documentElement.lang=playLang;
+    document.title=playText.title+" · Princess";
+    document.getElementById("gameTitle").textContent=playText.title;
+    document.getElementById("message").textContent=playText.loadRoom;
+    for (const id of ["view","controls","progress","files"]) {
+      document.getElementById(id).setAttribute("aria-label",playText[id]);
+    }
+  </script>
   <script src="sizes.js"></script>
   <script src="pose.js"></script>
   <script src="scene.js"></script>

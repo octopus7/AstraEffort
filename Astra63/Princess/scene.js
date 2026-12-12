@@ -1,11 +1,12 @@
 "use strict";
 
 // Renderer for the self-contained, unlit, identity-transform GLBs in this folder.
+const sceneMessages=typeof module==="undefined"?playText:require("./ui.js").ko;
 function readScene(buffer) {
   const data = new DataView(buffer);
   const headerLength = data.getUint32(12, true);
   if (data.getUint32(0, true) !== 0x46546c67 || data.getUint32(4, true) !== 2 ||
-      data.getUint32(8, true) !== buffer.byteLength) throw Error("GLB 형식이 올바르지 않습니다.");
+      data.getUint32(8, true) !== buffer.byteLength) throw Error(sceneMessages.badModel);
   const doc = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 20, headerLength)));
   function bytes(id) {
     const v = doc.bufferViews[id];
@@ -110,7 +111,7 @@ void main() {
 
 function renderer(canvas) {
   const gl = canvas.getContext("webgl2", {antialias:true, alpha:true});
-  if (!gl) throw Error("WebGL 2를 지원하는 환경이 필요합니다.");
+  if (!gl) throw Error(sceneMessages.webgl);
   const program = gl.createProgram();
   for (const [type, source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
     const shader = gl.createShader(type);
@@ -277,7 +278,7 @@ function projection(w,h,full,zoom,layout,wide=false) {
 function separateClothes(parts) {
   const base=[], aqua=[];
   for (const p of parts) (/^(17|18|19) /.test(p.name) ? aqua : base).push(p);
-  if (!base.length || !aqua.length) throw Error("전신 모델에서 기본 의상을 찾지 못했습니다.");
+  if (!base.length || !aqua.length) throw Error(sceneMessages.missingDress);
   const winterBase=base.filter(p=>!/^(15|16) /.test(p.name));
   return {base,winterBase,aqua};
 }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#113e42">
   <link rel="icon" href="data:,">
-  <title>엘리제의 사계절 · 시작 안내</title>
+  <title data-en="Elise’s Four Seasons · Welcome">엘리제의 사계절 · 시작 안내</title>
   <style>
     *{box-sizing:border-box}
     :root{--teal:#154f50;--gold:#ae8247;--rule:#d9c6a0;--ink:#45342b;--serif:Georgia,"Noto Serif KR",Batang,serif}
@@ -24,6 +24,17 @@
     h1,p,dl,dd{margin:0}
     h1{color:var(--teal);font:700 clamp(26px,6.7vw,35px)/1.35 var(--serif);letter-spacing:-.045em}
     .crest{width:196px;height:48px;display:block;margin:auto}
+    :lang(en) h1{letter-spacing:-.025em}
+    .languages{display:flex;width:min(100%,288px);min-width:0;margin:13px auto 0;padding:3px;
+      border:1px solid #c6a265;background:#f4e9ce;border-radius:28px}
+    .languages label{position:relative;flex:1;cursor:pointer}
+    .languages input{position:absolute;width:1px;height:1px;opacity:0}
+    .languages span{display:flex;justify-content:center;gap:7px;align-items:center;min-height:39px;
+      color:#624829;border-radius:22px;font:700 16px var(--serif)}
+    .languages input:checked+span{color:#fff9e7;background:var(--teal);box-shadow:inset 0 0 0 2px #bf9a5d}
+    .languages input:checked+span::before{content:"";width:6px;height:6px;background:#ffe3a3;transform:rotate(45deg)}
+    .languages input:focus-visible+span{outline:2px solid #156864;outline-offset:3px}
+    .languages label:hover input:not(:checked)+span{background:#fffbec}
     .figure{margin:20px 0 12px;padding:15px 8px 16px;border-block:1px solid var(--rule);
       background:linear-gradient(90deg,transparent,#eddfbb63 50%,transparent)}
     .label{font-weight:700;color:#795329;letter-spacing:.075em;font-size:14px}
@@ -75,62 +86,86 @@
         <path fill="#25827b" d="M102 2l4 5-4 6-4-6zM102 23l4 5-4 6-4-6z"/>
       </g>
     </svg>
-    <h1>엘리제의 사계절</h1>
+    <h1 data-en="Elise’s Four Seasons">엘리제의 사계절</h1>
+    <fieldset class="languages" form="launch" aria-label="언어 선택">
+      <label lang="ko"><input type="radio" id="lang-ko" form="launch" name="lang" value="ko"><span>한국어</span></label>
+      <label lang="en"><input type="radio" id="lang-en" form="launch" name="lang" value="en"><span>English</span></label>
+    </fieldset>
     <div class="figure">
-      <p class="label">첫 로딩 예상 데이터</p>
-      <p class="amount">약 <strong id="total">—</strong> <small>MB</small></p>
+      <p class="label" data-en="Estimated first download">첫 로딩 예상 데이터</p>
+      <p class="amount"><span data-en="About">약</span> <strong id="total">—</strong> <small>MB</small></p>
       <p id="look"></p>
     </div>
-    <p id="warning">모바일 데이터 요금이 발생할 수 있어요.<br>Wi-Fi 연결을 권장해요.</p>
+    <p id="warning" data-en="Mobile data charges may apply. We recommend Wi-Fi.">모바일 데이터 요금이 발생할 수 있어요. Wi-Fi 연결을 권장해요.</p>
     <div class="row">
       <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M9 3q5 6 10 0l4 5-5 2-1 3q6 6 8 10-11 5-22 0 2-4 8-10l-1-3-5-2zM11 13h6m-5 3-3 6m7-6 3 6"/></svg>
-      <div><b>의상 한 벌 <span class="size" id="garments"></span></b>
-        <p>옷장이나 일기장을 열 때 그 페이지에 보이는 옷만 추가로 불러와요.</p></div>
+      <div><b><span data-en="Per outfit">의상 한 벌</span> <span class="size" id="garments"></span></b>
+        <p data-en="The wardrobe and diary load only the outfits on the page you open.">옷장이나 일기장을 열 때 그 페이지에 보이는 옷만 추가로 불러와요.</p></div>
     </div>
     <div class="row">
       <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 24h22M9 24v-6M19 24v-5M9 3 3 12h3l-4 6h14l-4-6h3zM17 12l3-5 5 7h-2l3 5h-8"/><circle cx="19" cy="4" r="1.6"/></svg>
-      <div><b>다른 계절의 정원 <span class="size" id="gardens"></span></b>
-        <p>계절을 바꾸면 선택한 정원만 추가로 불러와요. 건물과 가구는 그대로 사용해요.</p></div>
+      <div><b><span data-en="Per garden">다른 계절의 정원</span> <span class="size" id="gardens"></span></b>
+        <p data-en="Changing seasons loads just the new garden. The room and furniture stay in memory.">계절을 바꾸면 선택한 정원만 추가로 불러와요. 건물과 가구는 그대로 사용해요.</p></div>
     </div>
     <details>
-      <summary>첫 로딩과 옷장 탭별 용량 보기</summary>
+      <summary data-en="View download sizes by wardrobe tab">첫 로딩과 옷장 탭별 용량 보기</summary>
       <dl>
-        <dt>인물 · 건물 · 가구</dt><dd id="base"></dd>
-        <dt>현재 정원</dt><dd id="garden"></dd>
-        <dt>입고 있는 옷</dt><dd id="equipped"></dd>
-        <dt>기본 옷장</dt><dd id="rack0"></dd>
-        <dt>겨울 옷장 1–4</dt><dd id="rack1"></dd>
-        <dt>겨울 옷장 5–8</dt><dd id="rack2"></dd>
+        <dt data-en="Elise, room and furniture">인물 · 건물 · 가구</dt><dd id="base"></dd>
+        <dt data-en="Current garden">현재 정원</dt><dd id="garden"></dd>
+        <dt data-en="Current outfit">입고 있는 옷</dt><dd id="equipped"></dd>
+        <dt data-en="Everyday outfits">기본 옷장</dt><dd id="rack0"></dd>
+        <dt data-en="Winter outfits 1–4">겨울 옷장 1–4</dt><dd id="rack1"></dd>
+        <dt data-en="Winter outfits 5–8">겨울 옷장 5–8</dt><dd id="rack2"></dd>
       </dl>
-      <p>옷장 용량은 시작 직후 처음 열 때 기준이에요.<br>한 번 받은 모델은 게임을 나갈 때까지 재사용해요.</p>
+      <p data-en="Each tab shows the extra data it needs when opened first. Models are reused until you leave the game.">옷장 용량은 시작 직후 처음 열 때 기준이에요. 한 번 받은 모델은 게임을 나갈 때까지 재사용해요.</p>
     </details>
-    <form action="play.html">
-      <button id="start" type="submit" disabled>게임 시작</button>
+    <form id="launch" action="play.html">
+      <button id="start" type="submit" disabled data-en="Start game">게임 시작</button>
     </form>
-    <p id="hint">시작을 누르면 3D 모델을 불러와요.<br>파일 크기 기준이며 캐시와 압축에 따라 달라져요.</p>
-    <noscript>게임을 시작하려면 자바스크립트를 켜 주세요.</noscript>
+    <p id="hint" data-en="3D models load when you start. Caching and compression may reduce the download.">시작을 누르면 3D 모델을 불러와요. 파일 크기 기준이며 캐시와 압축에 따라 달라져요.</p>
+    <noscript>게임을 시작하려면 자바스크립트를 켜 주세요. Please enable JavaScript to play.</noscript>
   </main>
   <script src="catalog.js"></script>
+  <script src="language.js"></script>
   <script src="sizes.js"></script>
   <script src="game.js"></script>
   <script>
-    function showEstimate() {
-      const state=loadSession(), estimate=loadingEstimate(state);
+    const choices=["ko","en"].map(code=>document.getElementById("lang-"+code));
+    const labels=Array.from(document.querySelectorAll("[data-en]"),el=>[el,el.textContent]);
+    function showEstimate(lang) {
+      document.documentElement.lang=lang;
+      for (const [element,ko] of labels) element.textContent=lang==="en"?element.dataset.en:ko;
+      document.querySelector(".languages").setAttribute("aria-label",lang==="en"?"Choose language":"언어 선택");
+      const state=loadSession(lang), estimate=loadingEstimate(state);
+      const catalog=salonLanguage.catalog(lang), season=catalog.seasons[state.season];
       const set=(id,value)=>document.getElementById(id).textContent=value;
       const range=([lo,hi])=>(lo/1e6).toFixed(1)+"–"+inMB(hi);
       set("total",(estimate.initial/1e6).toFixed(1));
-      set("look",gameCatalog.seasons[state.season].name+" 정원 · "+gameCatalog.suits[state.equipped].name);
+      set("look",season.name+(lang==="en"?" Garden":" 정원")+" · "+catalog.suits[state.equipped].name);
       set("garments",range(estimate.outfits));
       set("gardens",range(estimate.gardens));
       set("base",inMB(estimate.base));
       set("garden",inMB(estimate.garden));
-      set("equipped",estimate.equipped?inMB(estimate.equipped):"인물에 포함");
+      set("equipped",estimate.equipped?inMB(estimate.equipped):lang==="en"?"Included with Elise":"인물에 포함");
       estimate.tabs.forEach((bytes,i)=>set("rack"+i,"+ "+inMB(bytes)));
-      if (location.protocol==="file:") set("warning","로컬 실행 시 선택한 폴더에서 모델을 읽어요.");
+      if (location.protocol==="file:") set("warning",lang==="en"?
+        "Models will be read from the folder you select on this device.":"로컬 실행 시 선택한 폴더에서 모델을 읽어요.");
       document.getElementById("start").disabled=false;
     }
-    window.addEventListener("pageshow",showEstimate);
-    window.addEventListener("storage",showEstimate);
+    function selectLanguage(lang,focus=false) {
+      const choice=choices.find(input=>input.value===lang);
+      choice.checked=true;
+      showEstimate(lang);
+      if (focus) choice.focus({preventScroll:true});
+    }
+    for (const input of choices) input.onchange=()=>{
+      salonLanguage.remember(input.value);
+      showEstimate(input.value);
+    };
+    window.addEventListener("pageshow",()=>selectLanguage(salonLanguage.preferred(),true));
+    window.addEventListener("storage",()=>selectLanguage(salonLanguage.preferred()));
+    window.addEventListener("languagechange",()=>selectLanguage(salonLanguage.preferred()));
+    selectLanguage(salonLanguage.preferred());
   </script>
 </body>
 </html>

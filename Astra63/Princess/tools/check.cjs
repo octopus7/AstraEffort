@@ -227,49 +227,119 @@ assert.equal(state.equipped,0);
 assert.equal(requiredModels(state).length,4);
 console.log("Season selection, legacy saves, 8 winter looks and lazy model lists passed.");
 
-// Run only the actual entry page scripts. No network, renderer or storage writes
-// are available here. A restored page must also refresh after Back navigation.
+const languages=require("../language.js"),texts=require("../ui.js");
+assert.equal(languages.detect(["ko-KR","en-US"]),"ko");
+assert.equal(languages.detect(["EN-gb","ko"]),"en");
+assert.equal(languages.detect(["fr-FR","ko_KR"]),"ko");
+assert.equal(languages.detect(["de","zh-Hans"]),"en");
+assert.doesNotMatch(JSON.stringify(texts.en),/[가-힣]/);
+const english=languages.catalog("en");
+assert.doesNotMatch(JSON.stringify(english),/[가-힣]/);
+assert.deepEqual(english.suits.map(s=>s.key),suits.map(s=>s.key));
+assert.deepEqual(english.seasons.map(s=>s.key),seasons.map(s=>s.key));
+for (const [i,look] of english.suits.entries()) {
+  const player=restore(saveData({...newGame(),equipped:i}),"en");
+  act(player,"talk");
+  assert.ok(player.line.startsWith(look.line));
+  assert.doesNotMatch(player.line,/[가-힣]/);
+  for(const id of ["close","poses","pose1","applyPose","seasons","season2","tomorrow","advance"]){
+    act(player,id);
+    assert.doesNotMatch(player.toast,/[가-힣]/);
+  }
+  const resumed=restore(saveData(player),"ko");
+  assert.equal(resumed.lang,"ko");
+  assert.equal(resumed.history.at(-1).suit,i);
+  assert.equal(resumed.pose,1);
+  assert.equal(resumed.season,2);
+  assert.equal(saveData(player),saveData(resumed));
+}
+
+// Exercise the real landing scripts without a browser or any network access.
 assert.deepEqual(require("../sizes.js"),measured,"Run node tools/site.cjs to refresh model sizes");
 const read=file=>fs.readFileSync(path.join(__dirname,"..",file),"utf8");
 const landing=read("index.html");
-assert.match(landing,/<form action="play\.html">/);
+assert.match(landing,/<form id="launch" action="play\.html">/);
 assert.doesNotMatch(landing,/\.glb|<canvas|<iframe|<img|prefetch|preload/i);
 const fields=Object.fromEntries([...landing.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,{}]));
-const handlers={};
-let stored=null;
+const labels=Array.from(landing.matchAll(/<\w+([^>]*)data-en="([^"]+)">([^<]*)</g),([,attrs,en,ko])=>{
+  const id=attrs.match(/id="([^"]+)"/)?.[1];
+  return Object.assign(fields[id]||{},{textContent:ko,dataset:{en}});
+});
+const handlers={},location={protocol:"https:",search:""},navigator={languages:["ko-KR"]};
+let stored=null,preferred=null,focused="";
+for(const code of ["ko","en"]) {
+  assert.ok(landing.includes('id="lang-'+code+'" form="launch" name="lang" value="'+code+'"'));
+  Object.assign(fields["lang-"+code],{value:code,focus(){focused=code;}});
+}
+const document={documentElement:{},getElementById:id=>fields[id],querySelectorAll:()=>labels,
+  querySelector:()=>({setAttribute(){}})};
+const localStorage={
+  getItem:key=>key==="princess.salon.v1"?stored:preferred,
+  setItem(key,value){assert.equal(key,"princess.salon.language.v1");preferred=value;}
+};
 const context=vm.createContext({
   window:{addEventListener:(event,fn)=>{handlers[event]=fn;}},
-  localStorage:{getItem:()=>stored},
-  document:{getElementById:id=>fields[id]}, location:{protocol:"https:"}
+  document,location,navigator,localStorage,URLSearchParams
 });
 const scripts=[];
 for (const [,file,js] of landing.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g)) {
   if (file) scripts.push(file);
   vm.runInContext(file?read(file):js,context);
 }
-assert.deepEqual(scripts,["catalog.js","sizes.js","game.js"]);
+assert.deepEqual(scripts,["catalog.js","language.js","sizes.js","game.js"]);
+handlers.pageshow();
+assert.equal(focused,"ko");
+assert.equal(preferred,null);
+navigator.languages=["fr","en-US"];
+handlers.pageshow();
+assert.equal(focused,"en");
+assert.equal(fields["lang-en"].checked,true);
+assert.equal(fields.start.textContent,"Start game");
+assert.equal(document.documentElement.lang,"en");
+assert.ok(labels.every(label=>label.textContent===label.dataset.en));
+fields["lang-ko"].onchange();
+assert.equal(preferred,"ko");
+assert.equal(fields.start.textContent,"게임 시작");
+handlers.pageshow();
+assert.equal(focused,"ko");
+location.search="?lang=en";
+handlers.pageshow();
+assert.equal(focused,"en");
+location.search="";
 const sum=ids=>ids.reduce((n,id)=>n+measured[id],0);
 const mb=bytes=>(bytes/1e6).toFixed(1);
-for (const [season,{name}] of seasons.entries()) {
-  for (const [equipped,look] of suits.entries()) {
-    const s={...newGame(),season,equipped,preview:equipped};
-    const ids=requiredModels(s),estimate=loadingEstimate(s);
-    assert.equal(estimate.initial,sum(ids));
-    assert.equal(estimate.base+estimate.garden+estimate.equipped,estimate.initial);
-    stored=saveData(s);
-    handlers.pageshow();
-    assert.equal(fields.start.disabled,false);
-    assert.equal(fields.total.textContent,mb(sum(ids)));
-    assert.equal(fields.look.textContent,name+" 정원 · "+look.name);
-    act(s,"wardrobe");
-    for (let tab=0;tab<3;tab++) {
-      act(s,"rack"+tab);
-      const more=requiredModels(s).filter(id=>!ids.includes(id));
-      assert.equal(fields["rack"+tab].textContent,"+ "+mb(sum(more))+" MB");
+for(const lang of ["ko","en"]) {
+  fields["lang-"+lang].onchange();
+  const catalog=languages.catalog(lang);
+  for (const [season,{name}] of catalog.seasons.entries()) {
+    for (const [equipped,look] of catalog.suits.entries()) {
+      const s={...newGame(lang),season,equipped,preview:equipped};
+      const ids=requiredModels(s),estimate=loadingEstimate(s);
+      assert.equal(estimate.initial,sum(ids));
+      assert.equal(estimate.base+estimate.garden+estimate.equipped,estimate.initial);
+      stored=saveData(s);
+      handlers.pageshow();
+      assert.equal(fields.start.disabled,false);
+      assert.equal(fields.total.textContent,mb(sum(ids)));
+      assert.equal(fields.look.textContent,name+(lang==="en"?" Garden":" 정원")+" · "+look.name);
+      act(s,"wardrobe");
+      for (let tab=0;tab<3;tab++) {
+        act(s,"rack"+tab);
+        const more=requiredModels(s).filter(id=>!ids.includes(id));
+        assert.equal(fields["rack"+tab].textContent,"+ "+mb(sum(more))+" MB");
+      }
     }
   }
 }
 stored="bad save";
 handlers.storage();
 assert.equal(fields.total.textContent,mb(sum(requiredModels(newGame()))));
-console.log("Lightweight entry, restored sessions and first-use bytes for 48 looks and 144 tabs passed.");
+localStorage.getItem=localStorage.setItem=()=>{throw Error("Storage unavailable");};
+location.protocol="file:";
+handlers.pageshow();
+assert.equal(focused,"en");
+assert.match(fields.warning.textContent,/folder/);
+fields["lang-ko"].onchange();
+assert.equal(document.documentElement.lang,"ko");
+assert.match(fields.warning.textContent,/폴더/);
+console.log("Language focus, storage fallback and loading estimates for 96 localized looks and 288 tabs passed.");

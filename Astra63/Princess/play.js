@@ -3,12 +3,12 @@
 async function fileReader() {
   if (location.protocol!=="file:") return async path=>{
     const response=await fetch(path);
-    if (!response.ok) throw Error(path+"을 불러오지 못했습니다.");
+    if (!response.ok) throw Error(playText.retry+" ("+path+")");
     return response.arrayBuffer();
   };
   const picker=document.getElementById("files"),label=document.getElementById("message");
   const paths=allModels.map(modelPath);
-  label.textContent="이 페이지가 있는 폴더를 선택하세요. 모델 "+paths.length+"개 중 필요한 파일만 기기에서 읽습니다.";
+  label.textContent=playText.chooseFolder;
   picker.hidden=false;
   const folder=await new Promise(resolve=>{
     picker.onchange=()=>{
@@ -19,7 +19,7 @@ async function fileReader() {
       }
       const missing=paths.filter(path=>!files.has(path));
       if (!missing.length) resolve(files);
-      else label.textContent="폴더를 다시 선택해 주세요. 찾을 수 없는 파일은 "+missing.join(", ")+"입니다.";
+      else label.textContent=playText.missing+missing.join(", ");
     };
   });
   picker.hidden=true;
@@ -28,21 +28,22 @@ async function fileReader() {
 
 async function startGame() {
   const el=id=>document.getElementById(id);
+  const {seasons,suits,poses}=salonLanguage.catalog(playLang);
   const canvas=el("view"), overlay=el("hud"), controls=el("controls");
   const ctx=overlay.getContext("2d");
   const {upload,draw,thumbnail,portraits}=renderer(canvas);
   const read=await fileReader(),models=new Map(),thumbs=[];
   const notice=el("notice"),progress=el("progress");
   notice.oncancel=e=>e.preventDefault();
-  let s=loadSession(),loading=false;
+  let s=loadSession(playLang),loading=false;
 
   async function prepare(next) {
     const ids=requiredModels(next).filter(id=>!models.has(id));
     if (ids.length) {
-      el("message").textContent=next.screen==="wardrobe"?"옷장을 준비하고 있어요.":
-        next.screen==="journal"?"일기를 펼치고 있어요.":gameCatalog.seasons[next.season].name+" 응접실을 준비하고 있어요.";
+      el("message").textContent=next.screen==="wardrobe"?playText.loadWardrobe:
+        next.screen==="journal"?playText.loadDiary:seasons[next.season].name+" · "+playText.loadRoom;
       const bytes=modelSize(ids);
-      el("amount").textContent=(location.protocol==="file:"?"기기에서 읽을 용량":"예상 데이터")+" 약 "+inMB(bytes);
+      el("amount").textContent=(location.protocol==="file:"?playText.local:playText.remote)+inMB(bytes);
       progress.max=bytes;
       progress.value=0;
       if(!notice.open) notice.showModal();
@@ -138,7 +139,7 @@ async function startGame() {
       play(id);
     } catch(error) {
       console.error(error);
-      s.toast="불러오지 못했어요. 다시 선택해 주세요.";
+      s.toast=playText.retry;
     } finally {
       notice.close();
       loading=false;
@@ -146,8 +147,8 @@ async function startGame() {
     clearTimeout(timer);
     if(s.toast) timer=setTimeout(()=>{s.toast="";redraw(false);},2600);
     el("live").textContent=s.toast || (s.screen==="talk"?s.line:s.screen==="wardrobe"?suits[s.preview].name:
-      s.screen==="poses"?gameCatalog.poses[s.previewPose]+" 포즈 미리보기":
-      s.screen==="photo"?"드래그로 구도 조절, 클릭 또는 Esc로 돌아가기":"");
+      s.screen==="poses"?(playLang==="en"?"Previewing "+poses[s.previewPose]:poses[s.previewPose]+" 포즈 미리보기"):
+      s.screen==="photo"?playText.photoHint:"");
     redraw();
   }
 
@@ -201,7 +202,7 @@ async function startGame() {
         hudChanged=false;
       }
       if (changed) {
-        const season=gameCatalog.seasons[s.season],idx=s.screen==="wardrobe"?s.preview:s.equipped;
+        const season=seasons[s.season],idx=s.screen==="wardrobe"?s.preview:s.equipped;
         const background=[...settingsNames.slice(1),season.key].map((id,i)=>s.visible[i+1]?models.get(id):null);
         const moving=now<started+duration;
         const blinking=now<blinkStart+poseRig.blinkDuration;

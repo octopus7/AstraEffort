@@ -1,9 +1,12 @@
 "use strict";
 
 // Both the game and the offline proof sheet use these drawing operations.
-const {suits,seasons,poses}=typeof module==="undefined" ? salonCatalog : require("./catalog.js");
+const hudLanguage=typeof module==="undefined"?salonLanguage:require("./language.js");
+const hudLabels=typeof module==="undefined"?salonUI:require("./ui.js");
 
 function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
+  const {suits,seasons,poses}=hudLanguage.catalog(state.lang);
+  const ui=hudLabels[state.lang||"ko"],en=state.lang==="en";
   const actions = [];
   const compact = width/height < .98;
   const scale = compact ? Math.min(width/396,height/666) : Math.min(height/750,width/1040);
@@ -52,7 +55,8 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
   }
   function text(str,x,y,size,color=ink,weight=700,align="center",serif=true,max=1000) {
     c.fillStyle=color;
-    c.font=weight+" "+size+"px "+(serif ? 'Georgia,"Noto Serif KR",Batang,serif' : '"Noto Sans KR","Malgun Gothic",sans-serif');
+    const family=serif?'Georgia,"Noto Serif KR",Batang,serif':en?'Arial,sans-serif':'"Noto Sans KR","Malgun Gothic",sans-serif';
+    c.font=weight+" "+size+"px "+family;
     c.textBaseline="middle"; c.textAlign=align;
     c.fillText(str,x,y,max);
   }
@@ -99,7 +103,7 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
     const hot=action(id,label,x-w/2,y-h/2,w,h);
     at(x,y,hot?1.03:1,()=>{
       plaque(-w/2,-h/2,w,h,active);
-      text(label,0,1,Math.min(19,h*.41),active?cream:ink);
+      text(label,0,1,Math.min(19,h*.41),active?cream:ink,700,"center",true,w-51);
       for(const d of [-1,1]) diamond(d*(w*.5-21),0,3.5,active?"#fae3ab":gold);
     });
   }
@@ -248,7 +252,7 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
       medallion(44,main);
       at(0,-4,.94,art);
       plaque(-43,28,86,30,main);
-      text(label,0,44,main?16:15,main?white:ink);
+      text(label,0,44,en?14:main?16:15,main?white:ink,700,"center",true,68);
       gem(0,-44,4.3,!main);
     });
   }
@@ -271,15 +275,18 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
   function scrim() {box(0,0,W,H,0,"#26182d56");}
   function status(){
     const season=seasons[state.season], x0=compact?13:30,y0=compact?14:27,size=compact?.72:1;
-    const hot=action("seasons","계절 바꾸기 · 현재 "+season.name,x0,y0,263*size,94*size);
+    const hot=action("seasons",ui.changeSeason+season.name,x0,y0,263*size,94*size);
     at(x0,y0,size,()=>{
       plaque(27,3,236,70);
-      text(season.name+" "+state.day+"일",134,38,23,ink,700,"center",true,89);
-      text(season.weather,209,39,16,deep);
+      if (en) {
+        text(season.name,132,29,18,ink,700,"center",true,89);
+        text("Day "+state.day,132,49,13,deep,600,"center",false,88);
+      } else text(season.name+" "+state.day+"일",134,38,23,ink,700,"center",true,89);
+      text(season.weather,209,39,en?13:16,deep,700,"center",true,46);
       diamond(182,38,3.5,gold);
       path([[234,35],[240,41],[246,35]],null,hot?teal:gold,2.5);
       plaque(30,62,184,34,true);
-      text("엘리제",92,79.5,15,cream);
+      text(ui.elise,92,79.5,15,cream);
       for(let i=0;i<5;i++){
         const x=131+i*16;
         if(i<state.hearts)heart(x,80,.44);
@@ -289,10 +296,10 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
     });
     const r=compact?20:25;
     const x=W-(compact?31:52),y=compact?38:51;
-    small("settings","설정",x,y,r);
-    small("camera","화면만 보기",x-r*2.37,y,r);
-    small("sound",state.sound?"효과음 끄기":"효과음 켜기",x-r*4.74,y,r);
-    button("poses","포즈",x-r*1.19,y+r*2.43,r*4.45,r*1.82,true);
+    small("settings",ui.settings,x,y,r);
+    small("camera",ui.camera,x-r*2.37,y,r);
+    small("sound",state.sound?ui.mute:ui.sound,x-r*4.74,y,r);
+    button("poses",ui.poses,x-r*1.19,y+r*2.43,r*4.45,r*1.82,true);
   }
 
   function card(i,x,y,w,h) {
@@ -340,28 +347,28 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
     const fit=Math.min((bottom-38)*2.55/(H*1.83), (compact?W-18:x-90)/(H*span));
     const rack=Math.floor(state.preview/4);
     panel(x,y,w,h);
-    small("close","옷장 닫기",x+w-20,y+21,21);
+    small("close",ui.closeWardrobe,x+w-20,y+21,21);
     const tabW=(w-52)/3,tabY=y+(compact?78:106);
-    ["기본","겨울 1–4","겨울 5–8"].forEach((title,i)=>{
+    ui.tabs.forEach((title,i)=>{
       const tx=mid+(i-1)*tabW,active=rack===i;
       const hot=action("rack"+i,title,tx-tabW/2,tabY-20,tabW,40,active);
       box(tx-tabW/2+3,tabY-17,tabW-6,34,15,active?teal:hot?white:"#fff4dc",active?deep:gold,1.1);
       text(title,tx,tabY+1,15,active?white:ink);
     });
     if(compact) {
-      text("옷장",x+54,y+34,18,deep,700,"left");
-      text(suits[state.preview].name,mid+8,y+34,16,deep);
+      text(ui.wardrobe,x+30,y+34,en?15:18,deep,700,"left");
+      text(suits[state.preview].name,mid+24,y+34,16,deep,700,"center",true,w-205);
       for(let i=0;i<4;i++)card(i+rack*4,x+20+i*(w-33)/4,y+108,(w-33)/4-7,91);
-      button("equip",state.preview===state.equipped?"입고 있어요":"이대로 입기",mid,y+246,w-64,48,true);
+      button("equip",state.preview===state.equipped?ui.wearing:ui.equip,mid,y+246,w-64,48,true);
     } else {
-      header("나의 옷장",mid,y+56);
+      header(ui.myWardrobe,mid,y+56);
       for(let i=0;i<4;i++)card(i+rack*4,x+28+i%2*180,y+133+Math.floor(i/2)*205,166,191);
       text(suits[state.preview].line,mid,y+552,15,ink,600,"center",true,350);
-      button("equip",state.preview===state.equipped?"입고 있어요":"이대로 입기",mid,y+606,276,55,true);
+      button("equip",state.preview===state.equipped?ui.wearing:ui.equip,mid,y+606,276,55,true);
     }
     const dx=Math.min(cx-32,Math.max(157,fit*H*(state.pose===4?.26:.184)));
-    small("left","왼쪽으로 돌리기",cx-dx,cy,23,"spinL");
-    small("right","오른쪽으로 돌리기",cx+dx,cy,23,"spinR");
+    small("left",ui.left,cx-dx,cy,23,"spinL");
+    small("right",ui.right,cx+dx,cy,23,"spinR");
     return {cx:cx/W,cy:cy/H,f:fit,distance:2.55,height:.745};
   }
 
@@ -369,9 +376,9 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
     const w=compact?W-18:336,h=compact?294:626;
     const x=compact?9:W-w-28,y=compact?H-h-9:(H-h)/2,mid=x+w/2;
     panel(x,y,w,h);
-    small("close","포즈 취소",x+w-20,y+21,21);
-    if(compact) text("포즈",mid,y+31,21,deep);
-    else header("포즈",mid,y+46);
+    small("close",ui.closePoses,x+w-20,y+21,21);
+    if(compact) text(ui.poses,mid,y+31,21,deep);
+    else header(ui.poses,mid,y+46);
     const cols=compact?3:2,step=(w-36)/cols,rise=compact?87:144;
     poses.forEach((label,i)=>{
       const selected=state.previewPose===i;
@@ -390,8 +397,8 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
         path([[l+10,t+14],[l+13,t+17],[l+19,t+11]],null,white,2.1);
       }
     });
-    if(!compact) text("좌우로 끌어 돌려 보세요",mid,y+539,14,ink,500,"center",false);
-    button("applyPose","이 포즈로 선택",mid,y+(compact?249:579),w-64,compact?44:50,true);
+    if(!compact) text(ui.turn,mid,y+539,14,ink,500,"center",false);
+    button("applyPose",ui.applyPose,mid,y+(compact?249:579),w-64,compact?44:50,true);
     // Reserve space for both outstretched arms without changing scale between poses.
     const roomW=compact?W:x,roomH=compact?y:H;
     const f=Math.min(1.44*roomH/H,(roomW-22)/(H*.74));
@@ -401,8 +408,8 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
     scrim();
     const w=Math.min(W-32,476),x=(W-w)/2,y=(H-474)/2;
     panel(x,y,w,474);
-    header("계절 바꾸기",W/2,y+58);
-    small("close","계절 선택 닫기",x+w-20,y+20,21);
+    header(ui.seasons,W/2,y+58);
+    small("close",ui.closeSeasons,x+w-20,y+20,21);
     seasons.forEach((season,i)=>{
       const active=state.season===i;
       const tw=(w-74)/2,tx=x+30+(i%2)*(tw+14),ty=y+110+Math.floor(i/2)*149;
@@ -413,68 +420,80 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
       text(season.name,tx+tw/2,ty+110,20,active?cream:deep);
       if(active) gem(tx+tw-17,ty+17,5,false);
     });
-    text("날짜와 입고 있는 옷은 그대로 유지돼요.",W/2,y+432,15,ink,500,"center",false,w-58);
+    text(ui.seasonHint,W/2,y+432,15,ink,500,"center",false,w-58);
   }
   function talk() {
-    const w=Math.min(W-40,790),x=(W-w)/2,y=H-171;
-    panel(x,y,w,139);
+    const w=Math.min(W-40,790),x=(W-w)/2;
+    const size=compact?16:20;
+    const lines=[];
+    c.font='600 '+size+'px Georgia,"Noto Serif KR",Batang,serif';
+    for(const paragraph of state.line.split("\n")) {
+      let row="";
+      for (const word of paragraph.split(" ")) {
+        const next=row?row+" "+word:word;
+        if (row && c.measureText(next).width>w-83) {lines.push(row);row=word;}
+        else row=next;
+      }
+      lines.push(row);
+    }
+    const h=139+32*Math.max(0,lines.length-2),y=H-h-32;
+    panel(x,y,w,h);
     plaque(x+26,y-24,142,45,true);
-    text("엘리제",x+97,y-1,20,cream);
-    const lines=state.line.split("\n");
-    lines.forEach((line,i)=>text(line,x+35,y+61+i*32,compact?16:20,ink,600,"left",true,w-70));
-    path([[x+w-58,y+101],[x+w-38,y+101],[x+w-48,y+111],[]],gold);
-    action("close","대화 마치기",x,y,w,139);
+    text(ui.elise,x+97,y-1,20,cream);
+    lines.forEach((line,i)=>text(line,x+35,y+53+i*32,size,ink,600,"left",true,w-83));
+    path([[x+w-58,y+h-38],[x+w-38,y+h-38],[x+w-48,y+h-28],[]],gold);
+    action("close",ui.closeTalk,x,y,w,h);
   }
   function journal(){
     scrim();
     const w=Math.min(W-36,570),x=(W-w)/2,y=(H-498)/2;
     panel(x,y,w,498);
-    header("사계절 일기",W/2,y+55);
-    small("close","일기장 닫기",x+w-22,y+22,21);
+    header(ui.diaryTitle,W/2,y+55);
+    small("close",ui.closeDiary,x+w-22,y+22,21);
     const entries=state.history.slice().reverse();
     const page=state.page;
     if (!entries.length) {
       at(W/2,y+207,1.4,book);
-      text("아직 첫 페이지가 비어 있어요.",W/2,y+292,18,deep);
-      text("다음 날로 넘어가면 오늘의 옷차림이 남아요.",W/2,y+325,14,ink,500,"center",false,w-55);
+      text(ui.emptyDiary,W/2,y+292,18,deep);
+      text(ui.diaryHint,W/2,y+325,14,ink,500,"center",false,w-55);
     }
     for(const [i,entry] of entries.slice(page*4,page*4+4).entries()) {
       const row=y+96+i*81;
       c.drawImage(thumbs[entry.suit],x+31,row+5,64,64);
-      text(seasons[entry.season].name+" "+entry.day+"일",x+104,row+21,14,"#8c5c32",500,"left",false);
-      text(suits[entry.suit].name,x+104,row+49,17,deep,700,"left");
+      text(seasons[entry.season].name+(en?", Day "+entry.day:" "+entry.day+"일"),x+104,row+21,14,"#8c5c32",500,"left",false);
+      text(suits[entry.suit].name,x+104,row+49,17,deep,700,"left",true,w-178);
       if(entry.talked)heart(x+w-54,row+37,.75);
       path([[x+33,row+76],[x+w-33,row+76]],null,"#c39b6277");
     }
-    if(page>0)small("left","이전 페이지",W/2-72,y+449,19,"previous");
-    if((page+1)*4<entries.length)small("right","다음 페이지",W/2+72,y+449,19,"next");
+    if(page>0)small("left",ui.previous,W/2-72,y+449,19,"previous");
+    if((page+1)*4<entries.length)small("right",ui.next,W/2+72,y+449,19,"next");
     text((page+1)+"  /  "+Math.max(1,Math.ceil(entries.length/4)),W/2,y+450,16,deep);
   }
   function settings() {
     scrim();
     const w=Math.min(W-40,425), x=(W-w)/2, y=(H-564)/2;
     panel(x,y,w,564);
-    header("화면 설정",W/2,y+58);
-    small("close","설정 닫기",x+w-20,y+20,21);
-    const modes=["기본","전신","정면"];
+    header(ui.viewSettings,W/2,y+58);
+    small("close",ui.closeSettings,x+w-20,y+20,21);
+    const modes=ui.modes;
     modes.forEach((name,i)=>button(["home","full","reset"][i],name,
       W/2+(i-1)*(w-40)/3,y+135,(w-58)/3,43,i===(state.full?1:0)));
     flourish(W/2,y+184,134);
-    ["인물","건물과 커튼","가구와 소품","정원과 하늘"].forEach((name,i)=>{
+    ui.layers.forEach((name,i)=>{
       const row=y+226+i*60, active=state.visible[i];
       action("part"+i,name,x+25,row-25,w-50,50,active);
       text(name,x+43,row,18,deep,700,"left");
       box(x+w-97,row-14,54,28,14,active?teal:"#ad9b8c",gold);
       dot(x+w-(active?58:82),row,11.3,cream,"#deb673");
     });
-    text("좌우로 끌어 회전  ·  휠로 확대 및 축소",W/2,y+470,14,ink,500,"center",false);
-    text(state.saved?"이 기기에 자동 저장됩니다.":"현재 창에서만 진행 상황이 유지됩니다.",
+    text(ui.viewHint,W/2,y+470,14,ink,500,"center",false);
+    text(state.saved?ui.saved:ui.sessionOnly,
       W/2,y+508,14,"#856343",500,"center",false);
   }
   let layout=null;
   if(state.screen==="wardrobe") layout=dressingRoom();
   else if(state.screen==="poses") layout=poseMenu();
-  else if(state.screen==="photo") action("close","메뉴 다시 표시",0,0,W,H);
+  else if(state.screen==="photo") action("close",ui.exitPhoto,0,0,W,H);
   else if(state.screen==="seasons") calendar();
   else if(state.screen==="journal") journal();
   else if(state.screen==="settings")settings();
@@ -483,18 +502,18 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
     const w=Math.min(W-32,450),y=(H-316)/2;
     panel((W-w)/2,y,w,316);
     at(W/2,y+65,1.19,moon);
-    text("오늘을 마칠까요?",W/2,y+131,24,deep);
-    text("오늘 입은 옷을 일기장에 기록해요.",W/2,y+176,16,ink,500,"center",false);
-    button("close","돌아가기",W/2-w*.212,y+247,w*.39,50);
-    button("advance","다음 날",W/2+w*.212,y+247,w*.39,50,true);
+    text(ui.finishDay,W/2,y+131,24,deep);
+    text(ui.record,W/2,y+176,16,ink,500,"center",false);
+    button("close",ui.back,W/2-w*.212,y+247,w*.39,50);
+    button("advance",ui.tomorrow,W/2+w*.212,y+247,w*.39,50,true);
   } else if(state.screen==="talk")talk();
   else {
     status();
     const d=compact?54:86,y=H-(compact?61:96);
-    command("journal","일기장",d,y,book);
-    command("talk","대화",d+(compact?87:114),y,speech);
-    command("wardrobe","옷장",W-d-(compact?92:128),y-(compact?9:13),dressIcon,true);
-    command("tomorrow","다음 날",W-d,y,moon);
+    command("journal",ui.journal,d,y,book);
+    command("talk",ui.talk,d+(compact?87:114),y,speech);
+    command("wardrobe",ui.wardrobe,W-d-(compact?92:128),y-(compact?9:13),dressIcon,true);
+    command("tomorrow",ui.tomorrow,W-d,y,moon);
   }
   if (state.toast) {
     const w=Math.min(W-40,366),y=state.screen==="main"?H-(compact?196:89):20;
@@ -504,4 +523,4 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
   c.restore();
   return {actions,layout};
 }
-if (typeof module!=="undefined") module.exports={drawHUD,suits};
+if (typeof module!=="undefined") module.exports={drawHUD,suits:hudLanguage.catalog("ko").suits};

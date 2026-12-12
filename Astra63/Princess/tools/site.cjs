@@ -16,8 +16,8 @@ if (fs.existsSync(sizeFile) && !fs.lstatSync(sizeFile).isFile()) throw Error("Un
 if (!fs.existsSync(sizeFile) || fs.readFileSync(sizeFile,"utf8").replaceAll("\r\n","\n")!==table) {
   fs.writeFileSync(sizeFile,table);
 }
-const intro=["index.html","catalog.js","sizes.js","game.js"];
-const names=[...intro,"play.html","play.js","pose.js","scene.js","hud.js",...allModels.map(modelPath)];
+const intro=["index.html","catalog.js","language.js","sizes.js","game.js"];
+const names=[...intro,"play.html","play.js","ui.js","pose.js","scene.js","hud.js",...allModels.map(modelPath)];
 const files=names.map(name=>{
   const source=path.join(root,name);
   const stat=fs.lstatSync(source);
