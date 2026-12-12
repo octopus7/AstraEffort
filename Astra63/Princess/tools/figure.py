@@ -345,10 +345,10 @@ def straps():
 
 
 def build():
-    from portrait import make_face
+    from portrait import make_face, FACE_MORPHS
     from silk import make_hair
     from shading import bake
-    make_face()
+    make_face(animated=True)
     make_hair()
     bake()
     head = set(PARTS)
@@ -387,7 +387,7 @@ def build():
                     p *= RATIO
                 p *= ACTOR_SCALE
                 p[:,:,1] -= .0028/.000418
-    export('Princess.glb')
+    export('Princess.glb',FACE_MORPHS)
 
 
 if __name__ == '__main__':

@@ -63,6 +63,22 @@ async function startGame() {
   const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
   let from=poseRig.poses[s.pose],target=from,started=-Infinity;
   const duration=350;
+  let blinkStart=-Infinity;
+  function scheduleBlink(second=false) {
+    // Sleep between blinks. Only the short lid movement needs animation frames.
+    const delay=second?410:2400+Math.random()*2900;
+    setTimeout(()=>{
+      const {lids}=target;
+      const open=lids[0]+lids[1]+lids[2]+lids[3]<2;
+      const visible=!document.hidden && (s.visible[0] || layout);
+      const blink=visible && open && !reduceMotion.matches;
+      if (blink) {
+        blinkStart=performance.now();
+        redraw(true,false);
+      }
+      scheduleBlink(blink && !second && Math.random()<.12);
+    },delay);
+  }
   function poseAt(now) {
     const t=Math.max(0,Math.min(1,(now-started)/duration));
     return poseRig.interpolate(from,target,t*t*(3-2*t));
@@ -188,12 +204,14 @@ async function startGame() {
         const season=gameCatalog.seasons[s.season],idx=s.screen==="wardrobe"?s.preview:s.equipped;
         const background=[...settingsNames.slice(1),season.key].map((id,i)=>s.visible[i+1]?models.get(id):null);
         const moving=now<started+duration;
-        const pose=moving||s.previewPose?poseAt(now):null;
+        const blinking=now<blinkStart+poseRig.blinkDuration;
+        const blink=poseRig.blinkAt(now-blinkStart);
+        const pose=moving||s.previewPose||blinking?poseAt(now):null;
         draw({background,light:season.light,actor:(s.visible[0]||layout)?bodyFor(idx):null,ribbon:suits[idx].ribbon,
               dress:dressFor(idx),angle:s.angle,full:s.full,layout,pose,offset,wide:s.pose===4,
-              zoom:s.screen==="photo"?offset.zoom:s.zoom});
+              zoom:s.screen==="photo"?offset.zoom:s.zoom,blink});
         changed=false;
-        if (moving) redraw(true,false);
+        if (moving || blinking) redraw(true,false);
       }
     });
   }
@@ -237,6 +255,7 @@ async function startGame() {
   });
   window.addEventListener("resize",()=>redraw());
   el("notice").close();
+  scheduleBlink();
   redraw();
 }
 

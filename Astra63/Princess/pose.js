@@ -53,10 +53,31 @@ const poseRig = (() => {
     [[0,0,0],[-4,3,4],welcome,welcome,[1,1]],
     [[14,0,0],[11,0,-2],bow,bow]
   ];
-  const poses=presets.map(([torso,head,left,right,spread=[0,0]])=>({
+  // Resting lids and smiling lids are independent on the two sides.
+  // Mouth channels are laugh, shy smile, pursed lips and cheek colour.
+  const faces=[
+    {lids:[0,0,0,0],mouth:[0,0,0,0],gaze:[0,0]},
+    {lids:[0,0,0,1],mouth:[.78,0,0,.27],gaze:[.012,-.01]},
+    {lids:[0,0,.08,.08],mouth:[0,1,0,1],gaze:[.018,.055]},
+    {lids:[.12,.12,0,0],mouth:[0,0,1,0],gaze:[.087,.057]},
+    {lids:[0,0,1,1],mouth:[1,0,0,.56],gaze:[0,0]},
+    {lids:[1,1,0,0],mouth:[0,0,.16,.18],gaze:[0,0]}
+  ];
+  const poses=presets.map(([torso,head,left,right,spread=[0,0]],i)=>({
     joints:new Float32Array([euler(torso),euler(head),...arm(-1,left),...arm(1,right)].flat()),
-    spread
+    spread,...faces[i]
   }));
+
+  const blinkDuration=250;
+  function blinkAt(ms) {
+    // Fast close, brief contact, then a slower release.
+    const t=Math.max(0,Math.min(1,ms/82,(blinkDuration-ms)/137));
+    return t*t*(3-2*t);
+  }
+  function eyelids(pose,blink) {
+    const [a,b,c,d]=pose.lids;
+    return [a+(1-a-c)*blink,b+(1-b-d)*blink,c,d];
+  }
 
   function interpolate(a,b,t) {
     if(t<=0)return a;
@@ -68,16 +89,21 @@ const poseRig = (() => {
       const q=unit(Array.from(start,(x,j)=>x*(1-t)+end[j]*sign*t));
       joints.set(q,i);
     }
-    return {joints,spread:a.spread.map((x,i)=>x+(b.spread[i]-x)*t)};
+    const mix=key=>a[key].map((x,i)=>x+(b[key][i]-x)*t);
+    return {joints,spread:mix("spread"),lids:mix("lids"),mouth:mix("mouth"),gaze:mix("gaze")};
   }
 
   function joint(name) {
-    if (/^(0[1-9]|1[01]) |\| (Accessory (beret|beanie|earmuffs|ribbon|tiara)|Forest hood)$/.test(name)) return 2;
+    if (name.startsWith("02 • Eyes")) return 5;
+    if (name.startsWith("03 • Lashes")) return 6;
+    if (name.startsWith("04 • Expression")) return 7;
+    if (name.startsWith("01 • Face")) return 8;
+    if (/^(0[5-9]|1[01]) |\| (Accessory (beret|beanie|earmuffs|ribbon|tiara)|Forest hood)$/.test(name)) return 2;
     if (/^1[34] |\| (Sleeves|Kidskin gloves|Riding gloves|Accessory mittens)$/.test(name)) return 3;
     if (/\| (Shoulder cape and clasp|Ermine capeline)$/.test(name)) return 4;
     return 1;
   }
-  return {poses,interpolate,joint};
+  return {poses,interpolate,joint,blinkAt,blinkDuration,eyelids};
 })();
 
 if (typeof module!=="undefined") module.exports=poseRig;

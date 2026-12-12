@@ -121,7 +121,20 @@ def eye_paint(side):
     texture('Lagoon '+str(side),col)
 
 
-def eyes(side):
+EYES = '02 • Eyes'
+LASHES = '03 • Lashes'
+MOUTH = '04 • Expression'
+FACE_MORPHS = {EYES: ('blink','joy'), LASHES: ('blink','joy'),
+               MOUTH: ('laugh','shy','purse')}
+
+
+def eyes(side,shape=None):
+    suffix = ' ('+shape+')' if shape else ''
+    # A resting lid follows the lower arc, a smiling lid is lifted by the cheek.
+    def closed(x):
+        t = (x-46)/100
+        return 7-6*t + (-18 if shape=='joy' else 14)*4*t*(1-t)
+
     x,upper,lower = spline([
         (46,-9,-8.8),(54,-19,18),(69,-28,32),(90,-33,35),
         (110,-31,32),(126,-25,26),(139,-14,15),(146,-2,-1.8)
@@ -130,11 +143,34 @@ def eyes(side):
     v = upper*(1-t)+lower*t
     u = np.broadcast_to(x,v.shape)
     bulge = 9*np.sin(t*PI)**.85*np.sin(PI*(x-46)/100)**.74
+    if shape:
+        v = closed(u)
+        bulge = 0.
     z = face_z(u,v) + 1.25 + bulge
     uv = np.stack(((u-44)/107,(v+44)/88),-1)
-    grid('02 • Eyes',np.stack((side*u,v,z),-1),'ffffff',uv,'Lagoon '+str(side),flip=side<0)
+    grid(EYES+suffix,np.stack((side*u,v,z),-1),'ffffff',uv,'Lagoon '+str(side),flip=side<0)
     def line(points,c,lift=3):
-        stroke(points,c,side,lift,'03 • Lashes')
+        stroke(points,c,side,lift,LASHES+suffix)
+    if shape:
+        def lid(xs,widths,offset=0):
+            return [(x,closed(x)+offset,w) for x,w in zip(xs,widths)]
+        line(lid([43,54,71,91,112,127,139,147,155],[.1,1.9,3.2,4.1,5,5.6,5.1,3,.1]),
+             ('271b29','50252b'),4)
+        line(lid([48,62,85,111,129,141,148],[.1,1,2,2.8,3.1,1.9,.1],1.6),'39202a',4.6)
+        line([(x,closed(141)+k,w) for x,k,w in [(135,1,.1),(143,-1,3.2),(151,-3,2),(160,-9,.1)]],
+             '4d2826',5)
+        for x in (132,139,119,112):
+            y = closed(x)
+            line([(x-4,y,.12),(x,y+2,1.9),(x+5,y+5,1.3),(x+10,y+7,.1)],'57322f',5.1)
+        line(lid([53,68,86,105],[.1,1,1.3,.1],-13),'a05947')
+        line(lid([53,64,86,104,116],[.05,.5,.6,.3,.05],5),'ae685b')
+        for x in (120,126,131):
+            y = closed(x)+4
+            line([(x-1,y-1,.25),(x,y,1.04),(x+2,y+2,.05)],'713d34')
+        lift = -7 if shape=='joy' else 9
+        line([(43,-92+lift,.2),(70,-96+lift,2.8),(95,-94+lift,3.1),
+              (122,-87+lift,2.4),(150,-72+lift,.1)],('a77568','795464'))
+        return
     line([(43,-10,.1),(52,-24,2.7),(68,-35,4.4),(92,-39,5.4),(112,-37,6),
           (129,-29,7.1),(141,-15,8.3),(146,-4,6),(132,18,.3)],
          ('271b29','50252b'),4)
@@ -151,10 +187,29 @@ def eyes(side):
          ('a77568','795464'))
 
 
-def expression():
-    stroke([(-34,110,.1),(-31,113,1.9),(-22,117,1.26),(-9,119,.64),
-            (2,119.8,.21),(17,118,1),(30,114,1.67),(35,109,.1)],'74372f',count=33)
-    stroke([(0,61,.1),(-1.5,64,1.15),(-.4,68,.94),(1.2,70,.1)],'b07b69')
+def expression(shape=None):
+    name = MOUTH+(' ('+shape+')' if shape else '')
+    # Keep the lip contour, tooth edge and tongue on the curved cheek plane.
+    width,corner,curve,gap = {None:(35,110,9.7,.03),'laugh':(45,98,6,35),
+                              'shy':(24,110,2,14),'purse':(16,118,-3,.03)}[shape]
+    u = np.linspace(-1,1,43)
+    x = width*u
+    arch = 1-u*u
+    top = corner+curve*arch
+    bottom = top+gap*(.001+.999*arch**.81)
+    def band(y,color,depth):
+        xx = np.broadcast_to(x,y.shape)
+        p = np.stack((xx,y,face_z(xx,y)+depth),-1)
+        grid(name,p,color)
+    t = np.linspace(0,1,23)[:,None]
+    inside = mix('773341','c15460',t)
+    inside = mix(inside,'ff9b99',smooth(.51,.62,t-.34*u*u))
+    inside = mix(inside,'fff4e9',smooth(.21,.12,t+.15*u*u))
+    band(top+(bottom-top)*t,inside,2.6)
+    ink = .12+1.35*arch**.45
+    for edge,tint,z in [(top,'692e38',3.),(bottom,'913d42',3.1)]:
+        band(edge+np.linspace(-1,1,3)[:,None]*ink,tint,z)
+    stroke([(0,61,.1),(-1.5,64,1.15),(-.4,68,.94),(1.2,70,.1)],'b07b69',name=name)
 
 
 def ear(side):
@@ -171,10 +226,16 @@ def ear(side):
     grid('01 • Face',p,'edb6a2',seam=True,flip=side<0)
 
 
-def make_face():
+def make_face(animated=False):
     head()
     for side in (-1,1):
         eye_paint(side)
         eyes(side)
+        if animated:
+            for shape in FACE_MORPHS[EYES]:
+                eyes(side,shape)
         ear(side)
     expression()
+    if animated:
+        for shape in FACE_MORPHS[MOUTH]:
+            expression(shape)

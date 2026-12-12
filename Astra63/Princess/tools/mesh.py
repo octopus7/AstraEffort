@@ -101,7 +101,7 @@ def grid(name, p, color, uv=None, paint='Ink', seam=False, outline=None, flip=Fa
         PARTS[name]['Contour'].append((offset, -normal, np.broadcast_to(rgb(tint), p.shape), uv, tris[:,::-1]))
 
 
-def export(filename):
+def export(filename, morphs=None):
     blob = bytearray()
     root = dict(asset=dict(version='2.0', generator='Princess / silver hair study'),
                 scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], materials=[],
@@ -126,11 +126,17 @@ def export(filename):
                    componentType={'f':5126,'B':5121,'H':5123,'I':5125}[dtype], type=typ, **extra)
 
     mats = {}
-    # Matching surfaces of a second hand shape become a glTF morph target.
+    # Each target shares the base vertex order, including linework.
+    shapes = dict(morphs or {})
+    for key in PARTS:
+        if key.endswith(' (spread)'):
+            shapes[key.removesuffix(' (spread)')] = ('spread',)
+    variants = {name: [name+' ('+key+')' for key in keys] for name,keys in shapes.items()}
+    hidden = {variant for group in variants.values() for variant in group}
     for name, groups in PARTS.items():
-        if name.endswith(' (spread)'):
+        if name in hidden:
             continue
-        opened = PARTS.get(name+' (spread)')
+        targets = variants.get(name,[])
         primitives = []
         for paint, surfaces in groups.items():
             if paint not in mats:
@@ -161,15 +167,22 @@ def export(filename):
                 attrs['TEXCOORD_0'] = acc(join(uvs,2),'f','VEC2')
             primitives.append(dict(attributes=attrs,material=mats[paint],
                 indices=acc(tri.ravel(),'H' if len(v)<65536 else 'I','SCALAR')))
-            if opened:
-                other = join([s[0] for s in opened[paint]])
+            for target in targets:
+                other = join([s[0] for s in PARTS[target][paint]])
                 delta = (other*SCALE).astype('f') - v
                 assert delta.shape==v.shape and np.isfinite(delta).all()
-                primitives[-1]['targets'] = [dict(POSITION=acc(delta,'f','VEC3',
-                    min=delta.min(0).tolist(),max=delta.max(0).tolist()))]
+                primitives[-1].setdefault('targets',[]).append(dict(POSITION=acc(
+                    delta,'f','VEC3',min=delta.min(0).tolist(),max=delta.max(0).tolist())))
+            if targets and paint in IMAGES:
+                # Vertical eye UV offsets let the lids slide over a stationary iris.
+                base = join(uvs,2)
+                offsets = [join([s[3] for s in PARTS[t][paint]],2)-base for t in targets]
+                assert len(offsets)==2 and all(np.allclose(d[:,0],0) for d in offsets)
+                attrs['TEXCOORD_1'] = acc(np.stack([d[:,1] for d in offsets],1),'f','VEC2')
         mesh = add('meshes', name=name,primitives=primitives)
-        if opened:
-            root['meshes'][mesh].update(weights=[0.],extras=dict(targetNames=['Open palm']))
+        if targets:
+            labels = ['Open palm' if k=='spread' else k for k in shapes[name]]
+            root['meshes'][mesh].update(weights=[0.]*len(labels),extras=dict(targetNames=labels))
         root['scenes'][0]['nodes'].append(add('nodes',name=name,mesh=mesh))
     while len(blob)%4:
         blob.append(0)
@@ -184,5 +197,5 @@ def export(filename):
         f.write(desc)
         f.write(struct.pack('<I4s',len(blob),b'BIN\0'))
         f.write(blob)
-    print(len(PARTS),'parts,',sum(len(s[-1]) for group in PARTS.values()
-        for surfaces in group.values() for s in surfaces),'triangles,', len(blob), 'bytes')
+    print(len(root['meshes']),'parts,',sum(len(s[-1]) for name,group in PARTS.items()
+        if name not in hidden for surfaces in group.values() for s in surfaces),'triangles,', len(blob), 'bytes')

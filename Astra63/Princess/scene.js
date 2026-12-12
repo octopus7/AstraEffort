@@ -18,8 +18,14 @@ const vertex = `#version 300 es
 layout(location=0) in vec3 pos;
 layout(location=1) in vec4 color;
 layout(location=2) in vec2 uv;
-layout(location=3) in vec3 openPalm;
+layout(location=3) in vec3 shape0;
+layout(location=4) in vec3 shape1;
+layout(location=5) in vec3 shape2;
+layout(location=6) in vec2 lidUV;
 uniform vec2 spread;
+uniform vec4 lids;
+uniform vec4 mouth;
+uniform vec2 gaze;
 uniform vec4 camera;
 uniform vec2 turn;
 uniform vec2 shift;
@@ -39,7 +45,7 @@ vec3 bend(vec3 p, vec3 pivot, vec4 rotation, float weight) {
 vec3 posed(vec3 p) {
   if (joint==0) return p;
   float torso = smoothstep(.78,1.05,p.y);
-  if (joint==2) {
+  if (joint==2 || joint>=5) {
     p = bend(p,vec3(0.,1.225,-.012),joints[1],smoothstep(1.025,1.23,p.y));
     torso = 1.;
   } else if (joint==3 || joint==4) {
@@ -62,7 +68,25 @@ vec3 posed(vec3 p) {
   return bend(p,vec3(0.,.953,0.),joints[0],torso);
 }
 void main() {
-  vec3 a = posed(pos + openPalm*(pos.x<0. ? spread.x : spread.y));
+  point = uv;
+  tint = color.rgb * light;
+  vec3 a = pos;
+  if (joint==3) {
+    a += shape0*(pos.x<0. ? spread.x : spread.y);
+  } else if (joint==5 || joint==6) {
+    vec2 weights = pos.x<0. ? lids.xz : lids.yw;
+    a += shape0*weights.x + shape1*weights.y;
+    if (joint==5) {
+      point.y += dot(lidUV,weights);
+      point += vec2(pos.x<0. ? -gaze.x : gaze.x,gaze.y);
+    }
+  } else if (joint==7) {
+    a += shape0*mouth.x + shape1*mouth.y + shape2*mouth.z;
+  } else if (joint==8 && mouth.w>0.) {
+    vec2 delta = (vec2(abs(uv.x-.5),uv.y)-vec2(.110,.755))/vec2(.052,.066);
+    tint *= mix(vec3(1.),vec3(1.,.51,.57),mouth.w*exp(-dot(delta,delta)));
+  }
+  a = posed(a);
   vec3 p = vec3(a.x*turn.x-a.z*turn.y, a.y, a.x*turn.y+a.z*turn.x);
   float d = camera.z-p.z;
   const float near = 0.15, far = 100.0;
@@ -70,8 +94,6 @@ void main() {
                      ((far+near)*d-2.*far*near)/(far-near), d);
   gl_Position.xy += shift*d;
   if (icon.z>0.) gl_Position=vec4((pos.x-icon.x)*icon.z,(pos.y-icon.y)*icon.z,-pos.z,1.);
-  point = uv;
-  tint = color.rgb * light;
   if (ribbon.r>0.) tint = vec3(color.r)+max(0.,color.g-color.r)*ribbon;
 }`;
 const fragment = `#version 300 es
@@ -104,7 +126,7 @@ function renderer(canvas) {
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
   gl.vertexAttrib4f(1,1,1,1,1);
-  gl.vertexAttrib3f(3,0,0,0);
+  for (let slot=3;slot<=6;slot++) gl.vertexAttrib3f(slot,0,0,0);
   const camera = gl.getUniformLocation(program,"camera");
   const rotation = gl.getUniformLocation(program,"turn");
   const shift = gl.getUniformLocation(program,"shift");
@@ -114,6 +136,9 @@ function renderer(canvas) {
   const joint = gl.getUniformLocation(program,"joint");
   const joints = gl.getUniformLocation(program,"joints[0]");
   const spread = gl.getUniformLocation(program,"spread");
+  const lids = gl.getUniformLocation(program,"lids");
+  const mouth = gl.getUniformLocation(program,"mouth");
+  const gaze = gl.getUniformLocation(program,"gaze");
   gl.uniform3f(illumination,1,1,1);
   const white = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D,white);
@@ -143,11 +168,13 @@ function renderer(canvas) {
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
       const attr=part.attributes;
-      [attr.POSITION,attr.COLOR_0,attr.TEXCOORD_0,part.targets?.[0].POSITION].forEach((id,slot) => {
+      const targets=part.targets||[];
+      [attr.POSITION,attr.COLOR_0,attr.TEXCOORD_0,targets[0]?.POSITION,targets[1]?.POSITION,
+       targets[2]?.POSITION,attr.TEXCOORD_1].forEach((id,slot) => {
         if (id === undefined) return;
         const a = bind(gl.ARRAY_BUFFER,id);
         gl.enableVertexAttribArray(slot);
-        gl.vertexAttribPointer(slot,[3,4,2,3][slot],a.componentType,!!a.normalized,0,a.byteOffset || 0);
+        gl.vertexAttribPointer(slot,[3,4,2,3,3,3,2][slot],a.componentType,!!a.normalized,0,a.byteOffset || 0);
       });
       const indices = bind(gl.ELEMENT_ARRAY_BUFFER,part.indices);
       const map = doc.materials[part.material].pbrMetallicRoughness.baseColorTexture;
@@ -198,7 +225,7 @@ function renderer(canvas) {
     });
   }
 
-  function draw({background,light,actor,dress,ribbon,angle,full,zoom,layout,pose,offset,wide}) {
+  function draw({background,light,actor,dress,ribbon,angle,full,zoom,layout,pose,offset,wide,blink=0}) {
     const w=canvas.width, h=canvas.height;
     gl.viewport(0,0,w,h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -221,6 +248,9 @@ function renderer(canvas) {
     if (actor) {
       if (pose) {
         gl.uniform4fv(joints,pose.joints);
+        gl.uniform4fv(lids,poseRig.eyelids(pose,blink));
+        gl.uniform4fv(mouth,pose.mouth);
+        gl.uniform2fv(gaze,pose.gaze);
         // The padded mittens enclose the curled hand.
         if (!dress.some(p=>p.name.endsWith("| Accessory mittens"))) gl.uniform2fv(spread,pose.spread);
       }

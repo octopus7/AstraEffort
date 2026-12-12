@@ -46,18 +46,28 @@ for (const id of allModels) {
           assert.equal(a.componentType,5126);
           const vals=new Float32Array(b.buffer,b.byteOffset,b.length/4);
           assert.ok(vals.every(Number.isFinite));
-          assert.equal(vals.length,count*(name==="TEXCOORD_0"?2:3));
+          assert.equal(vals.length,count*(name.startsWith("TEXCOORD_")?2:3));
         }
       }
+      const joint=rig.joint(node.name);
       if (/^14 |\| (Kidskin gloves|Riding gloves)$/.test(node.name)) {
-        assert.equal(rig.joint(node.name),3);
-        const delta=d.accessors[part.targets[0].POSITION],data=bytes(delta.bufferView);
+        assert.equal(joint,3);
+        assert.equal(part.targets.length,1);
+      }
+      if (id==="Princess" && [5,6,7].includes(joint)) {
+        const keys=joint===7?["laugh","shy","purse"]:["blink","joy"];
+        assert.deepEqual(d.meshes[node.mesh].extras.targetNames,keys);
+        assert.equal(part.targets.length,keys.length);
+        if (joint===5) assert.ok(attrs.TEXCOORD_1!==undefined);
+      }
+      for (const target of part.targets||[]) {
+        const delta=d.accessors[target.POSITION],data=bytes(delta.bufferView);
         assert.equal(delta.count,count);
         assert.equal(delta.type,"VEC3");
         assert.equal(delta.componentType,5126);
         const values=new Float32Array(data.buffer,data.byteOffset,data.byteLength/4);
         assert.equal(values.length,3*count);
-        assert.ok(values.every(Number.isFinite) && values.some(x=>Math.abs(x)>.01));
+        assert.ok(values.every(Number.isFinite) && values.some(x=>Math.abs(x)>.001));
       }
       const ix=d.accessors[part.indices],b=bytes(ix.bufferView);
       const ib=ix.componentType===5123 ? Uint16Array : Uint32Array;
@@ -88,13 +98,27 @@ for (const id of allModels) {
 }
 
 assert.equal(rig.poses.length,poses.length);
-assert.equal(rig.joint("01 • Face"),2);
+assert.deepEqual(["01 • Face","02 • Eyes","03 • Lashes","04 • Expression"].map(rig.joint),[8,5,6,7]);
+assert.deepEqual([-100,0,90,105,rig.blinkDuration,500].map(rig.blinkAt),[0,0,1,1,0,0]);
+assert.deepEqual(rig.eyelids(rig.poses[1],1),[1,0,0,1]);
+assert.equal(new Set(rig.poses.map(p=>JSON.stringify([p.lids,p.mouth,p.gaze]))).size,poses.length);
 assert.equal(rig.joint("Cranberry | Accessory beret"),2);
 assert.equal(rig.joint("Cranberry | Princess coat"),1);
 assert.equal(rig.joint("Frost | Ermine capeline"),4);
 for (const a of rig.poses) for (const b of rig.poses) {
   for (const t of [0,.25,.5,.75,1]) {
-    const {joints,spread}=rig.interpolate(a,b,t);
+    const pose=rig.interpolate(a,b,t);
+    const {joints,spread,mouth,gaze}=pose;
+    assert.ok([...mouth,...gaze].every(Number.isFinite));
+    for (const ms of [0,45,90,170,250]) {
+      const lids=rig.eyelids(pose,rig.blinkAt(ms));
+      assert.ok(lids.every(v=>v>=-1e-6 && v<1.000001));
+      for (const side of [0,1]) {
+        const closed=lids[side]+lids[side+2];
+        assert.ok(closed<=1.000001);
+        if(ms===90)assert.ok(Math.abs(closed-1)<1e-6);
+      }
+    }
     assert.equal(joints.length,32);
     assert.ok(spread.every(v=>v>=0 && v<=1));
     for(let i=0;i<32;i+=4) assert.ok(Math.abs(Math.hypot(...joints.slice(i,i+4))-1)<1e-5);
@@ -128,7 +152,7 @@ for(const pose of [undefined,null,"1",-1,7,1.5]) {
   assert.equal(old.equipped,1);
   assert.equal(old.season,2);
 }
-console.log("6 poses, transitions, hand morphs, clothing, preview, cancel and legacy saves passed.");
+console.log("6 poses, expressions, blinks, hand shapes, clothing, preview, cancel and legacy saves passed.");
 state=newGame();
 for(const choice of [1,2,3,0]){
   const original=state.equipped;
