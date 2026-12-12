@@ -3,8 +3,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 const {readScene,separateClothes} = require("../scene.js");
-const {suits,seasons,poses,posePageSize} = require("../catalog.js");
-const smileKeys=[["wave","delight","welcome"],["cheer","bloom","pout"],["surprise","dream","hooray"]];
+const {suits,seasons,poses,posePageSize,eyeStyles,extraMouths,browStyles} = require("../catalog.js");
+const smileKeys=[["wave","delight","welcome"],["cheer","bloom","pout"],["surprise","dream","hooray"],
+  extraMouths.slice(0,3),extraMouths.slice(3)];
 const rig = require("../pose.js");
 const {newGame,act,saveData,restore,allModels,modelPath,requiredModels,cardsFor,loadingEstimate} = require("../game.js");
 const vm = require("node:vm");
@@ -12,7 +13,7 @@ const measured = {};
 
 assert.equal(suits.length,12);
 assert.equal(seasons.length,4);
-assert.equal(new Set(allModels).size,18);
+assert.equal(new Set(allModels).size,19);
 for (const id of allModels) {
   const file=fs.readFileSync(path.join(__dirname,"..",modelPath(id)));
   assert.ok(file.length<=25*1024**2);
@@ -56,8 +57,9 @@ for (const id of allModels) {
         assert.deepEqual(d.meshes[node.mesh].extras.targetNames,["Open palm","fist"]);
         assert.equal(part.targets.length,2);
       }
-      if (id==="Princess" && [5,6,7].includes(joint)) {
+      if (id==="Princess" && [5,6,7,10].includes(joint)) {
         const keys=joint===7?["hide","purse"]:["blink","joy"];
+        if (joint===10) keys.push(...browStyles.slice(1));
         assert.deepEqual(d.meshes[node.mesh].extras.targetNames,keys);
         assert.equal(part.targets.length,keys.length);
         if (joint===5) assert.ok(attrs.TEXCOORD_1!==undefined);
@@ -84,17 +86,28 @@ for (const id of allModels) {
       }
     }
   }
-  if(id==="Princess"){
-    const {base,winterBase,aqua}=separateClothes(d.meshes);
-    assert.equal(base.length,19);
-    assert.equal(winterBase.length,17);
-    assert.equal(aqua.length,3);
-    const mouth=d.meshes.find(m=>rig.joint(m.name)===7);
-    assert.ok(mouth.primitives.every(p=>d.materials[p.material].name==="Ink"));
+  if(id==="Princess" || id==="Mouths"){
+    const extra=id==="Mouths";
+    if(!extra) {
+      const {base,winterBase,aqua}=separateClothes(d.meshes);
+      assert.equal(base.length,20);
+      assert.equal(winterBase.length,18);
+      const brows=base.filter(m=>rig.joint(m.name)===10);
+      assert.equal(brows.length,1);
+      const shapes=brows[0].primitives[0].targets.map(t=>bytes(d.accessors[t.POSITION].bufferView));
+      for (const [i,target] of shapes.entries()) {
+        assert.ok(shapes.slice(0,i).every(other=>Buffer.compare(other,target)!==0));
+      }
+      assert.equal(aqua.length,3);
+      const mouth=d.meshes.find(m=>rig.joint(m.name)===7);
+      assert.ok(mouth.primitives.every(p=>d.materials[p.material].name==="Ink"));
+    }
     const decals=d.meshes.filter(m=>rig.joint(m.name)===9);
-    assert.equal(decals.length,3);
+    assert.equal(decals.length,extra?2:3);
+    if(extra) assert.equal(d.meshes.length,decals.length);
     const used=new Set();
-    for (const [group,mesh] of decals.entries()) {
+    for (const [index,mesh] of decals.entries()) {
+      const group=extra?index+3:index;
       const [smile]=mesh.primitives;
       assert.deepEqual(mesh.extras.targetNames,smileKeys[group]);
       assert.equal(smile.targets.length,3);
@@ -104,7 +117,7 @@ for (const id of allModels) {
       const image=d.images[d.textures[map.index].source];
       assert.equal(image.mimeType,"image/png");
       const png=bytes(image.bufferView), header=new DataView(png.buffer,png.byteOffset);
-      const file=group===0?"EliseSmiles.png":"EliseReactions.png";
+      const file=extra?"EliseMouths.png":group===0?"EliseSmiles.png":"EliseReactions.png";
       assert.ok(fs.readFileSync(path.join(__dirname,file)).equals(png));
       assert.deepEqual([header.getUint32(16),header.getUint32(20),png[25]],[1024,1536,6]);
       const uv=bytes(d.accessors[smile.attributes.TEXCOORD_0].bufferView);
@@ -116,14 +129,14 @@ for (const id of allModels) {
         for(let i=0;i<coords.length/2;i++) {
           const row=Math.floor(3*coords[2*i+1]);
           const tile=group===0?row:2*row+Math.floor(2*coords[2*i]);
-          assert.equal(delta[i*3+2]>.001,tile===slot+Math.max(0,group-1)*3);
+          assert.equal(delta[i*3+2]>.001,tile===slot+(group===2 || group===4?3:0));
         }
-        assert.equal(rig.poses.filter(p=>p.decal===mesh.name && p.mouth[slot]===1).length,1);
+        assert.equal(rig.mouths.filter(p=>p && p.decal===mesh.name && p.mouth[slot]===1).length,1);
       }
       assert.equal(smile.attributes.TEXCOORD_1,undefined);
       used.add(map.index);
     }
-    assert.equal(used.size,2);
+    assert.equal(used.size,extra?1:2);
   }
   const costume=suits.find(s=>s.key===id);
   if (costume?.winter) {
@@ -143,6 +156,12 @@ assert.deepEqual(rig.poses.slice(0,6).map(p=>p.mouth.slice(0,3)),[
 assert.deepEqual(["01 • Face","02 • Eyes","03 • Lashes","04 • Expression","04 • Smile decals"].map(rig.joint),[8,5,6,7,9]);
 assert.deepEqual([-100,0,90,105,rig.blinkDuration,500].map(rig.blinkAt),[0,0,1,1,0,0]);
 assert.deepEqual(rig.eyelids(rig.poses[1],1),[1,0,0,1]);
+assert.deepEqual(rig.eyelids(rig.poses[1],0,true),[0,0,0,1]);
+assert.deepEqual(rig.eyelids(rig.poses[1],1,true),[1,0,0,1]);
+for(const i of [4,5,7,10]) {
+  assert.deepEqual(rig.eyelids(rig.poses[i],0,true),[0,0,0,0]);
+  assert.deepEqual(rig.eyelids(rig.poses[i],1,true),[1,1,0,0]);
+}
 assert.equal(new Set(rig.poses.map(p=>JSON.stringify([p.lids,p.mouth,p.gaze]))).size,poses.length);
 assert.equal(rig.joint("Cranberry | Accessory beret"),2);
 assert.equal(rig.joint("Cranberry | Princess coat"),1);
@@ -281,6 +300,109 @@ assert.equal(requiredModels(state).length,4);
 console.log("Season selection, legacy saves, 8 winter looks and lazy model lists passed.");
 
 const languages=require("../language.js"),texts=require("../ui.js");
+const styles=Object.values(eyeStyles);
+assert.equal(browStyles[0],"auto");
+for (const [brow] of browStyles.entries()) {
+  state=newGame();
+  press("poses","brows","brow"+brow,"brow99");
+  assert.equal(state.previewBrow,brow);
+  assert.equal(restore(saveData(state)).brow,0);
+  assert.deepEqual(requiredModels(state),requiredModels(newGame()));
+  press("mouths","mouth15","eyes1","brow2","posePage1","pose7","applyPose");
+  state=restore(saveData(state),"en");
+  assert.equal(state.faceTab,"");
+  assert.deepEqual([state.brow,state.previewBrow,state.eyes,state.mouth,state.pose],[brow,brow,1,15,7]);
+  press("poses","brows","brow"+((brow+1)%browStyles.length),"mouths","mouth0","eyes4","close");
+  assert.deepEqual([state.previewBrow,state.previewEyes,state.previewMouth],[brow,1,15]);
+  press("poses","posePage0","pose1","applyPose","wardrobe","suit1","equip","seasons","season3","camera","close");
+  assert.deepEqual([state.brow,state.eyes,state.mouth,state.pose],[brow,1,15,1]);
+  press("poses","brows","brow0","applyPose");
+  assert.deepEqual([state.brow,state.eyes,state.mouth],[0,1,15]);
+}
+for (const brow of [undefined,null,true,"2",1.5,-1,browStyles.length]) {
+  const old=restore(JSON.stringify({...newGame(),brow,eyes:1,mouth:13,pose:3}));
+  assert.deepEqual([old.brow,old.previewBrow,old.eyes,old.mouth,old.pose],[0,0,1,13,3]);
+}
+console.log("Brow targets, independent preview, automatic mode, cancel and cross-language saves passed.");
+assert.equal(rig.mouths.length,1+poses.length+extraMouths.length);
+assert.equal(new Set(rig.mouths.slice(1).map(m=>JSON.stringify(m))).size,rig.mouths.length-1);
+for (const [i,pose] of rig.poses.entries()) {
+  assert.equal(rig.withMouth(pose,0),pose);
+  assert.deepEqual(rig.withMouth(pose,i+1),pose);
+  for(const [j,style] of rig.mouths.entries()) {
+    if(!style) continue;
+    const face=rig.withMouth(pose,j);
+    assert.deepEqual(face,{...pose,...style});
+    const layers=face.mouth.slice(0,3).reduce((a,b)=>a+b);
+    assert.equal(layers,[1,4,6].includes(j)?0:1);
+    for (const eyes of styles) {
+      state=newGame();
+      press("poses","posePage"+Math.floor(i/posePageSize),"pose"+i,"eyes"+eyes,"mouths","mouth"+j,"mouth99");
+      assert.ok(state.faceTab==="mouths" && requiredModels(state).includes("Mouths"));
+      assert.equal(state.previewMouth,j);
+      assert.equal(restore(saveData(state)).mouth,0);
+      press("posePage"+Math.floor(i/posePageSize));
+      assert.equal(state.faceTab,"");
+      assert.equal(state.previewPose,i);
+      press("applyPose");
+      state=restore(saveData(state),"en");
+      assert.equal(state.mouth,j);
+      assert.equal(state.previewMouth,j);
+      assert.equal(state.eyes,eyes);
+      assert.equal(state.pose,i);
+      assert.equal(requiredModels(state).includes("Mouths"),j>poses.length);
+    }
+  }
+}
+press("poses","mouths","mouth0","eyes0","close");
+assert.equal(state.previewMouth,rig.mouths.length-1);
+assert.equal(state.previewEyes,eyeStyles.squeeze);
+press("poses","posePage0","pose1","applyPose","wardrobe","suit1","equip","seasons","season2","camera","close");
+assert.equal(state.pose,1);
+assert.equal(state.mouth,rig.mouths.length-1);
+press("poses","mouths","mouth0","applyPose");
+assert.equal(state.mouth,0);
+assert.ok(!state.faceTab && !requiredModels(state).includes("Mouths"));
+for(const mouth of [null,undefined,"1",-1,false,1.5,rig.mouths.length]) {
+  const old=restore(JSON.stringify({...newGame(),pose:5,eyes:1,mouth}));
+  assert.equal(old.previewMouth,0);
+  assert.equal(old.mouth,0);
+  assert.equal(old.pose,5);
+  assert.equal(old.eyes,1);
+}
+console.log("18 independent mouths, automatic expressions, 1080 combinations, persistence, cancel and lazy loading passed.");
+for (const lang of ["ko","en"]) {
+  assert.equal(texts[lang].browNames.length,browStyles.length);
+  assert.equal(new Set(texts[lang].browNames).size,browStyles.length);
+  assert.equal(texts[lang].mouthNames.length,rig.mouths.length);
+  assert.equal(new Set(texts[lang].mouthNames).size,rig.mouths.length);
+  assert.deepEqual(Object.keys(texts[lang].eyeNames).map(Number),styles);
+  assert.equal(new Set(texts[lang].eyeNames).size,styles.length);
+  for (const [i] of poses.entries()) for (const eyes of styles) {
+    state=newGame(lang);
+    press("poses","posePage"+Math.floor(i/posePageSize),"pose"+i,"eyes"+eyes,"eyes99");
+    assert.equal(state.previewEyes,eyes);
+    assert.equal(restore(saveData(state)).eyes,eyeStyles.natural);
+    assert.deepEqual(requiredModels(state),requiredModels(newGame()));
+    press("applyPose","poses","eyes"+((eyes+1)%styles.length),"posePage1","close");
+    assert.equal(state.previewEyes,eyes);
+    assert.equal(state.previewPose,i);
+    press("wardrobe","suit1","equip","seasons","season3","camera","close");
+    state=restore(saveData(state),lang==="ko"?"en":"ko");
+    assert.equal(state.eyes,eyes);
+    assert.equal(state.previewEyes,eyes);
+    assert.equal(state.pose,i);
+    press("poses","eyes0","applyPose");
+    assert.equal(state.eyes,eyeStyles.natural);
+  }
+}
+for (const eyes of [undefined,null,"1",true,-1,1.5,styles.length]) {
+  const old=restore(JSON.stringify({...newGame(),pose:7,eyes}));
+  assert.equal(old.pose,7);
+  assert.equal(old.previewEyes,eyeStyles.natural);
+  assert.equal(old.eyes,eyeStyles.natural);
+}
+console.log("Eye previews, blink, persistence and cancel passed for all 60 pose and eye combinations in both languages.");
 assert.equal(languages.detect(["ko-KR","en-US"]),"ko");
 assert.equal(languages.detect(["EN-gb","ko"]),"en");
 assert.equal(languages.detect(["fr-FR","ko_KR"]),"ko");
@@ -371,7 +493,8 @@ for(const lang of ["ko","en"]) {
       const s={...newGame(lang),season,equipped,preview:equipped};
       const ids=requiredModels(s),estimate=loadingEstimate(s);
       assert.equal(estimate.initial,sum(ids));
-      assert.equal(estimate.base+estimate.garden+estimate.equipped,estimate.initial);
+      assert.equal(estimate.base+estimate.garden+estimate.equipped+estimate.mouths,estimate.initial);
+      assert.equal(estimate.extraMouths,measured.Mouths);
       stored=saveData(s);
       handlers.pageshow();
       assert.equal(fields.start.disabled,false);
@@ -389,6 +512,12 @@ for(const lang of ["ko","en"]) {
 stored="bad save";
 handlers.storage();
 assert.equal(fields.total.textContent,mb(sum(requiredModels(newGame()))));
+assert.equal(fields.mouthSize.textContent,"+ "+mb(measured.Mouths)+" MB");
+const customMouth={...newGame(),mouth:poses.length+1};
+stored=saveData(customMouth);
+handlers.pageshow();
+assert.equal(fields.total.textContent,mb(sum(requiredModels(customMouth))));
+assert.equal(fields.mouthSize.textContent,mb(measured.Mouths)+" MB");
 localStorage.getItem=localStorage.setItem=()=>{throw Error("Storage unavailable");};
 location.protocol="file:";
 handlers.pageshow();

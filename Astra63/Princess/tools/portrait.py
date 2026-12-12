@@ -125,14 +125,44 @@ def eye_paint(side):
 
 EYES = '02 • Eyes'
 LASHES = '03 • Lashes'
+BROWS = '03 • Brows'
 MOUTH = '04 • Expression'
 SMILES = '04 • Smile decals'
 CHEER = SMILES+' 2'
 SURPRISE = SMILES+' 3'
 REACTIONS = 'Elise reactions'
+EXTRAS = 'Elise mouths'
+TRICKS = SMILES+' 4'
+FEELINGS = SMILES+' 5'
+EXTRA_MORPHS = {TRICKS: ('cat','fang','tongue'), FEELINGS: ('grin','panic','frown')}
+# Control points across the forehead (x, y, half-width). All strokes use
+# identical topology, so only the positions change between expressions.
+BROW_LINES = {
+    'angry': [(24,-42,.4),(42,-50,5.1),(76,-69,5),(110,-83,3.2),(147,-90,.1)],
+    'sad': [(30,-100,.3),(47,-88,4.7),(78,-69,4.6),(111,-60,3.2),(146,-54,.2)],
+    'surprise': [(50,-64,.2),(65,-88,3.5),(88,-101,4.5),(112,-91,4),(129,-62,.1)],
+    'doubt': [(33,-58,.3),(57,-61,4.8),(86,-64,4.1),(111,-64,3),(139,-58,.1)],
+    'gentle': [(41,-54,.2),(61,-72,3.6),(88,-78,4.4),(120,-70,2.9),(145,-49,.1)],
+    'focus': [(34,-62,.6),(52,-63,5.8),(96,-75,6.1),(119,-72,3.6),(146,-53,.1)],
+    'fluster': [(36,-74,.2),(56,-83,3.6),(77,-68,4.5),(102,-79,4.4),(123,-63,3.1),(144,-61,.1)],
+    'straight': [(41,-68,.3),(57,-69,4.3),(91,-69,4.6),(123,-68,3.8),(143,-67,.1)]
+}
+RAISED_BROW = [(36,-70,.2),(61,-90,4.2),(96,-105,5.1),(122,-91,3.3),(146,-61,.1)]
 FACE_MORPHS = {EYES: ('blink','joy'), LASHES: ('blink','joy'),
+               BROWS: ('blink','joy',*BROW_LINES),
                MOUTH: ('hide','purse'), SMILES: ('wave','delight','welcome'),
                CHEER: ('cheer','bloom','pout'), SURPRISE: ('surprise','dream','hooray')}
+
+
+def eyebrow(side,shape=None):
+    suffix = ' ('+shape+')' if shape else ''
+    if shape in BROW_LINES:
+        line = RAISED_BROW if shape=='doubt' and side>0 else BROW_LINES[shape]
+    else:
+        lift = {'blink':9, 'joy':-7}.get(shape,0)
+        line = [(43,-92+lift,.2),(70,-96+lift,2.8),(95,-94+lift,3.1),
+                (122,-87+lift,2.4),(150,-72+lift,.1)]
+    stroke(line,('a77568','795464'),side,3,BROWS+suffix)
 
 
 def eyes(side,shape=None):
@@ -174,9 +204,6 @@ def eyes(side,shape=None):
         for x in (120,126,131):
             y = closed(x)+4
             line([(x-1,y-1,.25),(x,y,1.04),(x+2,y+2,.05)],'713d34')
-        lift = -7 if shape=='joy' else 9
-        line([(43,-92+lift,.2),(70,-96+lift,2.8),(95,-94+lift,3.1),
-              (122,-87+lift,2.4),(150,-72+lift,.1)],('a77568','795464'))
         return
     line([(43,-10,.1),(52,-24,2.7),(68,-35,4.4),(92,-39,5.4),(112,-37,6),
           (129,-29,7.1),(141,-15,8.3),(146,-4,6),(132,18,.3)],
@@ -190,8 +217,6 @@ def eyes(side,shape=None):
     line([(53,21,.05),(64,31,.72),(86,35,.84),(104,33,.3),(116,30,.05)],'ae685b')
     for xx,yy in [(120,29),(126,26),(131,22)]:
         line([(xx-1,yy-1,.25),(xx,yy,1.05),(xx+2,yy+2,.05)],'713d34')
-    line([(43,-92,.2),(70,-96,2.8),(95,-94,3.1),(122,-87,2.4),(150,-72,.1)],
-         ('a77568','795464'))
 
 
 def expression(shape=None):
@@ -233,11 +258,31 @@ def smile_decals():
             ((606,1172,934,1412), 68,47,115)
         ])
     ]
+    decal_groups(groups,FACE_MORPHS)
+
+
+def extra_mouths():
+    IMAGES[EXTRAS] = Path(__file__).with_name('EliseMouths.png').read_bytes()
+    decal_groups([
+        (TRICKS, EXTRAS, [
+            ((81,224,457,341), 60,20,115),
+            ((591,168,947,400), 68,44,115),
+            ((89,691,446,912), 54,34,119)
+        ]),
+        (FEELINGS, EXTRAS, [
+            ((562,682,951,878), 72,34,114),
+            ((100,1161,432,1395), 57,42,117),
+            ((576,1205,929,1347), 48,19,117)
+        ])
+    ],EXTRA_MORPHS)
+
+
+def decal_groups(groups,morphs):
     s,t = np.meshgrid(np.linspace(0,1,23),np.linspace(0,1,15))
     for mesh,paint,frames in groups:
-        for shape in (None,*FACE_MORPHS[mesh]):
+        for shape in (None,*morphs[mesh]):
             name = mesh+(' ('+shape+')' if shape else '')
-            for key,((left,top,right,bottom),w,h,cy) in zip(FACE_MORPHS[mesh],frames,strict=True):
+            for key,((left,top,right,bottom),w,h,cy) in zip(morphs[mesh],frames,strict=True):
                 x,y = w*(s-.5),cy+h*(t-.5)
                 z = face_z(x,y)+(1.2 if shape==key else -4.)
                 uv = np.stack(((left+s*(right-left))/1024,(top+t*(bottom-top))/1536),-1)
@@ -263,9 +308,12 @@ def make_face(animated=False):
     for side in (-1,1):
         eye_paint(side)
         eyes(side)
+        eyebrow(side)
         if animated:
             for shape in FACE_MORPHS[EYES]:
                 eyes(side,shape)
+            for shape in FACE_MORPHS[BROWS]:
+                eyebrow(side,shape)
         ear(side)
     stroke([(0,61,.1),(-1.5,64,1.15),(-.4,68,.94),(1.2,70,.1)],'b07b69',name='01 • Face')
     expression()

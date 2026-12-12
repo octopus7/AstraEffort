@@ -4,6 +4,9 @@
 const salonCatalog = {
   "poses": ["기본", "손인사", "설렘", "생각 중", "환영", "목례", "파이팅", "꽃받침", "새침", "깜짝", "꿀잠", "만세"],
   "posePageSize": 6,
+  "browStyles": ["auto","angry","sad","surprise","doubt","gentle","focus","fluster","straight"],
+  "extraMouths": ["cat", "fang", "tongue", "grin", "panic", "frown"],
+  "eyeStyles": {"natural":0, "pupil":1, "heart":2, "spiral":3, "squeeze":4},
   "widePoses": [4, 11],
   "seasons": [
     {"key":"Spring","name":"봄","weather":"꽃비","light":[1.05,0.98,1.02],"line":"창가에 꽃잎이 내려앉았어요."},

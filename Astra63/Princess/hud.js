@@ -4,8 +4,8 @@
 const hudLanguage=typeof module==="undefined"?salonLanguage:require("./language.js");
 const hudLabels=typeof module==="undefined"?salonUI:require("./ui.js");
 
-function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
-  const {suits,seasons,poses,posePageSize,widePoses}=hudLanguage.catalog(state.lang);
+function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[], faceIcons=[]) {
+  const {suits,seasons,poses,posePageSize,widePoses,eyeStyles}=hudLanguage.catalog(state.lang);
   const ui=hudLabels[state.lang||"ko"],en=state.lang==="en";
   const actions = [];
   const compact = width/height < .98;
@@ -373,28 +373,87 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
     return {cx:cx/W,cy:cy/H,f:fit,distance:2.55,height:.745};
   }
 
-  function poseMenu() {
-    const w=compact?W-18:336,h=compact?302:648;
-    const x=compact?9:W-w-28,y=compact?H-h-9:(H-h)/2,mid=x+w/2;
-    panel(x,y,w,h);
-    small("close",ui.closePoses,x+w-20,y+21,21);
-    if(compact) text(ui.poses,x+27,y+34,18,deep,700,"left");
-    else header(ui.poses,mid,y+38);
-    const page=Math.floor(state.previewPose/posePageSize),start=page*posePageSize;
-    const pages=Math.ceil(poses.length/posePageSize),tabW=(w-(compact?162:52))/pages;
-    const tabY=y+(compact?33:96);
-    for(let n=0;n<pages;n++){
-      const tx=mid+(compact?16:0)+(n-(pages-1)/2)*tabW,active=page===n;
-      const range=(n*posePageSize+1)+"–"+Math.min(poses.length,(n+1)*posePageSize);
-      const hot=action("posePage"+n,ui.poses+" "+range,tx-tabW/2,tabY-20,tabW,40,active);
-      box(tx-tabW/2+3,tabY-17,tabW-6,34,15,active?teal:hot?white:"#fff4dc",active?deep:gold,1.1);
-      text(range,tx,tabY+1,17,active?white:ink);
+  function eyeIcon(style) {
+    if (style===eyeStyles.heart) {
+      heart(0,0,.92);
+    } else if (style===eyeStyles.spiral) {
+      dot(0,0,13,white,"#c39b62");
+      c.beginPath();
+      for (let i=0;i<=76;i++) {
+        const t=i/76,a=4.44*Math.PI*t;
+        c.lineTo(11*t*Math.cos(a),11*t*Math.sin(a));
+      }
+      fill(null,"#4a2c46",2.5);
+    } else if (style===eyeStyles.squeeze) {
+      for (const d of [-1,1]) path([[d*16,-8],[d*4,0],[d*16,8]],null,"#4d2931",3.6);
+    } else {
+      path([[-17,0],[-9,-16,10,-16,17,0],[9,14,-9,14,-17,0]],white,"#633a42",1.6);
+      dot(0,0,10,gradient(-9,18,"#28335c","#377db0","#8feafa"),"#2a3e5b",1);
+      if (style===eyeStyles.pupil) heart(0,0,.51);
+      else {dot(0,0,5,"#192b53");dot(-4,-4,2.5,white);dot(4,2,1.4,cream);}
+      path([[-17,0],[-9,-16,10,-16,17,0],[20,-4]],null,"#422833",2.3);
     }
-    const cols=compact?3:2,step=(w-36)/cols,rise=compact?87:139;
+  }
+  function eyePicker(x,y,w) {
+    const mid=x+w/2,step=(w-36)/ui.eyeNames.length,h=compact?56:64;
+    for (const d of [-1,1]) {
+      path([[mid+d*41,y],[mid+d*(w/2-28),y]],null,"#cfa86c",1);
+      diamond(mid+d*41,y,3,gold);
+    }
+    text(ui.eyes,mid,y,compact?14:15,deep);
+    ui.eyeNames.forEach((name,i)=>{
+      const left=x+18+i*step,top=y+13,cx=left+step/2;
+      const active=state.previewEyes===i;
+      const hot=action("eyes"+i,ui.eyes+" · "+name,left,top,step,h,active);
+      box(left+2,top,step-4,h,11,active?teal:hot?white:"#fff6de",active?deep:gold,1.2);
+      box(left+4,top+2,step-8,h-4,9,null,active?"#b0ebe096":"#d7b07970",1);
+      at(cx,top+(compact?19:22),compact?.9:1,()=>eyeIcon(i));
+      text(name,cx,top+h-13,en?13:14,active?white:ink,700,"center",false,step-10);
+    });
+  }
+  function facePicker(x,y,w) {
+    const brows=state.faceTab==="brows",prefix=brows?"brow":"mouth";
+    const names=brows?ui.browNames:ui.mouthNames,title=brows?ui.brows:ui.mouth;
+    const current=brows?state.previewBrow:state.previewMouth,follow=current===0;
+    const cy=y+(compact?73:134),bw=compact?132:140,bx=x+w-bw-22;
+    const hot=action(prefix+"0",title+" · "+names[0],bx,cy-18,bw,36,follow);
+    box(bx,cy-15,bw,30,15,follow?teal:hot?white:"#fff6de",follow?deep:gold,1);
+    text(names[0],bx+bw/2,cy+1,14,follow?white:ink,700,"center",false,bw-12);
+    gem(x+31,cy,5,follow);
+    text(follow?(brows?poses[state.previewPose]:names[state.previewPose+1]):names[current],x+46,cy+1,16,deep,700,"left",false,w-bw-78);
+
+    const cols=brows?(compact?4:2):(compact?6:3);
+    const count=names.length-1,step=(w-36)/cols,rise=(compact?126:348)/Math.ceil(count/cols);
+    const bar=brows?(compact?18:21):(compact?0:19);
+    // Extra mouth drawings precede the original mouths in pose order.
+    for(let n=0;n<count;n++){
+      const i=brows?n+1:(poses.length+n)%count+1,selected=current===i;
+      const l=x+18+n%cols*step,t=y+(compact?92:157)+Math.floor(n/cols)*rise;
+      const cx=l+step/2,h=rise-(compact?4:5);
+      const active=action(prefix+i,title+" · "+names[i],l,t,step,rise,selected);
+      box(l+2,t,step-4,h,10,selected?teal:active?white:"#fff1d4",selected?deep:active?teal:"#c9a169",selected?2:1);
+      const icon=faceIcons[i];
+      if(icon) {
+        const ih=brows?h-bar-4:(compact?34:38);
+        const iw=ih*icon.width/icon.height,windowW=Math.min(step-10,iw);
+        c.save();
+        c.beginPath();c.roundRect(cx-windowW/2,t+3,windowW,h-bar-6,7);c.clip();
+        c.drawImage(icon,cx-iw/2,t+(h-bar-ih)/2,iw,ih);
+        c.restore();
+      }
+      if(bar) text(names[i],cx,t+h-11,brows&&!compact?15:13,selected?white:ink,700,"center",false,step-12);
+      if(selected) {
+        dot(l+9,t+8,7,teal,cream,1);
+        path([[l+6,t+8],[l+8,t+10],[l+12,t+6]],null,white,1.6);
+      }
+    }
+  }
+  function poseCards(x,y,w,start) {
+    const cols=compact?3:2,step=(w-36)/cols,rise=compact?83:132;
     poses.slice(start,start+posePageSize).forEach((label,slot)=>{
       const i=start+slot;
       const selected=state.previewPose===i;
-      const l=x+22+slot%cols*step,t=y+(compact?58:125)+Math.floor(slot/cols)*rise;
+      const l=x+22+slot%cols*step,t=y+(compact?58:115)+Math.floor(slot/cols)*rise;
       const cw=step-8,ch=rise-8,cx=l+cw/2,bar=compact?22:29;
       const hot=action("pose"+i,label,l,t,cw,ch,selected);
       const edge=selected?teal:hot?gold:"#cfa969";
@@ -409,10 +468,40 @@ function drawHUD(ctx, width, height, state, thumbs, hover="", portraits=[]) {
         path([[l+10,t+14],[l+13,t+17],[l+19,t+11]],null,white,2.1);
       }
     });
-    if(!compact) text(ui.turn,mid,y+554,14,ink,500,"center",false);
-    button("applyPose",ui.applyPose,mid,y+(compact?257:599),w-64,compact?44:50,true);
+  }
+  function poseMenu() {
+    const w=compact?W-18:336,h=compact?373:716;
+    const x=compact?9:W-w-28,y=compact?H-h-9:(H-h)/2,mid=x+w/2;
+    panel(x,y,w,h);
+    small("close",ui.closePoses,x+w-20,y+21,21);
+    if(compact) text(ui.poses,x+27,y+34,en?16:18,deep,700,"left");
+    else header(ui.poses,mid,y+34);
+    const page=Math.floor(state.previewPose/posePageSize);
+    const tabs=Array.from({length:Math.ceil(poses.length/posePageSize)},(_,n)=>[
+      "posePage"+n,(n*posePageSize+1)+"–"+Math.min(poses.length,(n+1)*posePageSize)
+    ]);
+    tabs.push(["mouths",ui.mouth],["brows",ui.brows]);
+    const tabW=(w-(compact?137:44))/tabs.length,tabY=y+(compact?33:89);
+    const selectedTab=state.faceTab||"posePage"+page;
+    tabs.forEach(([id,title],n)=>{
+      const tx=mid+(compact?13:0)+(n-(tabs.length-1)/2)*tabW,active=id===selectedTab;
+      const range=id.startsWith("posePage");
+      const hot=action(id,range?ui.poses+" "+title:title,tx-tabW/2,tabY-20,tabW,40,active);
+      box(tx-tabW/2+2,tabY-17,tabW-4,34,15,active?teal:hot?white:"#fff4dc",active?deep:gold,1.1);
+      text(title,tx,tabY+1,range?17:15,active?white:ink,700,"center",true,tabW-11);
+    });
+    if(state.faceTab) facePicker(x,y,w);
+    else poseCards(x,y,w,page*posePageSize);
+    eyePicker(x,y+(compact?230:522),w);
+    if(!compact) text(ui.turn,mid,y+618,14,ink,500,"center",false);
+    button("applyPose",ui.applyPose,mid,y+(compact?331:664),w-64,compact?44:50,true);
     // Reserve space for both outstretched arms without changing scale between poses.
     const roomW=compact?W:x,roomH=compact?y:H;
+    if(state.faceTab) {
+      const brows=state.faceTab==="brows";
+      const f=Math.min((brows?4.25:3.68)*roomH/H,(roomW-18)/(H*.32));
+      return {cx:roomW/(2*W),cy:roomH/(2*H),f,distance:1.72,height:brows?1.349:1.326};
+    }
     const f=Math.min(1.39*roomH/H,(roomW-22)/(H*.74));
     return {cx:roomW/(2*W),cy:roomH/(2*H),f,distance:1.72,height:1.07};
   }

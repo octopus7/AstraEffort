@@ -87,14 +87,34 @@ const poseRig = (() => {
     decal:i<6?"04 • Smile decals":i<9?"04 • Smile decals 2":"04 • Smile decals 3",...faces[i]
   }));
 
+  // Zero follows the active pose. The next twelve choices reuse its original
+  // drawings and closed-lip shapes. The optional sheet has two more groups.
+  const mouths=[null,...poses.map(({mouth,decal,ink})=>({mouth,decal,ink}))];
+  for (const [decal,inks] of [["04 • Smile decals 4",[1.6,1,1]],["04 • Smile decals 5",[1,1,1.5]]]) {
+    inks.forEach((ink,slot)=>{
+      const mouth=[0,0,0,0];
+      mouth[slot]=1;
+      mouths.push({mouth,decal,ink});
+    });
+  }
+  function withMouth(pose,style) {
+    return mouths[style]?{...pose,...mouths[style]}:pose;
+  }
+
   const blinkDuration=250;
   function blinkAt(ms) {
     // Fast close, brief contact, then a slower release.
     const t=Math.max(0,Math.min(1,ms/82,(blinkDuration-ms)/137));
     return t*t*(3-2*t);
   }
-  function eyelids(pose,blink) {
-    const [a,b,c,d]=pose.lids;
+  function eyelids(pose,blink,heartPupils=false) {
+    let [a,b,c,d]=pose.lids;
+    // Show both pupils in closed-eye poses while keeping a one-sided wink.
+    if (heartPupils) {
+      const hold=Math.min(a+c,b+d);
+      const keep=Math.min(1,Math.max(0,(1-hold)/.75));
+      a*=keep;b*=keep;c*=keep;d*=keep;
+    }
     return [a+(1-a-c)*blink,b+(1-b-d)*blink,c,d];
   }
 
@@ -122,6 +142,7 @@ const poseRig = (() => {
   function joint(name) {
     if (name.startsWith("02 • Eyes")) return 5;
     if (name.startsWith("03 • Lashes")) return 6;
+    if (name.startsWith("03 • Brows")) return 10;
     if (name.startsWith("04 • Expression")) return 7;
     if (name.startsWith("01 • Face")) return 8;
     if (name.startsWith("04 • Smile decals")) return 9;
@@ -130,7 +151,7 @@ const poseRig = (() => {
     if (/\| (Shoulder cape and clasp|Ermine capeline)$/.test(name)) return 4;
     return 1;
   }
-  return {poses,interpolate,joint,blinkAt,blinkDuration,eyelids};
+  return {poses,mouths,withMouth,interpolate,joint,blinkAt,blinkDuration,eyelids};
 })();
 
 if (typeof module!=="undefined") module.exports=poseRig;

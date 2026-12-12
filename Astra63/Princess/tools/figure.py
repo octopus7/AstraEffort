@@ -369,7 +369,18 @@ def build():
         sandal(side)
     eyelet()
     dress()
+    position_parts(head)
+    export('Princess.glb',FACE_MORPHS,transparent=(SMILES,REACTIONS))
 
+
+def build_mouths():
+    from portrait import extra_mouths, EXTRA_MORPHS, EXTRAS
+    extra_mouths()
+    position_parts(set(PARTS))
+    export('Mouths.glb',EXTRA_MORPHS,transparent=(EXTRAS,))
+
+
+def position_parts(head):
     for name,groups in PARTS.items():
         for surfaces in groups.values():
             for p,normal,_,_,_ in surfaces:
@@ -397,8 +408,14 @@ def build():
                     p *= RATIO
                 p *= ACTOR_SCALE
                 p[:,:,1] -= .0028/.000418
-    export('Princess.glb',FACE_MORPHS,transparent=(SMILES,REACTIONS))
 
 
 if __name__ == '__main__':
-    build()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('model', nargs='?', choices=('princess','mouths'), default='princess')
+    args = parser.parse_args()
+    if args.model == 'mouths':
+        build_mouths()
+    else:
+        build()

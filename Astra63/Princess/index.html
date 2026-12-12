@@ -108,16 +108,17 @@
         <p data-en="Changing seasons loads just the new garden. The room and furniture stay in memory.">계절을 바꾸면 선택한 정원만 추가로 불러와요. 건물과 가구는 그대로 사용해요.</p></div>
     </div>
     <details>
-      <summary data-en="View download sizes by wardrobe tab">첫 로딩과 옷장 탭별 용량 보기</summary>
+      <summary data-en="View download sizes by feature">첫 로딩과 기능별 용량 보기</summary>
       <dl>
         <dt data-en="Elise, room and furniture">인물 · 건물 · 가구</dt><dd id="base"></dd>
         <dt data-en="Current garden">현재 정원</dt><dd id="garden"></dd>
         <dt data-en="Current outfit">입고 있는 옷</dt><dd id="equipped"></dd>
+        <dt data-en="Extra mouths">추가 입 모양</dt><dd id="mouthSize"></dd>
         <dt data-en="Everyday outfits">기본 옷장</dt><dd id="rack0"></dd>
         <dt data-en="Winter outfits 1–4">겨울 옷장 1–4</dt><dd id="rack1"></dd>
         <dt data-en="Winter outfits 5–8">겨울 옷장 5–8</dt><dd id="rack2"></dd>
       </dl>
-      <p data-en="Each tab shows the extra data it needs when opened first. Models are reused until you leave the game.">옷장 용량은 시작 직후 처음 열 때 기준이에요. 한 번 받은 모델은 게임을 나갈 때까지 재사용해요.</p>
+      <p data-en="A + marks extra data loaded the first time you open a tab. Saved mouth styles load with Elise. Models are reused during play.">+는 탭을 처음 열 때 받는 용량이에요. 추가 입 모양을 저장했다면 시작할 때 함께 받아요. 한 번 받은 모델은 게임을 나갈 때까지 재사용해요.</p>
     </details>
     <form id="launch" action="play.html">
       <button id="start" type="submit" disabled data-en="Start game">게임 시작</button>
@@ -147,6 +148,7 @@
       set("base",inMB(estimate.base));
       set("garden",inMB(estimate.garden));
       set("equipped",estimate.equipped?inMB(estimate.equipped):lang==="en"?"Included with Elise":"인물에 포함");
+      set("mouthSize",estimate.mouths?inMB(estimate.mouths):"+ "+inMB(estimate.extraMouths));
       estimate.tabs.forEach((bytes,i)=>set("rack"+i,"+ "+inMB(bytes)));
       if (location.protocol==="file:") set("warning",lang==="en"?
         "Models will be read from the folder you select on this device.":"로컬 실행 시 선택한 폴더에서 모델을 읽어요.");

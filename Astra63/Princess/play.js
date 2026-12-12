@@ -28,10 +28,10 @@ async function fileReader() {
 
 async function startGame() {
   const el=id=>document.getElementById(id);
-  const {seasons,suits,poses,posePageSize,widePoses}=salonLanguage.catalog(playLang);
+  const {seasons,suits,poses,posePageSize,widePoses,eyeStyles}=salonLanguage.catalog(playLang);
   const canvas=el("view"), overlay=el("hud"), controls=el("controls");
   const ctx=overlay.getContext("2d");
-  const {upload,draw,thumbnail,portraits}=renderer(canvas);
+  const {upload,draw,thumbnail,portraits,faceCards}=renderer(canvas);
   const read=await fileReader(),models=new Map(),thumbs=[];
   const notice=el("notice"),progress=el("progress");
   notice.oncancel=e=>e.preventDefault();
@@ -41,7 +41,8 @@ async function startGame() {
     const ids=requiredModels(next).filter(id=>!models.has(id));
     if (ids.length) {
       el("message").textContent=next.screen==="wardrobe"?playText.loadWardrobe:
-        next.screen==="journal"?playText.loadDiary:seasons[next.season].name+" · "+playText.loadRoom;
+        next.screen==="journal"?playText.loadDiary:next.faceTab==="mouths"?playText.loadMouths:
+        seasons[next.season].name+" · "+playText.loadRoom;
       const bytes=modelSize(ids);
       el("amount").textContent=(location.protocol==="file:"?playText.local:playText.remote)+inMB(bytes);
       progress.max=bytes;
@@ -59,8 +60,12 @@ async function startGame() {
   await prepare(s);
   const {base,winterBase,aqua}=separateClothes(models.get("Princess"));
   const dressFor=i=>i===0?aqua:models.get(suits[i].key);
-  const bodyFor=i=>suits[i].winter?winterBase:base;
-  let cards=[],portraitSuit=-1,offset={x:0,y:0};
+  const bodyFor=i=>{
+    const body=suits[i].winter?winterBase:base;
+    return models.has("Mouths")?body.concat(models.get("Mouths")):body;
+  };
+  const faceIcons={};
+  let cards=[],portraitKey="",offset={x:0,y:0};
   const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
   let from=poseRig.poses[s.pose],target=from,started=-Infinity;
   const duration=350;
@@ -70,7 +75,8 @@ async function startGame() {
     const delay=second?410:2400+Math.random()*2900;
     setTimeout(()=>{
       const {lids}=target;
-      const open=lids[0]+lids[1]+lids[2]+lids[3]<2;
+      const open=s.previewEyes===eyeStyles.pupil ||
+        (s.previewEyes===eyeStyles.natural && lids[0]+lids[1]+lids[2]+lids[3]<2);
       const visible=!document.hidden && (s.visible[0] || layout);
       const blink=visible && open && !reduceMotion.matches;
       if (blink) {
@@ -119,11 +125,15 @@ async function startGame() {
     try {
       await prepare(next);
       for (const i of cardsFor(next)) thumbs[i] ||= thumbnail(dressFor(i));
-      if (next.screen==="poses") {
+      if (next.faceTab) {
+        faceIcons[next.faceTab] ||= faceCards(bodyFor(next.equipped),next.faceTab);
+      } else if (next.screen==="poses") {
         const i=next.equipped,first=Math.floor(next.previewPose/posePageSize)*posePageSize;
-        if (portraitSuit!==i) {cards=[];portraitSuit=i;}
+        const key=[i,next.previewEyes,next.previewMouth,next.previewBrow].join("/");
+        if (portraitKey!==key) {cards=[];portraitKey=key;}
         if (!cards[first]) {
-          const page=portraits(bodyFor(i),dressFor(i),suits[i].ribbon,first,posePageSize);
+          const page=portraits(bodyFor(i),dressFor(i),suits[i].ribbon,first,posePageSize,
+                               next.previewEyes,next.previewMouth,next.previewBrow);
           page.forEach((image,slot)=>cards[first+slot]=image);
         }
       }
@@ -151,7 +161,9 @@ async function startGame() {
     clearTimeout(timer);
     if(s.toast) timer=setTimeout(()=>{s.toast="";redraw(false);},2600);
     el("live").textContent=s.toast || (s.screen==="talk"?s.line:s.screen==="wardrobe"?suits[s.preview].name:
-      s.screen==="poses"?(playLang==="en"?"Previewing "+poses[s.previewPose]:poses[s.previewPose]+" 포즈 미리보기"):
+      s.screen==="poses"?(playLang==="en"?"Previewing "+poses[s.previewPose]:poses[s.previewPose]+" 포즈 미리보기")+
+        " · "+playText.eyes+" "+playText.eyeNames[s.previewEyes]+" · "+playText.mouth+" "+playText.mouthNames[s.previewMouth]+
+        " · "+playText.brows+" "+playText.browNames[s.previewBrow]:
       s.screen==="photo"?playText.photoHint:"");
     redraw();
   }
@@ -179,7 +191,7 @@ async function startGame() {
     }
   }
 
-  let layout=null,hudChanged=true;
+  let layout=null,hudChanged=true,lastSpin=-Infinity;
   function redraw(sceneChanged=true,menuChanged=true) {
     changed ||= sceneChanged;
     hudChanged ||= menuChanged;
@@ -200,24 +212,33 @@ async function startGame() {
       }
       if (hudChanged) {
         ctx.setTransform(overlay.width/w,0,0,overlay.height/h,0,0);
-        const hud=drawHUD(ctx,w,h,s,thumbs,hover,cards);
+        const hud=drawHUD(ctx,w,h,s,thumbs,hover,cards,faceIcons[s.faceTab]);
         layout=hud.layout;
         buttons(hud.actions);
         hudChanged=false;
       }
+      // Resting characters need no continuous redraw except for the turning spirals.
+      const showActor=s.visible[0]||layout;
+      const spinning=s.previewEyes===eyeStyles.spiral && showActor && !reduceMotion.matches && !document.hidden;
+      if (spinning && now-lastSpin>=1000/30-1) changed=true;
       if (changed) {
         const season=seasons[s.season],idx=s.screen==="wardrobe"?s.preview:s.equipped;
         const background=[...settingsNames.slice(1),season.key].map((id,i)=>s.visible[i+1]?models.get(id):null);
         const moving=now<started+duration;
         const blinking=now<blinkStart+poseRig.blinkDuration;
         const blink=poseRig.blinkAt(now-blinkStart);
-        const pose=moving||s.previewPose||blinking?poseAt(now):null;
-        draw({background,light:season.light,actor:(s.visible[0]||layout)?bodyFor(idx):null,ribbon:suits[idx].ribbon,
+        const posed=moving||s.previewPose||s.previewEyes||s.previewMouth||s.previewBrow||blinking;
+        const pose=posed?poseRig.withMouth(poseAt(now),s.previewMouth):null;
+        const phase=spinning?(now%1800)*Math.PI*2/1800:0;
+        if (spinning) lastSpin=now;
+        draw({background,light:season.light,actor:showActor?bodyFor(idx):null,ribbon:suits[idx].ribbon,
+              eyes:s.previewEyes,phase,browStyle:s.previewBrow,
               dress:dressFor(idx),angle:s.angle,full:s.full,layout,pose,offset,wide:widePoses.includes(s.pose),
               zoom:s.screen==="photo"?offset.zoom:s.zoom,blink});
         changed=false;
         if (moving || blinking) redraw(true,false);
       }
+      if (spinning) redraw(false,false);
     });
   }
   canvas.onpointerdown=e=>{
@@ -259,6 +280,8 @@ async function startGame() {
     }
   });
   window.addEventListener("resize",()=>redraw());
+  window.addEventListener("visibilitychange",()=>redraw(true,false));
+  reduceMotion.addEventListener?.("change",()=>redraw(true,false));
   el("notice").close();
   scheduleBlink();
   redraw();

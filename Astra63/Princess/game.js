@@ -6,21 +6,25 @@ const gameCatalog=gameLanguage.catalog("ko");
 const clothingFiles=gameCatalog.suits.slice(1).map(s=>s.key);
 const gardens=gameCatalog.seasons.map(s=>s.key);
 const settingsNames=["Princess","Architecture","Furniture"];
-const allModels=[...settingsNames,...gardens,...clothingFiles];
+const allModels=[...settingsNames,...gardens,...clothingFiles,"Mouths"];
 const SUMMER=1;
 const isSuit=i=>Number.isInteger(i) && i>=0 && i<gameCatalog.suits.length;
 const validSeason=i=>Number.isInteger(i) && i>=0 && i<gardens.length;
 const validPose=i=>Number.isInteger(i) && i>=0 && i<gameCatalog.poses.length;
+const validEyes=i=>Object.values(gameCatalog.eyeStyles).includes(i);
+const validBrow=i=>Number.isInteger(i) && i>=0 && i<gameCatalog.browStyles.length;
+const validMouth=i=>Number.isInteger(i) && i>=0 && i<=gameCatalog.poses.length+gameCatalog.extraMouths.length;
 
 function newGame(lang="ko") {
   return {lang,screen:"main",equipped:0,preview:0,day:1,hearts:1,talked:false,history:[],page:0,season:SUMMER,
     visible:[true,true,true,true],full:false,zoom:1,sound:false,angle:0,saved:true,
-    pose:0,previewPose:0,toast:"",line:""};
+    pose:0,previewPose:0,eyes:0,previewEyes:0,mouth:0,previewMouth:0,
+    brow:0,previewBrow:0,faceTab:"",toast:"",line:""};
 }
 
 function saveData(s) {
-  const {equipped,day,hearts,talked,history,season,pose,full,sound} = s;
-  return JSON.stringify({equipped,day,hearts,talked,history,season,pose,full,sound});
+  const {equipped,day,hearts,talked,history,season,pose,eyes,mouth,brow,full,sound} = s;
+  return JSON.stringify({equipped,day,hearts,talked,history,season,pose,eyes,mouth,brow,full,sound});
 }
 
 function restore(raw,lang="ko") {
@@ -32,8 +36,11 @@ function restore(raw,lang="ko") {
       !Number.isInteger(v.hearts) || v.hearts<0 || v.hearts>5 || !Array.isArray(v.history) ||
       !v.history.every(e=>e && isSuit(e.suit) && Number.isInteger(e.day) && typeof e.talked==="boolean")) return state;
   const pose=validPose(v.pose)?v.pose:0;
+  const eyes=validEyes(v.eyes)?v.eyes:gameCatalog.eyeStyles.natural;
+  const mouth=validMouth(v.mouth)?v.mouth:0;
+  const brow=validBrow(v.brow)?v.brow:0;
   return Object.assign(state,{equipped:v.equipped,preview:v.equipped,day:v.day,hearts:v.hearts,
-    pose,previewPose:pose,
+    pose,previewPose:pose,eyes,previewEyes:eyes,mouth,previewMouth:mouth,brow,previewBrow:brow,
     season:validSeason(v.season)?v.season:SUMMER,talked:v.talked===true,
     history:v.history.map(e=>({...e,season:validSeason(e.season)?e.season:SUMMER})),
     full:v.full===true,sound:v.sound===true});
@@ -49,25 +56,45 @@ function act(s,id,clothes) {
     s.preview=s.equipped;
     s.angle=0;
   };
+  const resetPreview=()=>{
+    s.previewPose=s.pose;
+    s.previewEyes=s.eyes;
+    s.previewMouth=s.mouth;
+    s.previewBrow=s.brow;
+    s.faceTab="";
+  };
   if (id==="close") {
     if (s.screen==="wardrobe") leave();
     else {
-      s.previewPose=s.pose;
+      resetPreview();
       s.screen="main";
     }
   } else if (id==="poses") {
     s.screen="poses";
-    s.previewPose=s.pose;
+    resetPreview();
   } else if (s.screen==="poses") {
+    if (id==="mouths" || id==="brows") s.faceTab=id;
+    if (s.faceTab==="brows" && /^brow\d+$/.test(id) && validBrow(Number(id.slice(4))))
+      s.previewBrow=Number(id.slice(4));
+    if (s.faceTab==="mouths" && /^mouth\d+$/.test(id) && validMouth(Number(id.slice(5))))
+      s.previewMouth=Number(id.slice(5));
     if (/^posePage\d+$/.test(id)) {
       const size=gameCatalog.posePageSize;
       const page=Number(id.slice(8)),first=page*size;
-      if (validPose(first) && page!==Math.floor(s.previewPose/size))
-        s.previewPose=page===Math.floor(s.pose/size)?s.pose:first;
+      if (validPose(first)) {
+        s.faceTab="";
+        if (page!==Math.floor(s.previewPose/size))
+          s.previewPose=page===Math.floor(s.pose/size)?s.pose:first;
+      }
     }
     if (/^pose\d+$/.test(id) && validPose(Number(id.slice(4)))) s.previewPose=Number(id.slice(4));
+    if (/^eyes\d+$/.test(id) && validEyes(Number(id.slice(4)))) s.previewEyes=Number(id.slice(4));
     if (id==="applyPose") {
       s.pose=s.previewPose;
+      s.eyes=s.previewEyes;
+      s.mouth=s.previewMouth;
+      s.brow=s.previewBrow;
+      s.faceTab="";
       s.visible[0]=true;
       s.screen="main";
       s.toast=en?poses[s.pose]+" pose selected.":poses[s.pose]+" 포즈를 적용했어요.";
@@ -153,7 +180,9 @@ function cardsFor(s) {
 
 function requiredModels(s) {
   const indices=[s.equipped,...cardsFor(s)];
-  return [...new Set([...settingsNames,gardens[s.season],...indices.filter(i=>i!==0).map(i=>gameCatalog.suits[i].key)])];
+  const ids=new Set([...settingsNames,gardens[s.season],...indices.filter(i=>i!==0).map(i=>gameCatalog.suits[i].key)]);
+  if (s.faceTab==="mouths" || s.mouth>gameCatalog.poses.length || s.previewMouth>gameCatalog.poses.length) ids.add("Mouths");
+  return [...ids];
 }
 
 function loadSession(lang="ko") {
@@ -186,6 +215,7 @@ function loadingEstimate(state) {
     initial:modelSize(initial), tabs,
     outfits:range(clothingFiles), gardens:range(otherGardens),
     base:modelSize(settingsNames), garden:sizeOf(gardens[state.season]),
+    mouths:initial.includes("Mouths")?sizeOf("Mouths"):0,extraMouths:extra(["Mouths"]),
     equipped:state.equipped?sizeOf(gameCatalog.suits[state.equipped].key):0
   };
 }

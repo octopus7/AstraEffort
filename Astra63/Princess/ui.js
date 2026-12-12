@@ -10,6 +10,21 @@ const salonUI=(()=>{
     mute:["효과음 끄기","Mute sounds"],
     sound:["효과음 켜기","Enable sounds"],
     poses:["포즈","Poses"],
+    eyes:["눈 모양","Eyes"],
+    mouth:["입 모양","Mouth"],
+    brows:["눈썹","Brows"],
+    browNames:[
+      ["포즈에 맞춤","화남","슬픔","놀람","의심","다정함","결의","당황","일자"],
+      ["Match pose","Angry","Sad","Surprised","Skeptical","Gentle","Determined","Flustered","Straight"]
+    ],
+    loadMouths:["입 모양을 준비하고 있어요.","Loading mouth styles…"],
+    mouthNames:[
+      ["포즈에 맞춤","미소","장난기","설렘","삐죽","활짝","은은한 미소",
+       "자신만만","방긋","새침","깜짝","새근새근","함박웃음","고양이","송곳니","메롱","씨익","당황","시무룩"],
+      ["Match pose","Smile","Wry smile","Delight","Pout","Laugh","Soft smile",
+       "Smirk","Beam","Huff","Gasp","Sleepy","Joy","Cat","Fang","Blep","Grin","Panic","Frown"]
+    ],
+    eyeNames:[["기본","하트 동공","하트 눈","빙글빙글","꼭 감기"],["Natural","Heart pupils","Hearts","Spirals","Squint"]],
     closeWardrobe:["옷장 닫기","Close wardrobe"],
     wardrobe:["옷장","Wardrobe"],
     wearing:["입고 있어요","Wearing now"],
