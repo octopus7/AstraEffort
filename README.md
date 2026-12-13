@@ -2,7 +2,7 @@
 
 A collection of 3D games and modeling studies made with **Astra 6.2** and **Astra 6.3**.
 
-**Interactive** · [Creek village](#creek-village) · [Rust Nature](#rust-nature) · [RustCraft](#rustcraft) · [Astra Arcade](#astra-arcade) · [Princess](#princess)
+**Interactive** · [Creek village](#creek-village) · [Port Azure](#port-azure) · [Rust Nature](#rust-nature) · [RustCraft](#rustcraft) · [Astra Arcade](#astra-arcade) · [Princess](#princess)
 
 **Modeling studies** · [Character modeling](#character-modeling) · [Character busts](#character-busts) · [Green Payphone](#green-payphone)
 
@@ -16,6 +16,14 @@ Both Rust builds use the same camera angle. In the 6.3 scene, a timber house ris
 | [Watch the creek take shape · 22 s](Astra62/rustgame/docs/max/xhigh-to-final.mp4) | [Follow three villagers in Morning Rounds · 45 s](Astra63/rustgame/docs/media/morning-rounds.mp4) |
 
 ## More from Astra 6.3
+
+### Port Azure
+
+A tram runs alongside the canal in [Port Azure](Astra63/PortAzure/), a 12-block miniature city built in Blender. Open the local copy of [`index.html`](Astra63/PortAzure/StaticWeb/port-azure/index.html) in a browser and press `3` for the waterfront view below.
+
+![A tram passes a hotel with a rooftop pool and a clock tower as boats glide along the canal](Astra63/PortAzure/StaticWeb/port-azure/assets/canal.webp)
+
+[Watch the city in motion · 12 s](Astra63/PortAzure/Renders/PortAzure.mp4) · [City overview](Astra63/PortAzure/Renders/overview.png) · [Market street](Astra63/PortAzure/Renders/market.png) · [Clock tower square](Astra63/PortAzure/Renders/square.png)
 
 ### Rust Nature
 
