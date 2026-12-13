@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Character comparison · GPT-6.3 Astra</title>
+<style>
+  :root {
+    --ink: #182b43;
+    --muted: #53677e;
+    --line: #d7e0ea;
+    --accent: #235ce4;
+    --paper: #f5f7fb;
+    font: 16px/1.5 "Segoe UI", "Malgun Gothic", sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+    font-variant-numeric: tabular-nums;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; }
+  button, select { color: inherit; font: inherit; cursor: pointer; }
+  button { border: none; background: transparent; padding: 0; }
+  button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible {
+    outline: 3px solid #6596ff; outline-offset: 4px;
+  }
+  main { max-width: 1536px; margin: auto; padding: 0 clamp(16px, 4vw, 60px) 28px; }
+  header, .heading, .transport, .buttons, .modes { display: flex; align-items: center; }
+  header { padding: 23px 0; border-bottom: 1px solid var(--line); gap: 16px; }
+  h1, h2 { margin: 0; letter-spacing: -.045em; }
+  h1 { font-size: 19px; font-weight: 700; }
+  header span { color: var(--muted); padding-left: 16px; border-left: 1px solid var(--line); font-size: 14px; }
+  header a { margin-left: auto; font-size: 14px; }
+  .player + .player { margin-top: 12px; border-top: 1px solid var(--line); }
+  .heading { gap: 16px; padding: clamp(18px, 3vh, 36px) 0 20px; flex-wrap: wrap; }
+  h2 { font-size: clamp(26px, 2.4vw, 36px); }
+  #subject { font-size: 16px; font-weight: 500; color: var(--muted); letter-spacing: -.025em; }
+  .modes { margin-left: auto; border: 1px solid var(--line); border-radius: 10px; background: white; padding: 3px; }
+  .modes button { font-weight: 600; font-size: 14px; padding: 7px 15px; border-radius: 7px; }
+  .modes button[aria-pressed="true"] { color: white; background: var(--ink); }
+  .viewer { overflow: hidden; border-radius: 14px; border: 1px solid var(--line); background: white; }
+  .panels { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 2px; }
+  figure { margin: 0; min-width: 0; }
+  figcaption { color: white; background: #22344c; text-align: center; font-size: 16px; font-weight: 600; padding: 10px; }
+  .face, .eyes, .pose { background-repeat: no-repeat; background-color: #c8bdbe; }
+  .face { aspect-ratio: 1; }
+  .eyes { aspect-ratio: 20/9; margin-top: 2px; }
+  .poses { display: grid; gap: 2px; }
+  .pose { aspect-ratio: 3 / 4; }
+  #fullbody .viewer { overflow: clip; }
+  #bodies.multi figcaption { position: sticky; top: 0; z-index: 1; }
+  #bodies.multi + .transport {
+    position: sticky; bottom: 0; z-index: 2; background: white;
+    border-top: 1px solid var(--line);
+  }
+  #swipe { display: none; }
+  #sheet { display: grid; place-items: center; height: max(330px, calc(100svh - 310px)); background: #eaf0f6; }
+  #sheet img { display: block; max-height: max(330px, calc(100svh - 310px)); max-width: 100%; object-fit: contain; }
+  .transport { padding: 20px 26px 22px; gap: 30px; }
+  .buttons { gap: 5px; }
+  .buttons button { width: 40px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
+  .buttons button:hover { color: var(--accent); }
+  .buttons .play { width: 50px; height: 50px; background: var(--accent); color: white; }
+  .buttons .play:hover { background: #174ac2; }
+  .play::before { content: ""; border: 9px solid transparent; border-right: 0; border-left: 14px solid; margin-left: 4px; }
+  .play[aria-pressed="true"]::before { margin: 0; border: 0; width: 6px; height: 18px; border-inline: 4px solid; }
+  .back::before, .next::before { content: ""; width: 10px; height: 10px; border: solid currentColor; border-width: 0 2px 2px 0; }
+  .back::before { transform: rotate(135deg); }
+  .next::before { transform: rotate(-45deg); }
+  .timeline { flex: 1; min-width: 0; }
+  input[type="range"] {
+    appearance: none; display: block; width: 100%; margin: 0; height: 28px; cursor: pointer;
+    background: linear-gradient(to right, var(--accent) var(--played,0%), var(--line) var(--played,0%)) center / calc(100% - 18px) 5px no-repeat;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    appearance: none; height: 18px; width: 18px; border-radius: 100%; background: var(--accent); box-shadow: 0 0 0 3px white;
+  }
+  input[type="range"]::-moz-range-thumb {
+    height: 18px; width: 18px; border-radius: 100%; background: var(--accent); border: 0;
+  }
+  .marks { position: relative; margin: 0 9px; height: 23px; }
+  .marks button { position: absolute; transform: translateX(-50%); width: min(36px,9%); color: var(--muted); font-size: 14px; }
+  .marks button[aria-current="step"] { color: var(--accent); font-weight: 800; }
+  select { border: 1px solid var(--line); padding: 7px 10px; font-size: 14px; font-weight: 600; background: white; border-radius: 7px; }
+  footer { display: flex; justify-content: space-between; gap: 12px; padding: 14px 1px; font-size: 13px; color: var(--muted); word-break: keep-all; }
+  a { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+  a:hover { text-decoration: underline; }
+  #error { padding: 16px; color: #9a283b; }
+  @media (max-width: 780px) {
+    main { padding-inline: 12px; }
+    header { padding: 14px 0; justify-content: space-between; gap: 6px; }
+    h1 { font-size: 17px; }
+    header a { font-size: 12px; }
+    header span { border: none; padding: 0; font-size: 12px; }
+    .panels { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    #bodies.multi {
+      grid-template-columns: repeat(6, calc((100% - 4px) / 3));
+      overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain;
+    }
+    #bodies.multi figure { scroll-snap-align: start; }
+    #swipe { display: block; font-size: 12px; margin: 0 0 8px; color: var(--muted); }
+    figcaption { padding: 4px; font-size: 13px; }
+    .heading { gap: 9px; padding: 13px 0; }
+    h2 { font-size: 22px; }
+    #subject { font-size: 13px; }
+    .modes button { padding: 5px 9px; font-size: 12px; }
+    .transport { flex-wrap: wrap; gap: 10px; padding: 8px 14px 13px; justify-content: space-between; }
+    .timeline { order: -1; flex: 0 0 100%; }
+    .buttons .play { width: 42px; height: 42px; }
+    .marks button { font-size: 13px; }
+    footer { font-size: 12px; }
+    #sheet, #sheet img { height: auto; max-height: none; }
+    #sheet { min-height: 0; aspect-ratio: 1 / 1.04; }
+    #sheet img { width: 100%; }
+  }
+  @media (max-width: 470px) {
+    #subject, header span { display: none; }
+    #portraits .heading { gap: 6px; }
+    .modes button { padding-inline: 6px; }
+    h2 { font-size: 19px; }
+    #fullbody .heading { flex-direction: column; align-items: stretch; }
+    #angles { margin: 0; }
+    #angles button { flex: 1; padding-inline: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Character comparison</h1><span>GPT-6.3 Astra</span>
+    <a href="#fullbody">Full body ↓</a>
+  </header>
+  <div id="error" role="alert" hidden>Unable to load the images. Keep player.en.html next to the previews-en folder.</div>
+  <section class="player" id="portraits" aria-label="Face, eyes and full preview" tabindex="-1">
+    <div class="heading">
+      <h2 class="round" id="round">Round 0</h2><span id="subject">Initial model</span>
+      <div class="modes" role="group" aria-label="View">
+        <button id="detailMode" aria-pressed="true">Face & eyes</button>
+        <button id="sheetMode" aria-pressed="false">Full preview</button>
+      </div>
+    </div>
+    <div class="viewer">
+      <div class="panels" id="closeups"></div>
+      <div id="sheet" hidden><img id="frame" src="previews-en/00.webp" alt="Round 0 Full preview"></div>
+    </div>
+    <footer>
+      <span id="note"></span>
+      <a class="original" id="original" href="previews-en/00.webp" target="_blank" rel="noopener">Open image ↗</a>
+    </footer>
+  </section>
+
+  <section class="player" id="fullbody" aria-label="Full body" tabindex="-1">
+    <div class="heading">
+      <h2>Full body · <span class="round">Round 0</span></h2>
+      <div class="modes" id="angles" role="group" aria-label="Body view">
+        <button aria-pressed="false">Front</button>
+        <button aria-pressed="false">Side</button>
+        <button aria-pressed="false">Back</button>
+        <button aria-pressed="false">45°</button>
+        <button aria-pressed="true">All</button>
+      </div>
+    </div>
+    <p id="swipe">Swipe horizontally for the other three levels.</p>
+    <div class="viewer">
+      <div class="panels" id="bodies"></div>
+    </div>
+    <footer>
+      <span id="bodyNote"></span>
+      <a class="original" href="previews-en/00.webp" target="_blank" rel="noopener">Open image ↗</a>
+    </footer>
+  </section>
+</main>
+<template id="controls">
+  <div class="transport">
+    <div class="buttons">
+      <button class="back" title="Previous round (←)" aria-label="Previous round"></button>
+      <button class="play" title="Play (Space)" aria-label="Play" aria-pressed="false"></button>
+      <button class="next" title="Next round (→)" aria-label="Next round"></button>
+    </div>
+    <div class="timeline">
+      <input type="range" class="seek" min="0" step="1" value="0" aria-label="Select round">
+      <div class="marks"></div>
+    </div>
+    <select class="speed" aria-label="Playback speed" title="Playback speed">
+      <option value="0.5">0.5×</option><option value="1">1×</option>
+      <option value="2">2×</option><option value="4" selected>4×</option>
+    </select>
+  </div>
+</template>
+<script>
+  const get = id => document.getElementById(id);
+  const levels = ['low', 'mid', 'high', 'xhigh', 'max', 'ultra'];
+  const lastPortrait = 12;
+  const lastBody = 10;
+
+  function preview(index) {
+    return 'previews-en/' + String(index).padStart(2, '0') + '.webp';
+  }
+
+  const images = [];
+  for (const path of ['previews-en/faces.webp', ...Array.from({length: lastPortrait + 1}, (_, n) => preview(n))]) {
+    const image = new Image();
+    image.onerror = () => { get('error').hidden = false; };
+    image.src = path;
+    images.push(image);
+  }
+
+  // Each player owns its position, timer and playback rate.
+  function player(root, last, draw) {
+    root.querySelector('.viewer').append(get('controls').content.cloneNode(true));
+    const seek = root.querySelector('.seek');
+    const play = root.querySelector('.play');
+    const speed = root.querySelector('.speed');
+    const ticks = root.querySelector('.marks');
+    let current = 0;
+    let timer = null;
+    seek.max = last;
+    const marks = Array.from({length: last + 1}, (_, n) => {
+      const button = document.createElement('button');
+      button.textContent = n;
+      button.setAttribute('aria-label', 'Round ' + n);
+      button.style.left = (100 * n / last) + '%';
+      button.onclick = () => goTo(n);
+      ticks.append(button);
+      return button;
+    });
+
+    function show(n) {
+      current = n;
+      seek.value = n;
+      seek.style.setProperty('--played', (100 * n / last) + '%');
+      seek.setAttribute('aria-valuetext', 'Round ' + n);
+      marks.forEach((mark, i) => mark.setAttribute('aria-current', i === n ? 'step' : 'false'));
+      root.querySelector('.round').textContent = 'Round ' + n;
+      root.querySelector('.original').href = preview(n);
+      draw(n);
+    }
+
+    function setPlaying(enabled) {
+      clearInterval(timer);
+      timer = enabled ? setInterval(() => show((current + 1) % (last + 1)), 1500 / Number(speed.value)) : null;
+      const label = enabled ? 'Pause' : 'Play';
+      play.setAttribute('aria-pressed', String(enabled));
+      play.setAttribute('aria-label', label);
+      play.title = label + ' (Space)';
+    }
+
+    function goTo(n) {
+      setPlaying(false);
+      show(Math.max(0, Math.min(last, n)));
+    }
+
+    const step = delta => goTo(current + delta);
+    const toggle = () => setPlaying(timer === null);
+    root.querySelector('.back').onclick = () => step(-1);
+    root.querySelector('.next').onclick = () => step(1);
+    play.onclick = toggle;
+    speed.onchange = () => { if (timer !== null) setPlaying(true); };
+    seek.onpointerdown = () => setPlaying(false);
+    seek.oninput = () => goTo(Number(seek.value));
+    show(0);
+    return {step, toggle, redraw: () => draw(current)};
+  }
+
+  function panel(grid, level) {
+    const figure = document.createElement('figure');
+    const caption = document.createElement('figcaption');
+    caption.textContent = level;
+    figure.append(caption);
+    grid.append(figure);
+    return figure;
+  }
+
+  function tile(parent, name) {
+    const element = document.createElement('div');
+    element.className = name;
+    parent.append(element);
+    return element;
+  }
+
+  // All crops use the comparison sheets embedded in the Markdown report.
+  function crop(element, path, width, height, x, y, w, h) {
+    element.style.backgroundImage = 'url(' + path + ')';
+    element.style.backgroundSize = (width / w * 100) + '% ' + (height / h * 100) + '%';
+    element.style.backgroundPosition = (x / (width - w) * 100) + '% ' + (y / (height - h) * 100) + '%';
+  }
+
+  const sheet = get('sheet');
+  const portraits = levels.map(level => {
+    const figure = panel(get('closeups'), level);
+    return {face: tile(figure, 'face'), eyes: tile(figure, 'eyes')};
+  });
+  const facePlayer = player(get('portraits'), lastPortrait, n => {
+    const closeup = n > lastBody;
+    const subjects = {0: 'Initial model', 11: 'Eye contours', 12: 'Eyes and expression'};
+    get('subject').textContent = subjects[n] || 'Refinement';
+    get('frame').src = preview(n);
+    get('frame').alt = 'Round ' + n + ' full preview';
+    if (sheet.hidden) {
+      const height = 80 + 364 * (lastPortrait + 1);
+      portraits.forEach(({face, eyes}, col) => {
+        const x = 122 + 364 * col;
+        const y = 82 + 364 * n;
+        crop(face, 'previews-en/faces.webp', 2304, height, x, y, 360, 360);
+        if (closeup) {
+          crop(eyes, preview(n), 3780, 978, 158 + 604 * col, 706, 600, 270);
+        } else {
+          crop(eyes, 'previews-en/faces.webp', 2304, height, x + 108, y + 158, 166, 74.7);
+        }
+      });
+      get('note').textContent = closeup ? 'Round ' + n + ' uses a dedicated close-up of the eyes.' : 'Eye detail is enlarged from this round’s portrait.';
+    } else {
+      get('note').textContent = closeup ? 'Face and eye close-ups' : n === 0 ? 'Portrait · Front · Side · Back · 45°' : 'Front · Side · Back · 45°';
+    }
+  });
+
+  function setMode(full) {
+    sheet.hidden = !full;
+    get('closeups').hidden = full;
+    get('sheetMode').setAttribute('aria-pressed', String(full));
+    get('detailMode').setAttribute('aria-pressed', String(!full));
+    facePlayer.redraw();
+  }
+  get('sheetMode').onclick = () => setMode(true);
+  get('detailMode').onclick = () => setMode(false);
+
+  const angles = [...get('angles').querySelectorAll('button')];
+  const directions = angles.slice(0, -1);
+  const bodies = levels.map(level => {
+    const poses = tile(panel(get('bodies'), level), 'poses');
+    return directions.map(button => {
+      const pose = tile(poses, 'pose');
+      pose.setAttribute('role', 'img');
+      pose.setAttribute('aria-label', level + ' full body ' + button.textContent);
+      return pose;
+    });
+  });
+  let angle = directions.length;
+  const bodyPlayer = player(get('fullbody'), lastBody, n => {
+    // Round 0 alone has an extra 384 px portrait with a 2 px border on each side.
+    const offset = n === 0 ? 388 : 0;
+    const all = angle === directions.length;
+    get('bodies').classList.toggle('multi', all);
+    get('swipe').hidden = !all;
+    bodies.forEach((poses, col) => {
+      poses.forEach((pose, row) => {
+        pose.hidden = !all && row !== angle;
+        if (!pose.hidden) {
+          crop(pose, preview(n), 2448, 2144 + offset, 122 + 388 * col, 82 + offset + 516 * row, 384, 512);
+        }
+      });
+    });
+    get('bodyNote').textContent = all ? 'Top to bottom · Front, side, back and 45°' : 'Full-body views cover rounds 0–10.';
+  });
+  angles.forEach((button, i) => {
+    button.onclick = () => {
+      angle = i;
+      angles.forEach((item, j) => item.setAttribute('aria-pressed', String(i === j)));
+      bodyPlayer.redraw();
+    };
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.target.tagName === 'SELECT' || event.altKey || event.ctrlKey || event.metaKey) return;
+    const focused = event.target.closest('.player');
+    const bodyVisible = get('fullbody').getBoundingClientRect().top < innerHeight / 2;
+    const target = (focused ? focused.id === 'fullbody' : bodyVisible) ? bodyPlayer : facePlayer;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      target.step(event.key === 'ArrowLeft' ? -1 : 1);
+    } else if (event.code === 'Space' && event.target.tagName !== 'BUTTON') {
+      event.preventDefault();
+      if (!event.repeat) target.toggle();
+    }
+  });
+</script>
+</body>
+</html>
