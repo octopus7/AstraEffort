@@ -1,0 +1,8 @@
+# Keep new renders, still comparisons, playback copies and timing logs local.
+# Existing tracked storyboards and the story reel retain their Git history.
+/output/
+
+# Working copies and interpreter caches
+*.blend[0-9]*
+*.blend@
+__pycache__/
