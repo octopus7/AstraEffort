@@ -2,7 +2,9 @@
 
 A collection of 3D games and modeling studies made with **Astra 6.2** and **Astra 6.3**.
 
-[Creek village](#creek-village) · [Rust Nature](#rust-nature) · [Astra Arcade](#astra-arcade) · [Princess](#princess) · [Character modeling](#character-modeling)
+**Interactive** · [Creek village](#creek-village) · [Rust Nature](#rust-nature) · [RustCraft](#rustcraft) · [Astra Arcade](#astra-arcade) · [Princess](#princess)
+
+**Modeling studies** · [Character modeling](#character-modeling) · [Character busts](#character-busts) · [Green Payphone](#green-payphone)
 
 ## Creek village
 
@@ -22,6 +24,14 @@ Both Rust builds use the same camera angle. In the 6.3 scene, a timber house ris
 ![Eight models in Rust Nature, including a river oak, poppy field, treasure chest, tea terraces, and a cascade](Astra63/rustnature/docs/selection.png)
 
 Tour previews · [Classic](Astra63/rustnature/docs/reel.png) · [Encore](Astra63/rustnature/docs/encore.png) · [Fields](Astra63/rustnature/docs/fields.png)
+
+### RustCraft
+
+Explore [Tideglass Islands](Astra63/rustcraft/), a first-person voxel sandbox for Windows. Build a bridge from the lantern-lit pier, redirect a waterfall, and map all eight landmarks. Press `L` for English.
+
+![Sunset over a wooden pier, a sailboat, and a striped lighthouse in Tideglass Islands](Astra63/rustcraft/docs/screenshots/23/sunset.png)
+
+[Island tour · 49 s](Astra63/rustcraft/docs/media/tideglass.mp4) · [Gameplay · 42 s](Astra63/rustcraft/docs/media/fieldwork.mp4) · [Lighting and water studies](Astra63/rustcraft/docs/IMPROVEMENTS.md)
 
 ### Astra Arcade
 
@@ -50,3 +60,19 @@ Astra 6.3 modeled the same character independently at six reasoning effort level
 ![Round 12 faces and eyes at low, mid, high, xhigh, max, and ultra effort](Astra63/CharacterModel/previews-en/12.webp)
 
 [Elapsed time](Astra63/CharacterModel/COMPARISON.en.md#renders-and-elapsed-time-by-round) · [Token usage](Astra63/CharacterModel/COMPARISON.en.md#tokens) · [File sizes](Astra63/CharacterModel/COMPARISON.en.md#sizes)
+
+### Character busts
+
+Astra 6.3 built the same bust from scratch in Blender five times at each of six reasoning effort levels. In the [grid of all 30 renders](Astra63/CharacterBust/grid.en.webp), read across to compare effort levels and down to see how the face changed between runs.
+
+![Run 5 with the original reference on the left and six busts from low through ultra on the right](Astra63/CharacterBust/heads-05.en.webp)
+
+[Full comparison](Astra63/CharacterBust/COMPARISON.en.md) · [Variation around the eyes](Astra63/CharacterBust/COMPARISON.en.md#variation-across-fresh-builds) · [Token usage](Astra63/CharacterBust/COMPARISON.en.md#token-usage-by-run)
+
+### Green Payphone
+
+[Green Payphone](Astra63/GreenPayphone/) recreates a weathered push-button phone in Blender. In the [four-second animation](Astra63/GreenPayphone/Renders/GreenPayphone_RoofAndDoorOpening_4s.mp4), the roof lifts and the front panel swings open to reveal the [wiring behind the keypad](Astra63/GreenPayphone/Renders/GreenPayphone_Service.png).
+
+| Exterior · 82-0417 | Inside the case |
+| :---: | :---: |
+| ![Green metal case with chipped paint, a black handset, and a steel cord](Astra63/GreenPayphone/Renders/GreenPayphone_Exterior.png) | ![Twin brass bells and a circuit board beside the coin mechanism](Astra63/GreenPayphone/Renders/GreenPayphone_Mechanism.png) |
