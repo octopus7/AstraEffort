@@ -1,0 +1,1149 @@
+use crate::sound::Cue;
+use glam::{Mat4, Vec3, vec3};
+use std::f32::consts::{PI, TAU};
+
+pub const LIMIT: f32 = 30.0;
+pub const COMBO_WINDOW: f32 = 2.0;
+pub const WAVES: u32 = 3;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Play,
+    Pause,
+    Reward,
+    Victory,
+    Defeat,
+}
+
+#[derive(Default, Clone, Copy)]
+pub struct Input {
+    pub movement: Vec3,
+    pub attack: bool,
+    pub guard: bool,
+    pub dash: bool,
+    pub special: bool,
+    pub jump: bool,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    Goblin,
+    Ogre,
+    Golem,
+}
+impl Kind {
+    pub fn height(self) -> f32 {
+        match self {
+            Self::Goblin => 1.,
+            Self::Ogre => 2.5,
+            Self::Golem => 4.,
+        }
+    }
+    pub fn radius(self) -> f32 {
+        match self {
+            Self::Goblin => 0.36,
+            Self::Ogre => 0.74,
+            Self::Golem => 1.24,
+        }
+    }
+    pub fn windup(self) -> f32 {
+        match self {
+            Self::Goblin => 0.72,
+            Self::Ogre => 1.04,
+            Self::Golem => 1.34,
+        }
+    }
+    pub fn reach(self) -> f32 {
+        match self {
+            Self::Goblin => 1.58,
+            Self::Ogre => 2.45,
+            Self::Golem => 3.45,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Goblin => "고블린",
+            Self::Ogre => "오거",
+            Self::Golem => "바위 거인",
+        }
+    }
+}
+pub fn forward(yaw: f32) -> Vec3 {
+    vec3(yaw.sin(), 0., -yaw.cos())
+}
+pub fn angle(v: Vec3) -> f32 {
+    v.x.atan2(-v.z)
+}
+pub fn planar(v: Vec3) -> Vec3 {
+    vec3(v.x, 0., v.z)
+}
+pub fn turn(a: f32, b: f32, t: f32) -> f32 {
+    a + ((b - a + PI).rem_euclid(TAU) - PI) * t.min(1.)
+}
+pub fn mult(hits: u32) -> f32 {
+    1. + hits.min(25) as f32 * 0.02
+}
+fn timer(dt: f32, v: &mut f32) {
+    *v = (*v - dt).max(0.);
+}
+pub fn ground(x: f32, z: f32) -> f32 {
+    let r = (x * x + z * z).sqrt();
+    let wave = (x * 0.14).sin() * (z * 0.17).cos() + 0.46 * (z * 0.24 + x * 0.07).sin();
+    wave * 0.14
+        + ((r - 30.) * 0.045).clamp(0., 1.) * (2.8 + 2.6 * wave + 1.2 * (x * 0.18 + z * 0.12).sin())
+}
+pub fn floor(p: Vec3) -> Vec3 {
+    vec3(p.x, ground(p.x, p.z), p.z)
+}
+pub fn at(x: f32, z: f32) -> Vec3 {
+    floor(vec3(x, 0., z))
+}
+pub struct Rng(pub u32);
+impl Rng {
+    pub fn value(&mut self) -> f32 {
+        self.0 = self.0.wrapping_mul(1664525).wrapping_add(1013904223);
+        (self.0 >> 8) as f32 / 16777216.
+    }
+    pub fn range(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * self.value()
+    }
+    pub fn dir(&mut self) -> Vec3 {
+        forward(self.value() * TAU)
+    }
+}
+
+#[derive(Clone)]
+pub struct Enemy {
+    pub kind: Kind,
+    pub p: Vec3,
+    pub yaw: f32,
+    pub hp: f32,
+    pub hp_max: f32,
+    pub step: f32,
+    pub run: f32,
+    pub stun: f32,
+    pub flash: f32,
+    pub cool: f32,
+    pub wind: f32,
+    pub recover: f32,
+    pub aim: Vec3,
+    pub throw: bool,
+    pub knock: Vec3,
+    pub dead: f32,
+    pub id: u32,
+}
+impl Enemy {
+    pub fn alive(&self) -> bool {
+        self.hp > 0.
+    }
+    pub fn new(kind: Kind, p: Vec3, id: u32, wave: u32) -> Self {
+        let hp = match kind {
+            Kind::Goblin => 100. + 20. * wave as f32,
+            Kind::Ogre => 370. + 55. * wave as f32,
+            Kind::Golem => 1850.,
+        };
+        Self {
+            kind,
+            p,
+            yaw: PI,
+            hp,
+            hp_max: hp,
+            step: id as f32 * 2.4,
+            run: 0.,
+            stun: 0.,
+            flash: 0.,
+            cool: 0.7 + (id % 6) as f32 * 0.23,
+            wind: 0.,
+            recover: 0.,
+            aim: p,
+            throw: false,
+            knock: Vec3::ZERO,
+            dead: 0.,
+            id,
+        }
+    }
+}
+pub struct Hero {
+    pub p: Vec3,
+    pub vel: Vec3,
+    pub yaw: f32,
+    pub run: f32,
+    pub step: f32,
+    pub max_hp: f32,
+    pub hp: f32,
+    pub swing: f32,
+    pub swing_time: f32,
+    pub stage: usize,
+    pub dealt: bool,
+    pub chain: f32,
+    pub dodge: f32,
+    pub dash_cd: f32,
+    pub ult_cd: f32,
+    pub invuln: f32,
+    pub hurt: f32,
+    pub guard: bool,
+    pub parry: f32,
+    pub counter: f32,
+    pub attack_scale: f32,
+    pub haste: f32,
+    pub level: u32,
+    pub dash_dir: Vec3,
+    pub air: f32,
+}
+impl Hero {
+    fn new() -> Self {
+        Self {
+            p: at(0., 9.),
+            vel: Vec3::ZERO,
+            yaw: 0.,
+            run: 0.,
+            step: 0.,
+            hp: 280.,
+            max_hp: 280.,
+            swing: 0.,
+            swing_time: 1.,
+            stage: 0,
+            dealt: false,
+            chain: 0.,
+            dodge: 0.,
+            dash_cd: 0.,
+            ult_cd: 0.,
+            invuln: 0.,
+            hurt: 0.,
+            guard: false,
+            parry: 0.,
+            counter: 0.,
+            attack_scale: 1.,
+            haste: 1.,
+            level: 1,
+            dash_dir: Vec3::ZERO,
+            air: 0.,
+        }
+    }
+    pub fn progress(&self) -> f32 {
+        1. - self.swing / self.swing_time
+    }
+    pub fn power_cd(&self) -> f32 {
+        5.5 / self.haste
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FxKind {
+    Slash,
+    Lift,
+    Spin,
+    Block,
+    Hit,
+    Dust,
+    Flash,
+    Shard,
+    Heal,
+    Blast,
+}
+pub struct Effect {
+    pub kind: FxKind,
+    pub p: Vec3,
+    pub v: Vec3,
+    pub time: f32,
+    pub life: f32,
+    pub size: f32,
+    pub yaw: f32,
+    pub tint: Vec3,
+}
+pub struct Popup {
+    pub p: Vec3,
+    pub text: String,
+    pub time: f32,
+    pub color: u32,
+    pub big: bool,
+}
+pub struct Boulder {
+    pub from: Vec3,
+    pub to: Vec3,
+    pub age: f32,
+}
+impl Boulder {
+    pub fn pos(&self) -> Vec3 {
+        self.from.lerp(self.to, self.age) + Vec3::Y * (5.8 * (1. - self.age) * self.age * 4.)
+    }
+}
+pub struct Gem {
+    pub p: Vec3,
+    pub vel: Vec3,
+    pub age: f32,
+}
+pub struct Game {
+    pub hero: Hero,
+    pub enemies: Vec<Enemy>,
+    pub fx: Vec<Effect>,
+    pub popups: Vec<Popup>,
+    pub rocks: Vec<Boulder>,
+    pub gems: Vec<Gem>,
+    pub yaw: f32,
+    pub pitch: f32,
+    pub distance: f32,
+    pub time: f32,
+    pub elapsed: f32,
+    pub wave: u32,
+    pub hits: u32,
+    pub best: u32,
+    pub combo: f32,
+    pub kills: u32,
+    pub coins: u32,
+    pub earned: u32,
+    pub mode: Mode,
+    pub started: bool,
+    pub banner: f32,
+    pub shake: f32,
+    pub stop: f32,
+    pub clear_time: f32,
+    pub obstacles: Vec<(Vec3, f32)>,
+    pub cues: Vec<Cue>,
+    rng: Rng,
+    queued: f32,
+    prev_guard: bool,
+    guard_cd: f32,
+    skill_buffer: f32,
+    stored: Input,
+}
+fn constrain(p: &mut Vec3, r: f32, obstacles: &[(Vec3, f32)]) {
+    let mut q = planar(*p).clamp_length_max(LIMIT - r);
+    for &(o, radius) in obstacles {
+        let d = planar(q - o);
+        if d.length_squared() < (radius + r).powi(2) {
+            q += d.normalize_or(Vec3::X) * (radius + r - d.length());
+        }
+    }
+    p.x = q.x;
+    p.z = q.z;
+}
+impl Game {
+    pub fn new(obstacles: Vec<(Vec3, f32)>) -> Self {
+        let mut g = Self {
+            hero: Hero::new(),
+            enemies: vec![],
+            fx: vec![],
+            popups: vec![],
+            rocks: vec![],
+            gems: vec![],
+            yaw: 0.,
+            pitch: 0.095,
+            distance: 5.15,
+            time: 0.,
+            elapsed: 0.,
+            wave: 1,
+            hits: 0,
+            best: 0,
+            combo: 0.,
+            kills: 0,
+            coins: 0,
+            earned: 0,
+            mode: Mode::Play,
+            started: false,
+            banner: 0.,
+            shake: 0.,
+            stop: 0.,
+            clear_time: 0.,
+            obstacles,
+            cues: vec![],
+            rng: Rng(117113),
+            queued: 0.,
+            prev_guard: false,
+            guard_cd: 0.,
+            skill_buffer: 0.,
+            stored: Input::default(),
+        };
+        g.spawn();
+        g
+    }
+    pub fn restart(&mut self) {
+        *self = Self::new(std::mem::take(&mut self.obstacles))
+    }
+    fn spawn(&mut self) {
+        self.enemies.clear();
+        let mut points = Vec::new();
+        if self.wave == 1 {
+            points.extend([
+                (Kind::Goblin, -1.8, 2.4),
+                (Kind::Goblin, 1.55, 1.45),
+                (Kind::Goblin, 4.35, -2.35),
+                (Kind::Goblin, -4.8, -2.8),
+                (Kind::Goblin, -0.2, -4.8),
+                (Kind::Ogre, 1.1, -8.2),
+                (Kind::Goblin, -7.2, -8.7),
+                (Kind::Goblin, 7.5, -9.8),
+            ]);
+        } else {
+            let count = if self.wave == 2 { 11 } else { 8 };
+            for i in 0..count {
+                let a = self.yaw + self.rng.range(-1.57, 1.57);
+                let mut q = planar(self.hero.p) + forward(a) * self.rng.range(9.0, 23.0);
+                if q.length() > LIMIT - 2. {
+                    q = planar(self.hero.p) * 0.52 + self.rng.dir() * 8.;
+                }
+                points.push((if i < 2 { Kind::Ogre } else { Kind::Goblin }, q.x, q.z))
+            }
+            if self.wave == 3 {
+                let q = if planar(self.hero.p).length() > 11. {
+                    -planar(self.hero.p) * 0.32
+                } else {
+                    self.hero.p + forward(self.yaw) * 14.
+                };
+                points.push((Kind::Golem, q.x, q.z));
+                self.yaw = angle(q - self.hero.p);
+            }
+        }
+        for (i, (kind, x, z)) in points.into_iter().enumerate() {
+            let mut p = at(x, z);
+            constrain(&mut p, kind.radius(), &self.obstacles);
+            let mut e = Enemy::new(kind, floor(p), i as u32, self.wave);
+            e.yaw = angle(self.hero.p - p);
+            self.enemies.push(e);
+        }
+    }
+    pub fn reward(&mut self, choice: usize) {
+        if self.mode != Mode::Reward || choice > 2 {
+            return;
+        }
+        match choice {
+            0 => self.hero.attack_scale *= 1.26,
+            1 => self.hero.max_hp += 90.,
+            _ => self.hero.haste *= 1.30,
+        }
+        self.hero.level += 1;
+        self.hero.hp =
+            (self.hero.hp + self.hero.max_hp * 0.36 + if choice == 1 { 90. } else { 0. })
+                .min(self.hero.max_hp);
+        self.hero.ult_cd = 0.;
+        self.hero.dash_cd = 0.;
+        self.wave += 1;
+        self.clear_time = 0.;
+        self.mode = Mode::Play;
+        self.banner = 2.2;
+        self.spawn();
+        self.cues.push(Cue::Level);
+    }
+    pub fn camera(&self, aspect: f32) -> (Mat4, Vec3) {
+        let p = self.hero.p;
+        let boss = self
+            .enemies
+            .iter()
+            .find(|e| e.alive() && e.kind == Kind::Golem)
+            .map_or(0., |e| {
+                ((11. - planar(e.p - p).length()) / 7.).clamp(0., 1.)
+            });
+        let height = ground(p.x, p.z) + 1.09 + self.hero.air * 0.57 + boss * 0.52;
+        let pulse = self.shake;
+        let focus = vec3(p.x, height, p.z)
+            + vec3((self.time * 127.).cos(), (self.time * 165.).sin(), 0.) * pulse;
+        let dir = forward(self.yaw) * self.pitch.cos() - Vec3::Y * self.pitch.sin();
+        let mut eye = focus - dir * (self.distance + self.hero.air * 0.32 + boss * 1.28);
+        for (o, r) in &self.obstacles {
+            let q = planar(*o - focus);
+            let back = -forward(self.yaw);
+            let along = q.dot(back);
+            let side = (q - back * along).length();
+            if along > 0. && along < planar(eye - focus).length() + r && side < *r + 0.12 {
+                eye = focus - dir * (along - (r + 0.14)).max(1.45);
+            }
+        }
+        eye.y = eye.y.max(ground(eye.x, eye.z) + 0.27);
+        let vp =
+            glam::camera::rh::proj::directx::perspective(50_f32.to_radians(), aspect, 0.055, 230.)
+                * glam::camera::rh::view::look_at_mat4(eye, focus, Vec3::Y);
+        (vp, eye)
+    }
+    pub fn alive(&self) -> usize {
+        self.enemies.iter().filter(|e| e.alive()).count()
+    }
+    fn effect(&mut self, kind: FxKind, p: Vec3, size: f32, yaw: f32, tint: Vec3, life: f32) {
+        self.fx.push(Effect {
+            kind,
+            p,
+            v: Vec3::ZERO,
+            time: 0.,
+            life,
+            size,
+            yaw,
+            tint,
+        });
+    }
+    fn sparks(&mut self, p: Vec3, tint: Vec3, n: usize) {
+        for _ in 0..n {
+            let v =
+                (self.rng.dir() + Vec3::Y * self.rng.range(-0.55, 1.4)) * self.rng.range(2., 9.);
+            self.fx.push(Effect {
+                kind: FxKind::Shard,
+                p,
+                v,
+                time: 0.,
+                life: self.rng.range(0.15, 0.4),
+                size: self.rng.range(0.04, 0.125),
+                yaw: 0.,
+                tint,
+            });
+        }
+    }
+    fn popup(&mut self, p: Vec3, text: String, color: u32, big: bool) {
+        self.popups.push(Popup {
+            p,
+            text,
+            time: 0.,
+            color,
+            big,
+        })
+    }
+    fn begin_attack(&mut self, special: bool, desired: Vec3) {
+        let h = &mut self.hero;
+        let dir = if desired.length_squared() > 0.1 {
+            desired
+        } else {
+            forward(self.yaw)
+        };
+        let mut score = f32::INFINITY;
+        let mut aim = dir;
+        for e in self.enemies.iter().filter(|e| e.alive()) {
+            let d = planar(e.p - h.p);
+            let dist = d.length();
+            let s = dist - 1.2 * d.normalize_or_zero().dot(dir);
+            if dist < 5.1 + e.kind.radius() && s < score {
+                score = s;
+                aim = d.normalize_or(dir)
+            }
+        }
+        h.yaw = angle(aim);
+        h.guard = false;
+        h.stage = if special {
+            4
+        } else if h.chain > 0. && h.stage < 4 {
+            (h.stage + 1) % 4
+        } else {
+            0
+        };
+        h.swing_time = [0.36, 0.38, 0.45, 0.47, 0.68][h.stage] / h.haste.sqrt();
+        h.swing = h.swing_time;
+        h.dealt = false;
+        h.chain = h.swing + 0.6;
+        if special {
+            h.ult_cd = h.power_cd();
+            h.invuln = 0.57;
+            self.cues.push(Cue::Magic)
+        } else {
+            self.cues.push(Cue::Swing)
+        }
+        self.queued = 0.;
+    }
+    fn strike(&mut self, counter: bool) {
+        let h = &self.hero;
+        let stage = if counter { 5 } else { h.stage };
+        let p = h.p;
+        let yaw = h.yaw;
+        let reach = [2.15, 2.4, 2.26, 2.85, 5.8, 4.3][stage];
+        let tint = if stage >= 4 {
+            vec3(0.2, 0.96, 1.)
+        } else {
+            vec3(1., 0.78, 0.17)
+        };
+        let kind = match stage {
+            2 => FxKind::Lift,
+            3..=5 => FxKind::Spin,
+            _ => FxKind::Slash,
+        };
+        self.effect(
+            kind,
+            p + Vec3::Y * 0.79,
+            if stage == 1 { -reach } else { reach },
+            yaw,
+            tint,
+            if stage >= 4 { 0.53 } else { 0.28 },
+        );
+        if stage >= 4 {
+            self.effect(FxKind::Blast, p + Vec3::Y * 0.12, reach, yaw, tint, 0.43)
+        }
+        let mut hit = false;
+        for i in 0..self.enemies.len() {
+            let e = &self.enemies[i];
+            let d = planar(e.p - p);
+            let l = d.length();
+            let dir = d.normalize_or(forward(yaw));
+            if !e.alive()
+                || l > reach + e.kind.radius()
+                || (stage < 3 && dir.dot(forward(yaw)) < 0.01 && l > 1.1)
+                || p.y > e.p.y + e.kind.height() + 1.2
+                || e.p.y > p.y + 2.6
+            {
+                continue;
+            }
+            hit = true;
+            self.hits += 1;
+            self.best = self.best.max(self.hits);
+            self.combo = COMBO_WINDOW;
+            let dmg = ([38., 43., 52., 72., 143., 115.][stage]
+                * self.hero.attack_scale
+                * mult(self.hits)
+                * self.rng.range(0.93, 1.07))
+            .round();
+            let pop = e.p + Vec3::Y * (e.kind.height() * 0.77).min(2.5);
+            let mass: f32 = match e.kind {
+                Kind::Goblin => 1.,
+                Kind::Ogre => 0.61,
+                Kind::Golem => 0.,
+            };
+            let e = &mut self.enemies[i];
+            e.hp -= dmg;
+            e.flash = 0.14;
+            if mass > 0. && (e.wind == 0. || stage >= 2 || e.kind == Kind::Goblin) {
+                e.stun = if stage >= 2 { 0.6 } else { 0.32 };
+                e.cool = e.cool.max(0.36);
+                e.wind = 0.;
+            }
+            let launch = if stage == 2 {
+                8.4 * mass.sqrt()
+            } else if stage >= 3 {
+                3.7 * mass
+            } else {
+                0.
+            };
+            e.knock =
+                dir * [2.2, 2.4, 2., 9., 13., 10.][stage] * mass + Vec3::Y * launch.max(e.knock.y);
+            if !e.alive() {
+                self.kills += 1;
+                e.dead = 0.001;
+                if mass > 0. {
+                    e.knock = dir * 7. + Vec3::Y * 4.7;
+                }
+                let count = match e.kind {
+                    Kind::Golem => 8,
+                    Kind::Ogre => 3,
+                    Kind::Goblin => 1,
+                };
+                self.earned += count;
+                for _ in 0..count {
+                    self.gems.push(Gem {
+                        p: pop,
+                        vel: self.rng.dir() * 2.3 + Vec3::Y * self.rng.range(2., 4.),
+                        age: 0.,
+                    })
+                }
+            }
+            self.popup(
+                pop + Vec3::Y * 0.44,
+                format!("{}", dmg as i32),
+                if stage >= 4 { 0x73ffeb } else { 0xfff9df },
+                stage >= 3,
+            );
+            self.effect(
+                FxKind::Hit,
+                pop,
+                if stage >= 3 { 1.5 } else { 1. },
+                yaw,
+                tint,
+                0.19,
+            );
+            self.sparks(pop, tint, if stage >= 3 { 14 } else { 8 });
+        }
+        if hit {
+            self.shake = if stage >= 3 { 0.064 } else { 0.032 };
+            self.stop = if stage >= 3 { 0.052 } else { 0.029 };
+            if stage == 2 && self.hero.air < 0.25 {
+                self.hero.vel.y = 7.65;
+            }
+            self.cues.push(Cue::Hit)
+        }
+    }
+    fn damage(&mut self, dmg: f32, src: Vec3) {
+        if self.hero.invuln > 0. || self.hero.hp <= 0. {
+            return;
+        }
+        let p = self.hero.p;
+        if self.hero.guard && self.hero.parry > 0. {
+            self.hero.counter = 0.45;
+            self.hero.invuln = 0.78;
+            self.hero.yaw = angle(src - p);
+            self.effect(
+                FxKind::Block,
+                p + Vec3::Y,
+                1.7,
+                self.hero.yaw,
+                vec3(0.1, 1., 0.88),
+                0.46,
+            );
+            self.popup(p + Vec3::Y * 1.7, "Perfect!".into(), 0x86fff6, true);
+            self.strike(true);
+            self.cues.push(Cue::Parry);
+            return;
+        }
+        let block = self.hero.guard;
+        let loss = if block { (dmg * 0.17).round() } else { dmg };
+        self.hero.hp = (self.hero.hp - loss).max(0.);
+        self.hero.invuln = 0.67;
+        self.hero.hurt = if block { 0.1 } else { 0.32 };
+        self.hero.vel += planar(p - src).normalize_or_zero() * if block { 2. } else { 7. };
+        if !block {
+            self.hero.swing = 0.;
+            self.hero.chain = 0.;
+            self.hero.guard = false
+        }
+        self.shake = if block { 0.02 } else { 0.08 };
+        self.popup(
+            p + Vec3::Y * 1.34,
+            format!("-{}", loss as u32),
+            if block { 0x90eaff } else { 0xff8879 },
+            true,
+        );
+        self.cues.push(if block { Cue::Parry } else { Cue::Hurt });
+    }
+    fn move_hero(&mut self, input: Input, dt: f32) {
+        let dir = planar(input.movement).clamp_length_max(1.);
+        let h = &mut self.hero;
+        for t in [
+            &mut h.swing,
+            &mut h.invuln,
+            &mut h.hurt,
+            &mut h.dodge,
+            &mut h.dash_cd,
+            &mut h.ult_cd,
+            &mut h.parry,
+            &mut h.counter,
+            &mut h.chain,
+            &mut self.guard_cd,
+            &mut self.queued,
+        ] {
+            timer(dt, t)
+        }
+        timer(dt, &mut self.skill_buffer);
+        if input.special && h.ult_cd < 0.28 {
+            self.skill_buffer = 0.64
+        }
+        if input.attack {
+            self.queued = 0.17
+        }
+        if input.dash && h.dash_cd == 0. {
+            h.dash_dir = dir.normalize_or(forward(self.yaw));
+            h.dodge = 0.29;
+            h.dash_cd = 1.15 / h.haste;
+            h.invuln = 0.34;
+            h.swing = 0.;
+            h.hurt = 0.;
+            h.yaw = angle(h.dash_dir);
+            self.cues.push(Cue::Dash)
+        }
+        if input.jump && h.air < 0.01 && h.vel.y <= 0. && h.hurt < 0.1 {
+            h.vel.y = 8.;
+            self.cues.push(Cue::Dash)
+        }
+        let can = h.hurt < 0.09 && h.dodge == 0. && h.swing == 0. && h.counter < 0.2;
+        h.guard = input.guard && can;
+        if h.guard && !self.prev_guard && self.guard_cd == 0. {
+            h.parry = 0.29;
+            self.guard_cd = 0.62
+        }
+        self.prev_guard = h.guard;
+        if can && !h.guard && ((self.skill_buffer > 0. && h.ult_cd == 0.) || self.queued > 0.) {
+            let skill = self.skill_buffer > 0. && self.hero.ult_cd == 0.;
+            if skill {
+                self.skill_buffer = 0.
+            }
+            self.begin_attack(skill, dir)
+        }
+        let h = &mut self.hero;
+        let walking = h.swing == 0. && h.dodge == 0. && h.hurt < 0.11;
+        if walking && (dir.length_squared() > 0.1 || h.guard) {
+            h.yaw = turn(h.yaw, if h.guard { self.yaw } else { angle(dir) }, dt * 18.);
+        }
+        let s = if h.guard {
+            2.6
+        } else if !walking {
+            0.9
+        } else {
+            6.25
+        };
+        let desired = if h.dodge > 0. {
+            h.dash_dir * 15.5
+        } else if h.swing > 0. && h.progress() < 0.38 && h.stage != 4 {
+            forward(h.yaw) * 4.7
+        } else {
+            dir * s
+        };
+        h.vel += (desired - planar(h.vel)) * (dt * if h.dodge > 0. { 48. } else { 14. }).min(1.);
+        h.vel.y -= 21. * dt;
+        h.p += h.vel * dt;
+        constrain(&mut h.p, 0.28, &self.obstacles);
+        let y = ground(h.p.x, h.p.z);
+        if h.p.y <= y {
+            h.p.y = y;
+            h.vel.y = 0.
+        }
+        h.air = (h.p.y - y).max(0.);
+        h.run += ((planar(h.vel).length() / 6.25).min(1.) - h.run) * (dt * 16.).min(1.);
+        h.step += dt * (5. + h.run * 9.);
+        if h.swing > 0. && !h.dealt && h.progress() >= 0.31 {
+            h.dealt = true;
+            self.strike(false);
+        }
+    }
+    fn enemies_step(&mut self, dt: f32) {
+        let p = self.hero.p;
+        let mut impacts = vec![];
+        let mut vanished = vec![];
+        let mut windups = self
+            .enemies
+            .iter()
+            .filter(|e| e.alive() && e.wind > 0.)
+            .count();
+        for e in &mut self.enemies {
+            for t in [&mut e.stun, &mut e.cool, &mut e.flash, &mut e.recover] {
+                timer(dt, t)
+            }
+            e.knock.y -= 21. * dt;
+            e.p += e.knock * dt;
+            e.knock -= planar(e.knock) * (dt * 6.).min(1.);
+            if e.p.y < ground(e.p.x, e.p.z) {
+                e.p = floor(e.p);
+                e.knock.y = 0.;
+            }
+            if !e.alive() {
+                if e.dead < 0.46 && e.dead + dt >= 0.46 {
+                    vanished.push(e.p + Vec3::Y * 0.48)
+                }
+                e.dead += dt;
+                continue;
+            }
+            let d = planar(p - e.p);
+            let l = d.length();
+            let dir = d.normalize_or(Vec3::Z);
+            let mut speed = 0.;
+            if e.stun <= 0. {
+                if e.wind > 0. {
+                    timer(dt, &mut e.wind);
+                    if e.wind == 0. {
+                        e.recover = 0.45;
+                        e.cool = if e.kind == Kind::Golem {
+                            2.1
+                        } else {
+                            1.35 + (e.id % 5) as f32 * 0.18
+                        };
+                        if e.throw {
+                            self.rocks.push(Boulder {
+                                from: e.p + Vec3::Y * 4.2 + forward(e.yaw),
+                                to: e.aim,
+                                age: 0.,
+                            });
+                            self.cues.push(Cue::Swing)
+                        } else {
+                            let dmg = match e.kind {
+                                Kind::Goblin => 22.,
+                                Kind::Ogre => 43.,
+                                Kind::Golem => 64.,
+                            };
+                            if l < e.kind.reach() + 0.36
+                                && self.hero.air < e.kind.height() * 0.75 + 0.45
+                                && dir.dot(forward(e.yaw)) > 0.16
+                            {
+                                impacts.push((dmg, e.p));
+                            }
+                        }
+                    }
+                } else if e.recover <= 0. {
+                    e.yaw = turn(e.yaw, angle(dir), dt * 7.);
+                    let throw = e.kind == Kind::Golem && l > 4.;
+                    if (l < e.kind.reach() || throw)
+                        && e.cool <= 0.
+                        && (windups < 3 || e.kind == Kind::Golem)
+                    {
+                        e.wind = e.kind.windup();
+                        e.yaw = angle(dir);
+                        e.aim = floor(p);
+                        e.throw = throw;
+                        windups += 1;
+                    } else if l > e.kind.reach() * 0.79 {
+                        speed = match e.kind {
+                            Kind::Goblin => 2.95 + 0.24 * (e.id % 4) as f32,
+                            Kind::Ogre => 2.22,
+                            Kind::Golem => 1.76,
+                        };
+                        let side = vec3(dir.z, 0., -dir.x);
+                        let mut lateral =
+                            side * ((self.time * 1.4 + e.id as f32 * 5.).sin() * 0.22);
+                        for &(center, radius) in &self.obstacles {
+                            let offset = planar(center - e.p);
+                            let along = offset.dot(dir);
+                            let cross = offset.dot(side);
+                            if along > 0.
+                                && along < l
+                                && along < radius + e.kind.radius() + 1.1
+                                && cross.abs() < radius + e.kind.radius() + 0.15
+                            {
+                                lateral -= side * cross.signum() * 1.35;
+                            }
+                        }
+                        e.p += (dir + lateral) * dt * speed;
+                    }
+                }
+            }
+            e.run += ((speed / 2.8).min(1.) - e.run) * (dt * 12.).min(1.);
+            e.step += dt * (3.8 + 6.5 * e.run) * if e.kind == Kind::Goblin { 1.38 } else { 0.72 };
+            if l < e.kind.radius() + 0.34 {
+                e.p -= dir * (e.kind.radius() + 0.34 - l).min(0.20)
+            }
+        }
+        for i in 0..self.enemies.len() {
+            let (before, after) = self.enemies.split_at_mut(i);
+            let a = &mut after[0];
+            if !a.alive() {
+                continue;
+            }
+            for b in before.iter_mut().filter(|e| e.alive()) {
+                let delta = planar(a.p - b.p);
+                let gap = a.kind.radius() + b.kind.radius() + 0.13;
+                if delta.length_squared() < gap * gap {
+                    let q = delta.normalize_or(Vec3::X) * (gap - delta.length()) * 0.5;
+                    a.p += q;
+                    b.p -= q;
+                }
+            }
+        }
+        for e in &mut self.enemies {
+            constrain(&mut e.p, e.kind.radius(), &self.obstacles);
+            e.p.y = e.p.y.max(ground(e.p.x, e.p.z));
+        }
+        self.enemies.retain(|e| e.dead < 0.58);
+        for v in vanished {
+            self.effect(FxKind::Flash, v, 1.35, 0., vec3(0.08, 0.69, 1.), 0.44);
+            self.sparks(v, vec3(0.22, 0.8, 1.), 8);
+        }
+        for (dmg, src) in impacts {
+            self.damage(dmg, src)
+        }
+        let mut landings = vec![];
+        for rock in &mut self.rocks {
+            rock.age += dt * 0.86;
+            if rock.age >= 1. {
+                landings.push(rock.to)
+            }
+        }
+        self.rocks.retain(|r| r.age < 1.);
+        for q in landings {
+            self.shake = 0.12;
+            self.cues.push(Cue::Boom);
+            self.effect(FxKind::Dust, q, 3.55, 0., vec3(0.79, 0.73, 0.64), 0.67);
+            self.sparks(q + Vec3::Y * 0.4, vec3(0.92, 0.79, 0.54), 24);
+            if planar(q - p).length() < 3.3 && self.hero.air < 1.4 {
+                self.damage(65., q)
+            }
+            for e in &mut self.enemies {
+                if e.kind != Kind::Golem && e.alive() && planar(e.p - q).length() < 4. {
+                    e.knock = planar(e.p - q).normalize_or(Vec3::Z) * 10. + Vec3::Y * 7.;
+                    e.flash = 0.18;
+                    e.stun = 0.75;
+                    e.wind = 0.;
+                    e.hp = (e.hp - 90.).max(1.);
+                }
+            }
+        }
+    }
+    pub fn tick(&mut self, input: Input, dt: f32) {
+        if self.mode != Mode::Play {
+            return;
+        }
+        self.stored.attack |= input.attack;
+        self.stored.dash |= input.dash;
+        self.stored.special |= input.special;
+        self.stored.jump |= input.jump;
+        self.stored.guard |= input.guard;
+        self.stored.movement = input.movement;
+        if self.stop > 0. {
+            timer(dt, &mut self.stop);
+            return;
+        }
+        let input = std::mem::take(&mut self.stored);
+        self.time += dt;
+        if !self.started {
+            if input.movement == Vec3::ZERO
+                && !(input.attack || input.guard || input.jump || input.special || input.dash)
+            {
+                return;
+            }
+            self.started = true;
+            self.banner = 1.85;
+        }
+        self.elapsed += dt;
+        self.shake *= (-19. * dt).exp();
+        timer(dt, &mut self.banner);
+        timer(dt, &mut self.combo);
+        if self.combo == 0. {
+            self.hits = 0
+        }
+        for e in &mut self.fx {
+            e.time += dt;
+            e.p += e.v * dt;
+            e.v.y -= dt * if e.kind == FxKind::Shard { 7. } else { 0. };
+        }
+        self.fx.retain(|e| e.time < e.life);
+        for p in &mut self.popups {
+            p.time += dt;
+            p.p.y += dt * 1.15;
+        }
+        self.popups.retain(|p| p.time < 0.78);
+        self.move_hero(input, dt);
+        self.enemies_step(dt);
+        if self.hero.hp <= 0. {
+            self.mode = Mode::Defeat;
+            self.cues.push(Cue::Lose);
+            return;
+        }
+        let mut gain = 0;
+        self.gems.retain_mut(|g| {
+            g.age += dt;
+            let d = self.hero.p + Vec3::Y * 0.75 - g.p;
+            if g.age > 0.34 {
+                g.vel = d.normalize_or_zero() * (7. + g.age * 14.);
+                if d.length() < 0.42 || g.age > 2.0 {
+                    gain += 1;
+                    return false;
+                }
+            } else {
+                g.vel.y -= dt * 13.;
+            }
+            g.p += g.vel * dt;
+            true
+        });
+        if gain > 0 {
+            self.coins += gain;
+            self.hero.hp = (self.hero.hp + gain as f32 * 3.).min(self.hero.max_hp);
+            self.cues.push(Cue::Gem);
+            self.effect(
+                FxKind::Heal,
+                self.hero.p,
+                0.65,
+                0.,
+                vec3(0.14, 1., 0.75),
+                0.36,
+            );
+        }
+        if self.alive() == 0 && self.rocks.is_empty() {
+            self.clear_time += dt;
+            if self.clear_time > 1.3 && self.gems.is_empty() {
+                self.mode = if self.wave == WAVES {
+                    Mode::Victory
+                } else {
+                    Mode::Reward
+                };
+                self.cues.push(Cue::Level);
+                self.hits = 0;
+                self.combo = 0.;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::STEP;
+
+    fn duel() -> Game {
+        let mut g = Game::new(vec![]);
+        g.started = true;
+        g.enemies = vec![Enemy::new(Kind::Ogre, at(0., 7.5), 0, 1)];
+        g
+    }
+
+    #[test]
+    fn combo_expires_after_two_seconds_and_bonus_caps_at_25_hits() {
+        let mut g = duel();
+        g.hits = 25;
+        g.strike(false);
+        assert_eq!(g.hits, 26);
+        assert_eq!(mult(g.hits), 1.5);
+        assert_eq!(mult(1), 1.02);
+        g.enemies[0].p = at(0., -20.);
+        while g.stop > 0. {
+            g.tick(Input::default(), STEP)
+        }
+        for _ in 0..239 {
+            g.tick(Input::default(), STEP)
+        }
+        assert_eq!(g.hits, 26);
+        for _ in 0..2 {
+            g.tick(Input::default(), STEP)
+        }
+        assert_eq!((g.hits, g.best), (0, 26));
+    }
+
+    #[test]
+    fn timed_guard_counters_held_guard_reduces_damage_and_dodge_evades() {
+        let guard = Input {
+            guard: true,
+            ..Input::default()
+        };
+        let mut g = duel();
+        g.tick(guard, STEP);
+        g.damage(100., g.enemies[0].p);
+        assert_eq!(g.hero.hp, g.hero.max_hp);
+        assert!(g.hero.counter > 0. && g.enemies[0].hp < g.enemies[0].hp_max);
+        let mut g = duel();
+        for _ in 0..40 {
+            g.tick(guard, STEP)
+        }
+        g.damage(100., g.enemies[0].p);
+        assert_eq!(g.hero.hp, g.hero.max_hp - 17.);
+        let mut g = duel();
+        g.tick(
+            Input {
+                dash: true,
+                ..Input::default()
+            },
+            STEP,
+        );
+        g.damage(100., g.enemies[0].p);
+        assert_eq!(g.hero.hp, g.hero.max_hp);
+        assert_eq!(g.hero.counter, 0.);
+    }
+
+    #[test]
+    fn skill_pressed_during_hit_stop_takes_priority_over_held_attack() {
+        let mut g = duel();
+        let held = Input {
+            attack: true,
+            ..Input::default()
+        };
+        for _ in 0..20 {
+            g.tick(held, STEP);
+            if g.stop > 0. {
+                break;
+            }
+        }
+        assert!(g.stop > 0.);
+        g.tick(
+            Input {
+                special: true,
+                ..held
+            },
+            STEP,
+        );
+        for _ in 0..40 {
+            g.tick(held, STEP)
+        }
+        assert_eq!(g.hero.stage, 4);
+        assert!(g.hero.ult_cd > 0.);
+    }
+
+    #[test]
+    fn crystal_cannot_revive_a_defeated_hero() {
+        let mut g = duel();
+        g.hero.hp = 1.;
+        g.rocks.push(Boulder {
+            from: g.hero.p,
+            to: g.hero.p,
+            age: 0.999,
+        });
+        g.gems.push(Gem {
+            p: g.hero.p + Vec3::Y * 0.75,
+            vel: Vec3::ZERO,
+            age: 0.5,
+        });
+        g.tick(Input::default(), STEP);
+        assert_eq!(g.mode, Mode::Defeat);
+        assert_eq!(g.hero.hp, 0.);
+    }
+}
