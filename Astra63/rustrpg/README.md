@@ -4,9 +4,11 @@
 
 ## 시작하기
 
-Windows에서 `dist\Azureleaf.exe`를 더블 클릭한다. 이동하거나 전투 동작을 입력하면 전투가 시작된다. 적에게 다가가서 마우스 왼쪽 버튼을 길게 눌러 보자. 적이 등 뒤로 넘어가면 `Tab`으로 가장 가까운 적이 보이도록 시점을 돌릴 수 있다.
+Windows에서 `dist\Azureleaf.exe`를 더블 클릭한다. 처음 실행하면 Windows 표시 언어에 맞춰 English, 한국어, 日本語 중 하나에 포커스가 놓인다. 기본값과 미지원 언어의 대체 언어는 영어다. 방향키, 숫자 1~3 또는 클릭으로 선택하고 Enter나 확인 버튼을 누른다. 선택한 언어는 `%LOCALAPPDATA%\Azureleaf\language.txt`에 저장된다. 이후에는 언어 선택을 건너뛰며 F7을 누르면 다시 변경할 수 있다. 저장할 수 없으면 안내를 확인한 뒤 이번 실행에만 적용할 수 있다.
 
-실행 파일에는 3D 모델과 셰이더가 들어 있다. 음악과 효과음은 실행 중에 합성한다. DirectX 12 또는 Vulkan을 지원하는 GPU와 Windows의 맑은 고딕 글꼴이 필요하다. 기본 창 크기는 1440×810이다.
+이동하거나 전투 동작을 입력하면 전투가 시작된다. 적에게 다가가서 마우스 왼쪽 버튼을 길게 눌러 보자. 적이 등 뒤로 넘어가면 `Tab`으로 가장 가까운 적이 보이도록 시점을 돌릴 수 있다.
+
+실행 파일에는 3D 모델과 셰이더가 들어 있다. 음악과 효과음은 실행 중에 합성한다. DirectX 12 또는 Vulkan을 지원하는 GPU가 필요하다. 세 언어에 쓰는 글자는 [Noto Sans CJK에서 추린 글꼴](assets/fonts/OFL.txt)로 내장한다. 번역에 글자를 추가하면 `fonttools[woff]` 환경에서 `python tools/fonts/subset.py "Noto Sans CJK Regular.woff2"`로 글꼴을 갱신한다. 기본 창 크기는 1440×810이다.
 
 | 동작 | 조작 |
 |---|---|
@@ -19,15 +21,38 @@ Windows에서 `dist\Azureleaf.exe`를 더블 클릭한다. 이동하거나 전�
 | 바람 폭발 | E |
 | 전투 사이 축복 선택 | 1, 2, 3 또는 카드 클릭 |
 | 도움말, 화면 표시, 소리 전환 | F1, F2, M |
+| 날씨 순환, 시간대 순환 | F3, F4 |
+| 하늘 자동 12배속 전환 | F5 |
+| 하늘 설정 열기와 닫기 | F6 |
+| 언어 선택 및 변경 | F7, 변경 취소는 Esc |
 | 일시 정지와 마우스 해제, 계속하기 | Esc |
 | 다시 시작, 종료 | 일시 정지나 결과 화면에서 R, Q |
+
+## 날씨와 시간
+
+시작 화면에서 바로 **F6**을 누르면 전투를 멈춘 채 배경을 바꿀 수 있다. 예를 들어 **비**를 누르고 시간 막대를 **22시**로 옮기면 성벽의 창이 밝아지고 빗소리가 커진다. **맑음**으로 바꿔도 바닥의 물기는 한동안 남는다. 설정을 닫으면 같은 위치에서 전투가 이어진다.
+
+| 하늘 설정에서 할 일 | 조작 |
+|---|---|
+| 날씨 선택 | 자동 날씨, 맑음, 구름, 비, 안개, 눈 중 하나를 클릭 |
+| 시각 고정 | 24시간 막대에 마우스를 올려 시각을 미리 보고 클릭 또는 드래그 |
+| 시각 미세 조절 | 좌우 방향키 또는 휠로 5분씩, Shift와 좌우 방향키로 1분씩 |
+| 시간 속도 선택 | 고정, 자동, 12배속 중 하나를 클릭 |
+| 주변 둘러보기 | A와 D로 좌우 회전, W와 S로 위아래 조절 |
+| 적용한 상태로 돌아가기 | F6, Enter, Esc 또는 닫기 버튼 |
+
+- 오른쪽 위 시계는 오전 9시 24분부터 움직인다. 기본 속도에서 현실의 30초가 게임의 한 시간이며 하루가 12분이다. 왼쪽 위 전투 시간은 첫 동작을 입력한 뒤부터 따로 잰다.
+- 자동 날씨는 한 구간을 36초로 두고 마지막 12초 동안 다음 날씨로 넘어간다. 땅에 남은 물기와 쌓인 눈은 천천히 사라진다. 맑을 때는 새와 밤의 반딧불을, 눈밭에서는 발자국을 볼 수 있다.
+- F3은 자동에서 시작해 구름 → 비 → 안개 → 눈 → 맑음 → 자동 순으로 바뀐다. F4는 한낮 → 노을 → 밤 → 새벽 → 자동 순이다. 막대로 고정한 시각에서 F4를 누르면 자동으로 돌아간다.
+- **F5**로 가속을 켜면 날씨와 시간을 모두 자동으로 바꿔 1분에 하루가 지난다. 다시 누르면 기본 속도로 돌아간다. 선택한 날씨를 유지하며 시간을 빠르게 보려면 **F6**에서 12배속을 누른다. 전투 속도는 그대로다.
+- 일반 일시 정지, 축복 선택, 결과 화면에서는 하늘도 멈춘다. R로 다시 시작하면 현재 하늘과 설정을 유지한다. 프로그램을 종료하면 초기화된다.
 
 ## 전투 요령
 
 - 세 번째 타격으로 작은 적을 띄우고 네 번째 회전 공격으로 주변을 쓸어낸다. 마지막 타격 후 2초 안에 다시 맞히면 연속 타격이 이어진다. 한 번 맞힐 때마다 피해 배율이 0.02씩 올라가고 25타부터는 1.50배가 유지된다.
-- 공격을 받기 직전 0.29초 안에 방어를 시작하면 피해 없이 반격한다. 방어를 계속 유지하면 받는 피해가 약 17%로 줄어든다. 거인이 던지는 바위는 바닥의 붉은 원을 보고 피한다.
+- 공격을 받기 직전 0.29초 안에 방어를 시작하면 피해 없이 반격한다. 방어를 계속 유지하면 받는 피해가 약 17%로 줄어든다. 바닥의 붉은 부채꼴은 적의 공격 범위다. 거인이 던지는 바위의 낙하 지점에는 붉은 원이 나타난다.
 - 쓰러진 적이 남긴 파란 결정은 자동으로 모이며 하나에 체력을 3 회복한다. 첫 두 전투를 마치면 용기, 생명, 바람 중 하나를 골라 공격력, 최대 체력, 동작 속도와 기술 재사용 시간을 강화한다.
-- 한 판 안에서만 레벨과 축복을 유지한다. 현재 버전에는 저장 기능이나 다른 지역이 없다. 캐릭터는 관절별로 움직이며 표정은 고정되어 있다.
+- 한 판 안에서만 레벨과 축복을 유지한다. 현재 버전에는 저장 기능이나 다른 지역이 없다. 소녀의 눈 깜박임과 달릴 때의 발 디딤, 옷자락의 바람 반응은 게임 안에서 계산한다.
 
 ## 소스에서 실행하기
 
@@ -55,16 +80,30 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 cargo run --locked -- --smoke
 cargo run --locked -- --capture target/captures
-cargo run --locked -- --record target/recording-01
+cargo run --locked -- --capture target/sky settings midday_sky sunset_sky night_sky rain_sky snow_sky mist_sky
+cargo run --locked -- --record target/recording-01 1920
+cargo run --locked -- --weather-film target/recording-02 1920
+cargo run --locked -- --weather-battle target/recording-03 1920
+cargo run --release --locked -- --benchmark target/battle-01.csv 1920
+cargo test --locked capture::sky_resizes -- --ignored --nocapture
+cargo test --release --locked capture::weather_cost -- --ignored --nocapture
+cargo test --locked capture::natural_day -- --ignored --nocapture
 ```
 
-`--smoke`는 숨겨진 창에서 모의 키 입력으로 40프레임을 렌더링하고 종료한다. `--capture`는 실제 게임 화면을 PNG로 저장한다. `--record`는 같은 전투 로직에 자동 입력을 넣어 1280×720, 60fps 영상과 소리를 기록한다. 녹화할 때만 PATH에 FFmpeg가 필요하다. 매번 새 출력 폴더를 지정하면 그 아래에 `playthrough.mp4`가 생긴다.
+- `--smoke`는 숨겨진 창에서 40프레임 동안 이동, 전투, 일시 정지, 하늘 설정과 복귀를 검사한다.
+- `--capture`는 실제 장면을 1600×900 PNG로 기록한다. 폴더명 뒤에 [캡처 장면 이름](src/capture.rs)을 나열하면 해당 장면만 저장한다.
+- `--record`는 자동 전투를 `playthrough.mp4`에 녹화한다. `--weather-film`은 전투 전 하늘의 하루를 60초짜리 `weather.mp4`로, `--weather-battle`은 F5를 적용한 전투를 `weather-battle.mp4`로 녹화한다. 세 명령에는 PATH에서 찾을 수 있는 FFmpeg와 새 출력 폴더가 필요하다. 60fps, 16대 9 비율이며 가로 크기는 640~3840 사이의 32의 배수다. 생략하면 1280×720을 사용한다.
+- `--benchmark`는 창과 수직 동기화 없이 60프레임을 예열한 뒤 자동 전투를 실행한다. 30프레임마다 GPU 작업이 끝나기를 기다리고 프레임당 평균 처리 시간을 새 CSV에 쓴다. 화면에 표시되는 실제 FPS와는 다르다.
+- `capture::sky_resizes`는 최소화에 해당하는 크기를 거쳐 여섯 가지 해상도로 전환하고 `target/sky-resizes`에 하늘 설정과 전투 화면을 기록한다.
+- `capture::weather_cost`는 하늘 설정 상태에서 같은 카메라 경로를 돌며 12시와 22시의 다섯 날씨를 1080p와 4K에서 비교한다. 결과는 `target/weather-cost/weather.csv`에 남는다.
+- `capture::natural_day`는 1280×720에서 가속 없이 43,200프레임을 그린다. 5종 날씨, 시각 순환, 화면 밝기의 급변 여부를 검사한다. 기본 출력은 `target/natural-day` 아래의 시간대별 PNG 24장과 `day.csv`다. `MEADOW_REVIEW` 환경 변수로 경로를 정할 수 있다.
 
 ### 제작 자료
 
 - [참고 영상 분석](references/README.md)과 [모델링 시안 13장](references/modeling/README.md)
 - [소녀 기사 모델 편집](tools/hero/README.md)과 [몬스터 세 종류](tools/monsters/README.md)
 - [성문과 성벽, 나무, 절벽, 초원 식생 등 환경 모델 14종](tools/environment/README.md)
+- [날씨와 시간](src/climate.rs), [하늘 설정](src/hud/sky.rs), [조명](src/light.rs), [구름과 천체](src/sky.wgsl), [강수와 지면](src/weather.wgsl)
 - [전투 규칙](src/game.rs), [캐릭터 동작](src/pose.rs), [장면 구성](src/world.rs), [GPU 렌더링](src/render.rs), [음악과 효과음](src/sound.rs)
 
 모델을 수정한 뒤에는 다시 빌드한다. 원본 영상은 `references/videos/`에 두고 Git에서 제외한다. `target/`과 `dist/`도 로컬에서만 사용한다.

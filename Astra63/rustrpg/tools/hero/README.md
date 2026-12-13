@@ -1,8 +1,20 @@
 # 소녀 기사 모델
 
-[플레이어 삼면도](../../references/modeling/characters/hero-blue.png), [얼굴](../../references/modeling/characters/hero-head.png), [동작 시안](../../references/modeling/characters/hero-motion.png)을 기준으로 만든 3D 모델이다. [Blender 편집본](../../assets/hero.blend)의 19개 메시에는 관절 중심과 부모 관계가 설정돼 있다. 머리카락과 양쪽 옷자락은 각각 움직인다. 눈과 입은 고정 형태다.
+[플레이어 삼면도](../../references/modeling/characters/hero-blue.png), [얼굴](../../references/modeling/characters/hero-head.png), [동작 시안](../../references/modeling/characters/hero-motion.png)을 기준으로 만든 3D 모델이다. [Blender 편집본](../../assets/hero.blend)의 19개 메시에는 관절 중심과 부모 관계가 설정돼 있다. 머리카락과 양쪽 옷자락은 각각 움직인다. 게임에서 눈꺼풀이 홍채를 덮어 자연스럽게 눈을 깜빡인다. 입 모양은 고정이다.
 
-게임은 [hero.mesh](../../assets/hero.mesh)의 정점 색상과 부위별 회전 중심을 사용한다. 키는 머리카락을 포함해 약 1.514m이며, 총 28,642개 정점과 41,930개 삼각형으로 구성된다. 게임 좌표계에서 위는 +Y, 정면은 −Z, 캐릭터 오른쪽은 +X다. 애니메이션은 Rust의 [pose.rs](../../src/pose.rs)가 담당한다.
+게임은 [hero.mesh](../../assets/hero.mesh)의 정점 색상과 부위별 회전 중심을 사용한다. 키는 머리카락을 포함해 약 1.514m이며, 총 28,642개 정점과 41,930개 삼각형으로 구성된다. 게임 좌표계에서 위는 +Y, 정면은 −Z, 캐릭터 오른쪽은 +X다. [pose.rs](../../src/pose.rs)가 관절과 표정을 애니메이션하고, [actors.wgsl](../../src/actors.wgsl)이 눈꺼풀, 머리카락, 리본, 옷자락을 변형한다.
+
+### 재질 구분
+
+`Color`의 RGB는 원래 색을, 알파 바이트는 부위 번호를 담는다. 알파를 수정하면 표정이나 바람 효과가 달라질 수 있다. 삼각형의 세 정점에는 같은 번호를 넣는다.
+
+| 바이트 | 부위 |
+| --- | --- |
+| 0, 8 | 위아래 속눈썹 |
+| 24, 32 | 홍채와 반짝임, 흰자 |
+| 64, 96 | 피부, 머리카락 |
+| 128, 160, 192 | 뒷자락, 치맛단, 리본 |
+| 255 | 기본 의상과 장비 |
 
 ## Blender에서 수정하기
 

@@ -27,6 +27,7 @@ mod output {
     pub enum Message {
         Play(Cue),
         Mute(bool),
+        Rain(f32),
         Stop,
     }
     pub struct Synth {
@@ -35,6 +36,9 @@ mod output {
         seed: u32,
         mute: bool,
         filtered: f32,
+        rumble: f32,
+        rain: f32,
+        rain_target: f32,
     }
     impl Synth {
         pub fn new() -> Self {
@@ -44,12 +48,18 @@ mod output {
                 seed: 45,
                 mute: false,
                 filtered: 0.,
+                rumble: 0.,
+                rain: 0.,
+                rain_target: 0.,
             }
         }
         pub fn cue(&mut self, c: Cue) {
             if !self.mute && self.notes.len() < 20 {
                 self.notes.push((c, 0));
             }
+        }
+        pub fn rain(&mut self, strength: f32) {
+            self.rain_target = strength;
         }
         pub fn sample(&mut self) -> i16 {
             self.pos += 1;
@@ -59,6 +69,8 @@ mod output {
             self.seed = self.seed.wrapping_mul(1664525).wrapping_add(1013904223);
             let random = (self.seed >> 9) as f32 / 4194304. - 1.;
             self.filtered = 0.83 * self.filtered + 0.17 * random;
+            self.rumble += 0.009 * (self.filtered - self.rumble);
+            self.rain += 0.00032 * (self.rain_target - self.rain);
             let t = self.pos as f32 / RATE as f32;
             let beat = (t * 3.5) as usize;
             let b = (t * 3.5).fract();
@@ -72,6 +84,8 @@ mod output {
             x += 0.032
                 * (TAU * 110. * 2.0f32.powf(root / 12.) * (t % (8. / 3.5))).sin()
                 * (t * 3.5 / 8. * std::f32::consts::PI).sin().abs().sqrt();
+            let breeze = 0.82 + 0.11 * (0.69 * t).sin() + 0.07 * (1.18 * t).sin();
+            x += self.rain * breeze * (self.filtered * 0.067 + random * 0.008 + self.rumble * 0.21);
             for (cue, age) in &mut self.notes {
                 let s = *age as f32 / RATE as f32;
                 let sin = |f: f32| (TAU * f * s).sin();
@@ -139,6 +153,9 @@ mod output {
         pub fn mute(&self, b: bool) {
             let _ = self.tx.send(Message::Mute(b));
         }
+        pub fn rain(&self, strength: f32) {
+            let _ = self.tx.send(Message::Rain(strength));
+        }
     }
     impl Drop for Audio {
         fn drop(&mut self) {
@@ -181,6 +198,7 @@ mod output {
                 while let Ok(msg) = rx.try_recv() {
                     match msg {
                         Message::Play(c) => mix.cue(c),
+                        Message::Rain(strength) => mix.rain(strength),
                         Message::Mute(m) => {
                             mix.mute = m;
                             mix.notes.clear()

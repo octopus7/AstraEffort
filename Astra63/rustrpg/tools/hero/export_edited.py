@@ -40,7 +40,8 @@ def mesh_data(obj):
                 raise ValueError(f'Zero normal at {obj.name}, vertex {vi}')
             rgb = colors.data[vi if colors.domain == 'POINT' else li].color_srgb
             color = [min(255, max(0, round(c * 255))) for c in rgb[:3]]
-            vertex = VERTEX.pack(*game(world @ mesh.vertices[vi].co), *game(normal), *color, 255)
+            tag = min(255, max(0, round(rgb[3] * 255)))
+            vertex = VERTEX.pack(*game(world @ mesh.vertices[vi].co), *game(normal), *color, tag)
             indices.append(saved.setdefault(vertex, len(saved)))
     if not indices:
         raise ValueError(f'{obj.name} is empty')

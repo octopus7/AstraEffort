@@ -3,12 +3,17 @@ use glam::{Mat4, Vec3, vec3};
 use std::f32::consts::{PI, TAU};
 
 pub const LIMIT: f32 = 30.0;
+pub const OPENING_PITCH: f32 = 0.030;
 pub const COMBO_WINDOW: f32 = 2.0;
+pub const MELEE_FRONT: f32 = 0.16;
+pub const LANDING_RADIUS: f32 = 3.3;
+pub const FLIGHT_RATE: f32 = 0.86;
 pub const WAVES: u32 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     Play,
+    Sky,
     Pause,
     Reward,
     Victory,
@@ -59,13 +64,12 @@ impl Kind {
             Self::Golem => 3.45,
         }
     }
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Goblin => "고블린",
-            Self::Ogre => "오거",
-            Self::Golem => "바위 거인",
-        }
+    pub fn danger_radius(self) -> f32 {
+        self.reach() + 0.36
     }
+}
+pub fn stride_rate(run: f32) -> f32 {
+    5. + 9. * run
 }
 pub fn forward(yaw: f32) -> Vec3 {
     vec3(yaw.sin(), 0., -yaw.cos())
@@ -132,6 +136,9 @@ pub struct Enemy {
     pub id: u32,
 }
 impl Enemy {
+    pub fn release(&self) -> Vec3 {
+        self.p + Vec3::Y * 4.2 + forward(self.yaw)
+    }
     pub fn alive(&self) -> bool {
         self.hp > 0.
     }
@@ -162,6 +169,7 @@ impl Enemy {
         }
     }
 }
+#[derive(Clone)]
 pub struct Hero {
     pub p: Vec3,
     pub vel: Vec3,
@@ -250,13 +258,15 @@ pub struct Effect {
     pub tint: Vec3,
 }
 pub struct Popup {
+    pub id: u32,
     pub p: Vec3,
-    pub text: String,
+    pub damage: Option<i32>,
     pub time: f32,
     pub color: u32,
     pub big: bool,
 }
 pub struct Boulder {
+    pub yaw: f32,
     pub from: Vec3,
     pub to: Vec3,
     pub age: f32,
@@ -271,13 +281,27 @@ pub struct Gem {
     pub vel: Vec3,
     pub age: f32,
 }
+/// Visual contact only. These use the same fixed-step phase as the leg solver
+/// so pausing or changing presentation frame rate cannot duplicate a print.
+pub struct Footfall {
+    pub p: Vec3,
+    pub yaw: f32,
+    pub born: f32,
+    pub force: f32,
+    pub wet: f32,
+    pub snow: f32,
+}
 pub struct Game {
     pub hero: Hero,
+    pub climate: crate::climate::Climate,
     pub enemies: Vec<Enemy>,
     pub fx: Vec<Effect>,
     pub popups: Vec<Popup>,
+    next_popup: u32,
     pub rocks: Vec<Boulder>,
     pub gems: Vec<Gem>,
+    pub steps: Vec<Footfall>,
+    pub swing_path: Vec<(f32, Hero)>,
     pub yaw: f32,
     pub pitch: f32,
     pub distance: f32,
@@ -320,13 +344,17 @@ impl Game {
     pub fn new(obstacles: Vec<(Vec3, f32)>) -> Self {
         let mut g = Self {
             hero: Hero::new(),
+            climate: crate::climate::Climate::default(),
             enemies: vec![],
             fx: vec![],
             popups: vec![],
+            next_popup: 0,
             rocks: vec![],
             gems: vec![],
+            steps: Vec::with_capacity(32),
+            swing_path: Vec::with_capacity(20),
             yaw: 0.,
-            pitch: 0.095,
+            pitch: OPENING_PITCH,
             distance: 5.15,
             time: 0.,
             elapsed: 0.,
@@ -437,15 +465,8 @@ impl Game {
             + vec3((self.time * 127.).cos(), (self.time * 165.).sin(), 0.) * pulse;
         let dir = forward(self.yaw) * self.pitch.cos() - Vec3::Y * self.pitch.sin();
         let mut eye = focus - dir * (self.distance + self.hero.air * 0.32 + boss * 1.28);
-        for (o, r) in &self.obstacles {
-            let q = planar(*o - focus);
-            let back = -forward(self.yaw);
-            let along = q.dot(back);
-            let side = (q - back * along).length();
-            if along > 0. && along < planar(eye - focus).length() + r && side < *r + 0.12 {
-                eye = focus - dir * (along - (r + 0.14)).max(1.45);
-            }
-        }
+        // Foreground occluders fade along the view ray in the material pass.
+        // Retracting the boom here would put the eye inside nearby trunks.
         eye.y = eye.y.max(ground(eye.x, eye.z) + 0.27);
         let vp =
             glam::camera::rh::proj::directx::perspective(50_f32.to_radians(), aspect, 0.055, 230.)
@@ -483,16 +504,19 @@ impl Game {
             });
         }
     }
-    fn popup(&mut self, p: Vec3, text: String, color: u32, big: bool) {
+    fn popup(&mut self, p: Vec3, damage: Option<i32>, color: u32, big: bool) {
+        self.next_popup = self.next_popup.wrapping_add(1);
         self.popups.push(Popup {
+            id: self.next_popup,
             p,
-            text,
+            damage,
             time: 0.,
             color,
             big,
         })
     }
     fn begin_attack(&mut self, special: bool, desired: Vec3) {
+        self.swing_path.clear();
         let h = &mut self.hero;
         let dir = if desired.length_squared() > 0.1 {
             desired
@@ -627,7 +651,7 @@ impl Game {
             }
             self.popup(
                 pop + Vec3::Y * 0.44,
-                format!("{}", dmg as i32),
+                Some(dmg as i32),
                 if stage >= 4 { 0x73ffeb } else { 0xfff9df },
                 stage >= 3,
             );
@@ -667,7 +691,7 @@ impl Game {
                 vec3(0.1, 1., 0.88),
                 0.46,
             );
-            self.popup(p + Vec3::Y * 1.7, "Perfect!".into(), 0x86fff6, true);
+            self.popup(p + Vec3::Y * 1.7, None, 0x86fff6, true);
             self.strike(true);
             self.cues.push(Cue::Parry);
             return;
@@ -686,7 +710,7 @@ impl Game {
         self.shake = if block { 0.02 } else { 0.08 };
         self.popup(
             p + Vec3::Y * 1.34,
-            format!("-{}", loss as u32),
+            Some(-(loss as i32)),
             if block { 0x90eaff } else { 0xff8879 },
             true,
         );
@@ -695,6 +719,7 @@ impl Game {
     fn move_hero(&mut self, input: Input, dt: f32) {
         let dir = planar(input.movement).clamp_length_max(1.);
         let h = &mut self.hero;
+        let previous = h.p;
         for t in [
             &mut h.swing,
             &mut h.invuln,
@@ -769,13 +794,44 @@ impl Game {
         h.p += h.vel * dt;
         constrain(&mut h.p, 0.28, &self.obstacles);
         let y = ground(h.p.x, h.p.z);
+        let landing = h.p.y <= y && h.vel.y < -2.8;
         if h.p.y <= y {
             h.p.y = y;
             h.vel.y = 0.
         }
         h.air = (h.p.y - y).max(0.);
         h.run += ((planar(h.vel).length() / 6.25).min(1.) - h.run) * (dt * 16.).min(1.);
-        h.step += dt * (5. + h.run * 9.);
+        let rate = stride_rate(h.run);
+        let old = h.step;
+        h.step = (old + dt * rate).rem_euclid(TAU);
+        let left = h.step < old;
+        let right = old < PI && h.step >= PI;
+        let planted = (left || right)
+            && h.run > 0.23
+            && h.swing == 0.
+            && h.dodge == 0.
+            && planar(h.p - previous).length_squared() > dt * dt;
+        if h.air < 0.01 && (planted || landing) {
+            let face = forward(h.yaw);
+            let past = (h.step % PI) / rate;
+            let center = if landing {
+                h.p
+            } else {
+                h.p - planar(h.vel) * past
+            };
+            for side in [-1., 1.] {
+                if landing || (side > 0.) == right {
+                    self.steps.push(Footfall {
+                        p: floor(center + face.cross(Vec3::Y) * (side * 0.129) + face * 0.053),
+                        yaw: h.yaw + side * 0.06,
+                        born: self.time,
+                        force: if landing { 1.28 } else { h.run },
+                        snow: self.climate.snow,
+                        wet: self.climate.wet,
+                    });
+                }
+            }
+        }
         if h.swing > 0. && !h.dealt && h.progress() >= 0.31 {
             h.dealt = true;
             self.strike(false);
@@ -824,7 +880,8 @@ impl Game {
                         };
                         if e.throw {
                             self.rocks.push(Boulder {
-                                from: e.p + Vec3::Y * 4.2 + forward(e.yaw),
+                                from: e.release(),
+                                yaw: -e.yaw,
                                 to: e.aim,
                                 age: 0.,
                             });
@@ -835,9 +892,9 @@ impl Game {
                                 Kind::Ogre => 43.,
                                 Kind::Golem => 64.,
                             };
-                            if l < e.kind.reach() + 0.36
+                            if l < e.kind.danger_radius()
                                 && self.hero.air < e.kind.height() * 0.75 + 0.45
-                                && dir.dot(forward(e.yaw)) > 0.16
+                                && dir.dot(forward(e.yaw)) > MELEE_FRONT
                             {
                                 impacts.push((dmg, e.p));
                             }
@@ -916,7 +973,7 @@ impl Game {
         }
         let mut landings = vec![];
         for rock in &mut self.rocks {
-            rock.age += dt * 0.86;
+            rock.age += dt * FLIGHT_RATE;
             if rock.age >= 1. {
                 landings.push(rock.to)
             }
@@ -927,7 +984,7 @@ impl Game {
             self.cues.push(Cue::Boom);
             self.effect(FxKind::Dust, q, 3.55, 0., vec3(0.79, 0.73, 0.64), 0.67);
             self.sparks(q + Vec3::Y * 0.4, vec3(0.92, 0.79, 0.54), 24);
-            if planar(q - p).length() < 3.3 && self.hero.air < 1.4 {
+            if planar(q - p).length() < LANDING_RADIUS && self.hero.air < 1.4 {
                 self.damage(65., q)
             }
             for e in &mut self.enemies {
@@ -942,6 +999,10 @@ impl Game {
         }
     }
     pub fn tick(&mut self, input: Input, dt: f32) {
+        if self.mode == Mode::Sky {
+            self.climate.tick(dt);
+            return;
+        }
         if self.mode != Mode::Play {
             return;
         }
@@ -957,6 +1018,7 @@ impl Game {
         }
         let input = std::mem::take(&mut self.stored);
         self.time += dt;
+        self.climate.tick(dt);
         if !self.started {
             if input.movement == Vec3::ZERO
                 && !(input.attack || input.guard || input.jump || input.special || input.dash)
@@ -979,6 +1041,7 @@ impl Game {
             e.v.y -= dt * if e.kind == FxKind::Shard { 7. } else { 0. };
         }
         self.fx.retain(|e| e.time < e.life);
+        self.steps.retain(|s| self.time - s.born < 5.8);
         for p in &mut self.popups {
             p.time += dt;
             p.p.y += dt * 1.15;
@@ -986,6 +1049,14 @@ impl Game {
         self.popups.retain(|p| p.time < 0.78);
         self.move_hero(input, dt);
         self.enemies_step(dt);
+        // Retain the actual simulated pose inputs for a short, frame-rate
+        // independent sweep, including lifts, turns and hit stops.
+        if self.hero.swing > 0. {
+            self.swing_path.retain(|(time, _)| self.time - time < 0.145);
+            self.swing_path.push((self.time, self.hero.clone()));
+        } else {
+            self.swing_path.clear();
+        }
         if self.hero.hp <= 0. {
             self.mode = Mode::Defeat;
             self.cues.push(Cue::Lose);
@@ -1040,6 +1111,77 @@ impl Game {
 mod tests {
     use super::*;
     use crate::STEP;
+
+    #[test]
+    fn sky_preview_pauses_combat_and_ordinary_pause_stops_both() {
+        let mut g = Game::new(vec![]);
+        let start = g.hero.p;
+        let original = g.climate.minutes();
+        g.mode = Mode::Sky;
+        for _ in 0..120 {
+            g.tick(
+                Input {
+                    attack: true,
+                    movement: Vec3::X,
+                    ..Input::default()
+                },
+                STEP,
+            );
+        }
+        assert_eq!(g.hero.p, start);
+        assert_eq!(g.time, 0.);
+        assert_eq!(g.elapsed, 0.);
+        assert!(g.climate.minutes() > original);
+        let preview = g.climate.minutes();
+        g.mode = Mode::Pause;
+        for _ in 0..120 {
+            g.tick(Input::default(), STEP);
+        }
+        assert_eq!(g.climate.minutes(), preview);
+        g.mode = Mode::Play;
+        g.tick(Input::default(), STEP);
+        assert!(!g.started);
+    }
+    #[test]
+    fn footfalls_alternate_and_jump_lands_once() {
+        let mut g = Game::new(vec![]);
+        g.enemies.clear();
+        g.climate = crate::climate::Climate::preset(crate::climate::Weather::Snow, 10.);
+        for _ in 0..120 {
+            g.tick(
+                Input {
+                    movement: Vec3::NEG_Z,
+                    ..Input::default()
+                },
+                STEP,
+            );
+        }
+        assert_eq!(g.steps.len(), 4);
+        assert!(
+            g.steps
+                .windows(2)
+                .all(|w| w[0].p.x * w[1].p.x < 0. && w[1].p.z < w[0].p.z)
+        );
+        assert!(g.steps.iter().all(|f| f.snow > 0.9 && f.wet < 0.01));
+        g.restart();
+        g.enemies.clear();
+        g.tick(
+            Input {
+                jump: true,
+                ..Input::default()
+            },
+            STEP,
+        );
+        for _ in 0..60 {
+            g.tick(Input::default(), STEP);
+        }
+        assert!(g.steps.is_empty());
+        for _ in 0..60 {
+            g.tick(Input::default(), STEP);
+        }
+        assert_eq!(g.steps.len(), 2);
+        assert_eq!(g.steps[0].born, g.steps[1].born);
+    }
 
     fn duel() -> Game {
         let mut g = Game::new(vec![]);
@@ -1134,6 +1276,7 @@ mod tests {
         g.hero.hp = 1.;
         g.rocks.push(Boulder {
             from: g.hero.p,
+            yaw: 0.,
             to: g.hero.p,
             age: 0.999,
         });

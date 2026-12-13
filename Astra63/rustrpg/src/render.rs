@@ -2,13 +2,15 @@ use crate::{
     effects,
     game::Game,
     hud::Hud,
-    world::{Transform, Vertex, World},
+    world::{DrawList, Transform, Vertex, World},
 };
 use bytemuck::{Pod, Zeroable};
-use glam::{Vec3, vec3};
+use glam::Vec3;
 use std::sync::Arc;
 use wgpu::{util::DeviceExt, *};
 use winit::window::Window;
+mod clouds;
+mod post;
 
 #[repr(C)]
 #[derive(Copy, Clone, Pod, Zeroable)]
@@ -24,8 +26,128 @@ struct Camera {
     light: [f32; 16],
     inv: [f32; 16],
     eye: [f32; 4],
-    sun: [f32; 4],
     screen: [f32; 4],
+    hero: [f32; 4],
+    sky: crate::light::Light,
+    contacts: [[f32; 4]; 16],
+    gust: [f32; 4],
+    sparks: [LocalLight; 4],
+    warnings: [Warning; 4],
+}
+
+#[repr(C)]
+#[derive(Default, Copy, Clone, Pod, Zeroable)]
+struct LocalLight {
+    center: [f32; 4],
+    color: [f32; 4],
+}
+fn local_lights(g: &Game, pose: &crate::pose::HeroPose) -> [LocalLight; 4] {
+    use crate::game::FxKind;
+    use glam::vec3;
+    let mut lights = [LocalLight::default(); 4];
+    let mut add = lights.iter_mut();
+    let crystal = pose.crystal.transform_point3(Vec3::Z * 0.56);
+    let pulse = pose.path.last().map_or(0., |p| p.1);
+    let blue = vec3(0.014, 0.099, 0.191);
+    let gold = vec3(0.202, 0.11, 0.023);
+    *add.next().unwrap() = LocalLight {
+        center: crystal.extend(0.71).into(),
+        color: (blue * 0.73 + if g.hero.stage == 4 { blue } else { gold } * pulse)
+            .extend(0.)
+            .into(),
+    };
+    for (slot, f) in add.zip(g.fx.iter().rev().filter(|f| {
+        matches!(
+            f.kind,
+            FxKind::Hit | FxKind::Block | FxKind::Blast | FxKind::Flash
+        )
+    })) {
+        let decay = (1. - f.time / f.life).powi(2);
+        let (range, power) = match f.kind {
+            FxKind::Hit => (1.66, 0.53),
+            FxKind::Flash => (1.38, 0.22),
+            _ => (2.74, 0.51),
+        };
+        slot.center = f.p.extend(1. / (range * range)).into();
+        slot.color = (f.tint * f.tint * decay * power).extend(0.).into();
+    }
+    lights
+}
+
+#[repr(C)]
+#[derive(Default, Copy, Clone, Pod, Zeroable)]
+struct Warning {
+    area: [f32; 4],
+    facing: [f32; 4],
+}
+
+// Up to three melee windups and the guardian's single cast. Build the
+// footprint from the same radius, angle and flight rate as the simulation.
+fn warnings(game: &Game) -> ([Warning; 4], usize) {
+    use crate::game::{FLIGHT_RATE, Kind, LANDING_RADIUS, MELEE_FRONT, forward};
+    let mut slots = [Warning::default(); 4];
+    let mut count = 0;
+    let mut add = |p: Vec3, progress: f32, sector: Option<(f32, Vec3)>| {
+        let (radius, face) = sector.unwrap_or((LANDING_RADIUS, Vec3::ZERO));
+        if let Some(slot) = slots.get_mut(count) {
+            slot.area = [p.x, p.z, radius, progress];
+            slot.facing = [
+                face.x,
+                face.z,
+                MELEE_FRONT,
+                if sector.is_some() { 0. } else { 1. },
+            ];
+            count += 1;
+        }
+    };
+    let prepare = Kind::Golem.windup();
+    let flight = FLIGHT_RATE.recip();
+    for rock in &game.rocks {
+        add(
+            rock.to,
+            (prepare + rock.age * flight) / (prepare + flight),
+            None,
+        );
+    }
+    for e in game.enemies.iter().filter(|e| e.alive() && e.wind > 0.) {
+        if e.throw {
+            add(e.aim, (prepare - e.wind) / (prepare + flight), None);
+        } else {
+            add(
+                e.p,
+                1. - e.wind / e.kind.windup(),
+                Some((e.kind.danger_radius(), forward(e.yaw))),
+            );
+        }
+    }
+    (slots, count)
+}
+
+// Fixed upper bound: one hero, up to eleven enemies and two feet.
+fn contacts(game: &Game, feet: [Vec3; 2]) -> ([[f32; 4]; 16], usize) {
+    let mut slots = [[0.; 4]; 16];
+    let mut count = 0;
+    let mut add = |p: Vec3, radius: f32, amount: f32| {
+        let lift = (p.y - crate::game::ground(p.x, p.z)).max(0.);
+        let scale = radius + 0.09 * lift;
+        if let Some(item) = slots.get_mut(count) {
+            *item = [p.x, p.z, 1. / (scale * scale), amount / (1. + 2.7 * lift)];
+            count += 1;
+        }
+    };
+    let h = &game.hero;
+    add(h.p, 0.67, 0.30);
+    for foot in feet {
+        add(foot, 0.186, 0.454);
+    }
+    for e in &game.enemies {
+        add(
+            e.p,
+            e.kind.radius() * 1.39,
+            0.49 * (1. - e.dead * 1.72).max(0.),
+        );
+    }
+    (slots, count)
 }
 const MSAA: u32 = 4;
 const SHADOW: u32 = 3072;
@@ -60,21 +182,43 @@ fn texture(
 struct Targets {
     color: TextureView,
     depth: TextureView,
+    present: TextureView,
+    images: post::Images,
 }
 impl Targets {
-    fn new(d: &Device, w: u32, h: u32, f: TextureFormat) -> Self {
+    fn new(
+        d: &Device,
+        w: u32,
+        h: u32,
+        f: TextureFormat,
+        lens: &post::Post,
+        shadow: &TextureView,
+    ) -> Self {
         let view = |fmt| {
             texture(d, w, h, fmt, MSAA, TextureUsages::RENDER_ATTACHMENT)
                 .create_view(&Default::default())
         };
+        let depth = texture(
+            d,
+            w,
+            h,
+            DEPTH,
+            MSAA,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+        )
+        .create_view(&Default::default());
+        let images = lens.images(d, w, h, &depth, shadow);
         Self {
-            color: view(f),
-            depth: view(DEPTH),
+            color: view(post::HDR),
+            depth,
+            present: view(f),
+            images,
         }
     }
 }
 struct Pipelines {
     sky: RenderPipeline,
+    weather: RenderPipeline,
     models: RenderPipeline,
     shadows: RenderPipeline,
     fx: RenderPipeline,
@@ -86,7 +230,27 @@ fn make_pipelines(
     u: &BindGroupLayout,
     t: &BindGroupLayout,
 ) -> Pipelines {
-    let shader = d.create_shader_module(include_wgsl!("field.wgsl"));
+    let shader = d.create_shader_module(ShaderModuleDescriptor {
+        label: Some("Meadow"),
+        source: ShaderSource::Wgsl(
+            concat!(
+                include_str!("common.wgsl"),
+                "\n",
+                include_str!("field.wgsl"),
+                "\n",
+                include_str!("sky.wgsl"),
+                "\n",
+                include_str!("weather.wgsl"),
+                "\n",
+                include_str!("surfaces.wgsl"),
+                "\n",
+                include_str!("actors.wgsl"),
+                "\n",
+                include_str!("effects.wgsl")
+            )
+            .into(),
+        ),
+    });
     let mesh = [
         Some(VertexBufferLayout {
             array_stride: size_of::<Vertex>() as u64,
@@ -109,7 +273,8 @@ fn make_pipelines(
                 buffers: &[Option<VertexBufferLayout>],
                 depth_write: bool,
                 blend: bool| {
-        let shadow = fs.is_empty();
+        let shadow = vs == "shadow_vs";
+        let ui = vs == "ui_vs";
         let groups = [Some(u), Some(t)];
         let layout = d.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some(vs),
@@ -117,24 +282,30 @@ fn make_pipelines(
             immediate_size: 0,
         });
         let targets = [Some(ColorTargetState {
-            format,
-            blend: if blend {
+            format: if ui { format } else { post::HDR },
+            blend: if ui {
                 Some(BlendState::ALPHA_BLENDING)
+            } else if blend {
+                // Keep track of scene visibility underneath translucent effects.
+                Some(BlendState {
+                    color: BlendState::ALPHA_BLENDING.color,
+                    alpha: BlendComponent {
+                        src_factor: BlendFactor::Zero,
+                        dst_factor: BlendFactor::OneMinusSrcAlpha,
+                        operation: BlendOperation::Add,
+                    },
+                })
             } else {
                 None
             },
             write_mask: ColorWrites::ALL,
         })];
-        let fragment = if shadow {
-            None
-        } else {
-            Some(FragmentState {
-                module: &shader,
-                entry_point: Some(fs),
-                compilation_options: Default::default(),
-                targets: &targets,
-            })
-        };
+        let fragment = Some(FragmentState {
+            module: &shader,
+            entry_point: Some(fs),
+            compilation_options: Default::default(),
+            targets: if shadow { &[] } else { &targets },
+        });
         d.create_render_pipeline(&RenderPipelineDescriptor {
             label: Some(vs),
             layout: Some(&layout),
@@ -148,14 +319,10 @@ fn make_pipelines(
                 cull_mode: None,
                 ..Default::default()
             },
-            depth_stencil: Some(DepthStencilState {
+            depth_stencil: (!ui).then_some(DepthStencilState {
                 format: DEPTH,
                 depth_write_enabled: Some(depth_write),
-                depth_compare: Some(if vs == "ui_vs" {
-                    CompareFunction::Always
-                } else {
-                    CompareFunction::LessEqual
-                }),
+                depth_compare: Some(CompareFunction::LessEqual),
                 stencil: Default::default(),
                 bias: if shadow {
                     DepthBiasState {
@@ -178,8 +345,9 @@ fn make_pipelines(
     };
     Pipelines {
         sky: pipe("sky_vs", "sky_fs", &[], false, false),
+        weather: pipe("weather_vs", "weather_fs", &[], false, true),
         models: pipe("model_vs", "model_fs", &mesh, true, false),
-        shadows: pipe("shadow_vs", "", &mesh, true, false),
+        shadows: pipe("shadow_vs", "shadow_fs", &mesh, true, false),
         fx: pipe("effect_vs", "effect_fs", &ink, false, true),
         hud: pipe("ui_vs", "ui_fs", &ink, false, true),
     }
@@ -196,6 +364,7 @@ pub struct Renderer {
     vertices: Buffer,
     indices: Buffer,
     instances: Buffer,
+    draws: DrawList,
     ink: Buffer,
     uniforms: Buffer,
     shadow: TextureView,
@@ -203,6 +372,7 @@ pub struct Renderer {
     scene_group: BindGroup,
     texture_group: BindGroup,
     pipes: Pipelines,
+    lens: post::Post,
     targets: Targets,
     pub presented: u32,
     pub width: u32,
@@ -310,6 +480,8 @@ impl Renderer {
                 binding(1, BindingType::Sampler(SamplerBindingType::Comparison)),
                 binding(2, tex(TextureSampleType::Float { filterable: true })),
                 binding(3, BindingType::Sampler(SamplerBindingType::Filtering)),
+                binding(4, tex(TextureSampleType::Float { filterable: true })),
+                binding(5, BindingType::Sampler(SamplerBindingType::Filtering)),
             ],
         });
         let shadow = texture(
@@ -340,6 +512,14 @@ impl Renderer {
         };
         let depth_sampler = smp(Some(CompareFunction::LessEqual));
         let glyph_sampler = smp(None);
+        let cloud_view = clouds::create(d, &queue);
+        let wrap = d.create_sampler(&SamplerDescriptor {
+            label: Some("Horizon repeat"),
+            address_mode_u: AddressMode::Repeat,
+            min_filter: FilterMode::Linear,
+            mag_filter: FilterMode::Linear,
+            ..Default::default()
+        });
         let texture_group = d.create_bind_group(&BindGroupDescriptor {
             label: None,
             layout: &texture_layout,
@@ -360,10 +540,19 @@ impl Renderer {
                     binding: 3,
                     resource: BindingResource::Sampler(&glyph_sampler),
                 },
+                BindGroupEntry {
+                    binding: 4,
+                    resource: BindingResource::TextureView(&cloud_view),
+                },
+                BindGroupEntry {
+                    binding: 5,
+                    resource: BindingResource::Sampler(&wrap),
+                },
             ],
         });
         let pipes = make_pipelines(d, format, &scene_layout, &texture_layout);
-        let targets = Targets::new(d, w, h, format);
+        let lens = post::Post::new(d, &scene_layout, format);
+        let targets = Targets::new(d, w, h, format, &lens, &shadow);
         Self {
             device,
             queue,
@@ -372,6 +561,7 @@ impl Renderer {
             vertices,
             indices,
             instances,
+            draws: DrawList::default(),
             ink,
             uniforms,
             shadow,
@@ -379,6 +569,7 @@ impl Renderer {
             scene_group,
             texture_group,
             pipes,
+            lens,
             targets,
             presented: 0,
             width: w,
@@ -391,6 +582,24 @@ impl Renderer {
     pub fn obstacles(&self) -> Vec<(Vec3, f32)> {
         self.world.trees.clone()
     }
+    pub fn finish(&self) {
+        self.device.poll(PollType::wait_indefinitely()).unwrap();
+    }
+    pub fn set_language(
+        &mut self,
+        language: crate::language::Language,
+        picker: Option<crate::language::Picker>,
+        cursor: glam::Vec2,
+    ) {
+        self.hud.language = language;
+        self.hud.picker = picker;
+        self.hud.language_hover =
+            picker.and_then(|_| Hud::language_at(cursor, self.width, self.height));
+    }
+
+    pub fn sky_hover(&mut self, cursor: glam::Vec2) {
+        self.hud.sky_hover = Hud::sky_at(cursor, self.width, self.height, false);
+    }
     pub fn resize(&mut self, w: u32, h: u32) {
         if w == 0 || h == 0 {
             return;
@@ -402,7 +611,7 @@ impl Renderer {
             cfg.height = h;
             s.configure(&self.device, cfg);
         }
-        self.targets = Targets::new(&self.device, w, h, self.format);
+        self.targets = Targets::new(&self.device, w, h, self.format, &self.lens, &self.shadow);
     }
     pub fn draw(
         &mut self,
@@ -439,33 +648,59 @@ impl Renderer {
         };
         let dest = output.create_view(&Default::default());
         let aspect = self.width as f32 / self.height as f32;
-        let canvas = Hud::canvas(self.width, self.height);
+        let canvas = if g.mode == crate::game::Mode::Sky {
+            Hud::sky_canvas(self.width, self.height)
+        } else {
+            Hud::canvas(self.width, self.height)
+        };
         let (view, eye) = g.camera(aspect);
-        let sun = vec3(-0.58, 0.97, 0.36).normalize();
-        let c = (g.hero.p * 0.75).round();
-        let light = glam::camera::rh::proj::directx::orthographic(-40., 40., -40., 40., 0.1, 159.)
-            * glam::camera::rh::view::look_at_mat4(c + sun * 80., c, Vec3::Y);
+        let sky = crate::light::Light::new(&g.climate);
+        let sun = Vec3::from_slice(&sky.key);
+        // Snap the shadow projection to its own texel grid instead of moving it
+        // a world metre at a time each time the player crosses a cell boundary.
+        let c = g.hero.p * 0.75;
+        let mut light =
+            glam::camera::rh::proj::directx::orthographic(-40., 40., -40., 40., 0.1, 159.)
+                * glam::camera::rh::view::look_at_mat4(c + sun * 80., c, Vec3::Y);
+        let texels = SHADOW as f32 * 0.5;
+        light.w_axis.x = (light.w_axis.x * texels).round() / texels;
+        light.w_axis.y = (light.w_axis.y * texels).round() / texels;
+        let pose = self.world.update(g);
+        let (contacts, count) = contacts(g, pose.feet);
+        let gust =
+            g.fx.iter()
+                .rev()
+                .find(|fx| {
+                    matches!(
+                        fx.kind,
+                        crate::game::FxKind::Blast | crate::game::FxKind::Dust
+                    )
+                })
+                .map_or([0.; 4], |fx| {
+                    let age = fx.time / fx.life;
+                    [fx.p.x, fx.p.z, fx.size * age.sqrt(), 1. - age * age]
+                });
+        let (warnings, warning_count) = warnings(g);
         let cam = Camera {
+            warnings,
             view: view.to_cols_array(),
             inv: view.inverse().to_cols_array(),
             light: light.to_cols_array(),
             eye: eye.extend(g.time).to_array(),
-            sun: sun.extend(0.).into(),
+            sky,
+            hero: g.hero.p.extend(count as f32).into(),
+            contacts,
+            gust,
+            sparks: local_lights(g, &pose),
             screen: [
                 canvas.x,
                 canvas.y,
                 if self.format.is_srgb() { 1. } else { 0. },
-                0.,
+                warning_count as f32,
             ],
         };
-        let hand = self.world.update(g);
-        let all: Vec<_> = self
-            .world
-            .batches
-            .iter()
-            .flat_map(|b| b.instances.iter().copied())
-            .collect();
-        let mut paint = effects::paint(g, hand, eye);
+        self.draws.update(&self.world.batches, view, light);
+        let mut paint = effects::paint(g, &pose, eye);
         let n = paint.len() as u32;
         if !hide {
             self.hud.draw(g, view, canvas, help, muted);
@@ -487,15 +722,18 @@ impl Renderer {
         let end = paint.len() as u32;
         self.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&cam));
-        self.queue
-            .write_buffer(&self.instances, 0, bytemuck::cast_slice(&all));
+        self.queue.write_buffer(
+            &self.instances,
+            0,
+            bytemuck::cast_slice(&self.draws.instances),
+        );
         self.queue
             .write_buffer(&self.ink, 0, bytemuck::cast_slice(&paint));
         let mut encoder = self.device.create_command_encoder(&Default::default());
         let colors = [Some(RenderPassColorAttachment {
             view: &self.targets.color,
             depth_slice: None,
-            resolve_target: Some(&dest),
+            resolve_target: Some(&self.targets.images.scene),
             ops: Operations {
                 load: LoadOp::Clear(Color::BLACK),
                 store: StoreOp::Discard,
@@ -513,11 +751,7 @@ impl Renderer {
                     },
                     depth_ops: Some(Operations {
                         load: LoadOp::Clear(1.),
-                        store: if shadow {
-                            StoreOp::Store
-                        } else {
-                            StoreOp::Discard
-                        },
+                        store: StoreOp::Store,
                     }),
                     stencil_ops: None,
                 }),
@@ -526,8 +760,6 @@ impl Renderer {
             pass.set_bind_group(0, &self.scene_group, &[]);
             if !shadow {
                 pass.set_bind_group(1, &self.texture_group, &[]);
-                pass.set_pipeline(&self.pipes.sky);
-                pass.draw(0..3, 0..1);
             }
             pass.set_pipeline(if shadow {
                 &self.pipes.shadows
@@ -537,22 +769,54 @@ impl Renderer {
             pass.set_vertex_buffer(0, self.vertices.slice(..));
             pass.set_vertex_buffer(1, self.instances.slice(..));
             pass.set_index_buffer(self.indices.slice(..), IndexFormat::Uint32);
-            let mut base = 0;
-            for b in &self.world.batches {
-                let next = base + b.instances.len() as u32;
-                if (!shadow || b.shadows) && next > base {
-                    pass.draw_indexed(b.indices.clone(), b.offset, base..next);
+            let ranges = &self.draws.ranges[usize::from(shadow)];
+            for (b, range) in self.world.batches.iter().zip(ranges) {
+                if !range.is_empty() {
+                    pass.draw_indexed(b.indices.clone(), b.offset, range.clone());
                 }
-                base = next;
             }
             if !shadow {
+                // Draw the far plane after opaque geometry. Early depth testing
+                // skips both cloud layers for pixels covered by the landscape.
+                pass.set_pipeline(&self.pipes.sky);
+                pass.draw(0..3, 0..1);
+                pass.set_pipeline(&self.pipes.weather);
+                if g.climate.sky.y > 0.001 {
+                    pass.draw(0..6, 0..12800);
+                }
+                if g.climate.sky.w > 0.001 {
+                    pass.draw(0..6, 12800..19800);
+                }
+                pass.draw(0..6, 19800..20120);
                 pass.set_vertex_buffer(0, self.ink.slice(..));
                 pass.set_pipeline(&self.pipes.fx);
                 pass.draw(0..n, 0..1);
-                if end > n {
-                    pass.set_pipeline(&self.pipes.hud);
-                    pass.draw(n..end, 0..1);
-                }
+            }
+        }
+        self.lens
+            .bloom(&mut encoder, &self.targets.images, &self.scene_group);
+        {
+            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+                label: Some("Tone map and HUD"),
+                color_attachments: &[Some(RenderPassColorAttachment {
+                    view: &self.targets.present,
+                    depth_slice: None,
+                    resolve_target: Some(&dest),
+                    ops: Operations {
+                        load: LoadOp::Clear(Color::BLACK),
+                        store: StoreOp::Discard,
+                    },
+                })],
+                ..Default::default()
+            });
+            self.lens
+                .composite(&mut pass, &self.targets.images, &self.scene_group);
+            if end > n {
+                pass.set_pipeline(&self.pipes.hud);
+                pass.set_bind_group(0, &self.scene_group, &[]);
+                pass.set_bind_group(1, &self.texture_group, &[]);
+                pass.set_vertex_buffer(0, self.ink.slice(..));
+                pass.draw(n..end, 0..1);
             }
         }
         let stride = (self.width * 4).next_multiple_of(256);
@@ -589,20 +853,30 @@ impl Renderer {
             data.map_async(MapMode::Read, |r| r.unwrap());
             self.device.poll(PollType::wait_indefinitely()).unwrap();
             let bytes = data.get_mapped_range().unwrap();
-            let pixels: Vec<u8> = bytes
-                .chunks_exact(stride as usize)
-                .flat_map(|row| row[..self.width as usize * 4].iter().copied())
-                .collect();
+            // Standard 720p, 1080p and 1440p captures have no padding.
+            // The encoder can consume the mapped frame directly in that case.
+            let row_bytes = self.width as usize * 4;
+            let packed;
+            let pixels: &[u8] = if row_bytes == stride as usize {
+                &bytes
+            } else {
+                let mut rows = Vec::with_capacity(row_bytes * self.height as usize);
+                for row in bytes.chunks_exact(stride as usize) {
+                    rows.extend_from_slice(&row[..row_bytes]);
+                }
+                packed = rows;
+                &packed
+            };
             match path {
                 Capture::Image(file) => image::save_buffer(
                     file,
-                    &pixels,
+                    pixels,
                     self.width,
                     self.height,
                     image::ColorType::Rgba8,
                 )
                 .unwrap(),
-                Capture::Video(out) => out.write_all(&pixels).expect("ffmpeg input closed"),
+                Capture::Video(out) => out.write_all(pixels).expect("ffmpeg input closed"),
             }
             drop(bytes);
             buffer.unmap();

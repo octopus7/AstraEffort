@@ -1,7 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod capture;
+mod climate;
 mod effects;
 mod game;
 mod hud;
+mod language;
+mod light;
+mod strings;
+use language::{Language, Picker, Preferences};
 mod pose;
 mod render;
 mod replay;
@@ -9,7 +15,7 @@ mod sound;
 mod world;
 use KeyCode::*;
 use game::*;
-use glam::{Vec3, vec3};
+use glam::Vec3;
 use render::Renderer;
 use sound::Audio;
 use std::{collections::HashSet, path::Path, sync::Arc, time::Instant};
@@ -28,11 +34,14 @@ struct App {
     renderer: Option<Renderer>,
     audio: Option<Audio>,
     game: Game,
+    prefs: Preferences,
     keys: HashSet<KeyCode>,
     pending: Input,
     mouse_attack: bool,
     mouse_guard: bool,
     locked: bool,
+    sky_drag: bool,
+    resume_lock: bool,
     focused: bool,
     muted: bool,
     hide: bool,
@@ -50,11 +59,14 @@ impl App {
             renderer: None,
             audio: None,
             game: Game::new(vec![]),
+            prefs: Preferences::load(smoke),
             keys: HashSet::new(),
             pending: Input::default(),
             mouse_attack: false,
             mouse_guard: false,
             locked: false,
+            sky_drag: false,
+            resume_lock: false,
             focused: true,
             muted: false,
             hide: false,
@@ -88,6 +100,7 @@ impl App {
         self.keys.clear();
         self.mouse_attack = false;
         self.mouse_guard = false;
+        self.sky_drag = false;
         self.pending = Input::default();
     }
     fn toggle_pause(&mut self) {
@@ -99,12 +112,97 @@ impl App {
         self.clear_input();
         self.lock(self.game.mode == Mode::Play);
     }
+    fn toggle_sky(&mut self) {
+        self.clear_input();
+        if self.game.mode == Mode::Play {
+            self.resume_lock = self.locked;
+            self.game.mode = Mode::Sky;
+            self.lock(false);
+        } else if self.game.mode == Mode::Sky {
+            self.game.mode = Mode::Play;
+            self.game.climate.notice = 2.8;
+            self.lock(self.resume_lock && self.focused);
+        }
+    }
+    fn choose_sky(&mut self) {
+        let r = self.renderer.as_ref().unwrap();
+        if let Some(action) = hud::Hud::sky_at(self.cursor, r.width, r.height, self.sky_drag) {
+            self.sky_drag = matches!(action, hud::SkyChoice::Minute(_));
+            if action == hud::SkyChoice::Close {
+                self.toggle_sky();
+            } else {
+                action.apply(&mut self.game.climate);
+            }
+        }
+    }
+    fn title(&self) -> String {
+        format!("Azureleaf   •   {}", self.prefs.current.strings().meadow)
+    }
+    fn language_input(&mut self, k: KeyCode, el: &ActiveEventLoop) {
+        let Some(menu) = &mut self.prefs.picker else {
+            return;
+        };
+        match k {
+            ArrowUp | ArrowLeft => menu.select(menu.focus.step(-1)),
+            ArrowDown | ArrowRight | Tab => menu.select(menu.focus.step(1)),
+            Digit1 => menu.select(Language::English),
+            Digit2 => menu.select(Language::Korean),
+            Digit3 => menu.select(Language::Japanese),
+            Enter | NumpadEnter | Space => self.prefs.confirm(),
+            Escape if menu.first_run => el.exit(),
+            Escape | F7 if !menu.first_run => self.prefs.picker = None,
+            _ => {}
+        }
+        if self.prefs.picker.is_none() {
+            self.clear_input();
+            self.prev = Instant::now();
+            if let Some(w) = &self.window {
+                w.set_title(&self.title());
+            }
+            self.lock(self.resume_lock && self.focused && self.game.mode == Mode::Play);
+        }
+    }
     fn pressed(&mut self, k: KeyCode, el: &ActiveEventLoop) {
+        if self.prefs.picker.is_some() {
+            self.language_input(k, el);
+            return;
+        }
+        if k == F7 && self.game.mode != Mode::Sky {
+            self.prefs.picker = Some(Picker::new(self.prefs.current, false));
+            self.resume_lock = self.locked;
+            self.clear_input();
+            self.lock(false);
+            return;
+        }
+        if k == KeyM {
+            self.muted = !self.muted;
+            if let Some(a) = &self.audio {
+                a.mute(self.muted)
+            }
+            return;
+        }
+        if self.game.mode == Mode::Sky {
+            let fine = self.keys.contains(&ShiftLeft) || self.keys.contains(&ShiftRight);
+            let step = if fine { 1 } else { 5 };
+            let sky = &mut self.game.climate;
+            match k {
+                F6 | Escape | Enter => self.toggle_sky(),
+                F3 => sky.change_weather(),
+                F4 => sky.change_hour(),
+                F5 => sky.toggle_speed(),
+                ArrowLeft => sky.shift_minutes(-step),
+                ArrowRight => sky.shift_minutes(step),
+                _ => {}
+            }
+            return;
+        }
         match k {
             Escape => self.toggle_pause(),
             KeyQ if self.game.mode != Mode::Play => el.exit(),
             KeyR if self.game.mode != Mode::Play => {
+                let sky = self.game.climate;
                 self.game.restart();
+                self.game.climate = sky;
                 self.clear_input();
                 self.lock(false)
             }
@@ -122,12 +220,10 @@ impl App {
                 self.hide = false;
             }
             F2 => self.hide = !self.hide,
-            KeyM => {
-                self.muted = !self.muted;
-                if let Some(a) = &self.audio {
-                    a.mute(self.muted)
-                }
-            }
+            F3 if self.game.mode == Mode::Play => self.game.climate.change_weather(),
+            F4 if self.game.mode == Mode::Play => self.game.climate.change_hour(),
+            F5 if self.game.mode == Mode::Play => self.game.climate.toggle_speed(),
+            F6 if self.game.mode == Mode::Play => self.toggle_sky(),
             _ if self.game.mode == Mode::Play => {
                 match k {
                     Tab => {
@@ -167,47 +263,136 @@ impl App {
         };
         self.prev = now;
         if self.smoke {
-            match self.frames {
-                0 => {
-                    self.keys.insert(KeyW);
-                    self.pressed(KeyW, el);
+            if self.frames == 0 {
+                assert_eq!(self.prefs.picker.unwrap().focus, Language::system());
+                self.pressed(KeyJ, el);
+                self.pressed(Digit3, el);
+            } else if self.frames == 1 {
+                assert!(
+                    !self.game.started && self.prefs.picker.unwrap().focus == Language::Japanese
+                );
+                self.pressed(Enter, el);
+                self.prefs.verify_smoke();
+                self.pressed(F7, el);
+                self.pressed(ArrowDown, el);
+                assert_eq!(self.prefs.picker.unwrap().focus, Language::English);
+            } else {
+                match self.frames - 2 {
+                    0 => {
+                        self.pressed(Escape, el);
+                        assert_eq!(self.prefs.current, Language::Japanese);
+                        assert!(self.prefs.picker.is_none() && self.keys.is_empty());
+                        self.keys.insert(KeyW);
+                        self.pressed(KeyW, el);
+                    }
+                    15 => {
+                        self.keys.remove(&KeyW);
+                        self.pressed(KeyJ, el);
+                    }
+                    3 => self.pressed(F3, el),
+                    4 => self.pressed(F3, el),
+                    6 => self.pressed(F4, el),
+                    7 => {
+                        assert_eq!(self.game.climate.current(), climate::Weather::Rain);
+                        assert_eq!(self.game.climate.fixed, Some(climate::DayTime::Noon));
+                    }
+                    20 => self.pressed(F5, el),
+                    23 => {
+                        assert!(
+                            self.game.hero.p.z < 7.
+                                && self.game.started
+                                && self.game.hero.swing > 0.
+                                && self.game.hits > 0
+                        );
+                        self.pressed(Escape, el);
+                    }
+                    25 => {
+                        assert_eq!(self.game.mode, Mode::Pause);
+                        self.pressed(Escape, el);
+                    }
+                    26 => {
+                        self.pressed(KeyE, el);
+                    }
+                    35 => {
+                        self.pressed(ShiftLeft, el);
+                    }
+                    29 => self.pressed(F6, el),
+                    30 => {
+                        assert_eq!(self.game.mode, Mode::Sky);
+                        let r = self.renderer.as_ref().unwrap();
+                        let size = hud::Hud::sky_canvas(r.width, r.height);
+                        self.cursor = glam::vec2(
+                            r.width as f32 * 0.5,
+                            (size.y - 79.) / size.y * r.height as f32,
+                        );
+                        self.choose_sky();
+                        assert_eq!(self.game.climate.minutes(), 720);
+                        self.pressed(ArrowLeft, el);
+                        assert_eq!(self.game.climate.minutes(), 715);
+                        self.keys.insert(ShiftLeft);
+                        self.pressed(ArrowRight, el);
+                        assert_eq!(self.game.climate.minutes(), 716);
+                        self.keys.insert(KeyD);
+                        self.pressed(KeyM, el);
+                        assert!(self.muted);
+                    }
+                    31 => {
+                        assert!(self.game.yaw > 0.);
+                        self.pressed(F5, el);
+                        self.pressed(Escape, el);
+                        assert!(self.keys.is_empty());
+                        assert_eq!(self.game.mode, Mode::Play);
+                    }
+                    39 => {
+                        assert!(self.game.hero.dash_cd > 0. && self.game.mode == Mode::Play);
+                        assert!(self.game.climate.fast && self.game.climate.fixed.is_none());
+                    }
+                    _ => {}
                 }
-                15 => {
-                    self.keys.remove(&KeyW);
-                    self.pressed(KeyJ, el);
-                }
-                23 => {
-                    assert!(
-                        self.game.hero.p.z < 7.
-                            && self.game.started
-                            && self.game.hero.swing > 0.
-                            && self.game.hits > 0
-                    );
-                    self.pressed(Escape, el);
-                }
-                25 => {
-                    assert_eq!(self.game.mode, Mode::Pause);
-                    self.pressed(Escape, el);
-                }
-                26 => {
-                    self.pressed(KeyE, el);
-                }
-                35 => {
-                    self.pressed(ShiftLeft, el);
-                }
-                39 => {
-                    assert!(self.game.hero.dash_cd > 0. && self.game.mode == Mode::Play);
-                }
-                _ => {}
             }
         }
+        if self.prefs.picker.is_none() {
+            self.simulate(dt);
+        }
+        if let Some(r) = &mut self.renderer {
+            r.set_language(self.prefs.current, self.prefs.picker, self.cursor);
+            if self.game.mode == Mode::Sky {
+                r.sky_hover(self.cursor);
+            }
+            r.draw(
+                &self.game,
+                self.help,
+                self.muted,
+                self.hide && self.game.mode == Mode::Play && self.prefs.picker.is_none(),
+                None,
+            )
+        }
+        self.frames += 1;
+        if self.smoke && self.frames >= 42 {
+            let presented = self.renderer.as_ref().unwrap().presented;
+            eprintln!(
+                "Window check: {} frames, {} presentations, {} hits",
+                self.frames, presented, self.game.best
+            );
+            assert!(presented > 0, "Surface did not present");
+            el.exit()
+        }
+    }
+    fn simulate(&mut self, dt: f32) {
         self.accumulator += dt;
         let down = |k| self.keys.contains(&k);
         let axis = |a, b| u8::from(down(a)) as f32 - u8::from(down(b)) as f32;
-        if self.game.mode == Mode::Play {
-            self.game.yaw += axis(ArrowRight, ArrowLeft) * 2.6 * dt;
-            self.game.pitch =
-                (self.game.pitch + axis(ArrowDown, ArrowUp) * 1.4 * dt).clamp(-0.13, 0.85);
+        let orbit = match self.game.mode {
+            Mode::Play => Some((
+                axis(ArrowRight, ArrowLeft) * 2.6,
+                axis(ArrowDown, ArrowUp) * 1.4,
+            )),
+            Mode::Sky => Some((axis(KeyD, KeyA) * 1.28, axis(KeyS, KeyW) * 0.68)),
+            _ => None,
+        };
+        if let Some((pan, tilt)) = orbit {
+            self.game.yaw += pan * dt;
+            self.game.pitch = (self.game.pitch + tilt * dt).clamp(-0.13, 0.85);
         }
         while self.accumulator >= STEP {
             let mut input = std::mem::take(&mut self.pending);
@@ -222,28 +407,10 @@ impl App {
             self.lock(false)
         }
         if let Some(a) = &self.audio {
+            a.rain(self.game.climate.sky.y);
             for event in self.game.cues.drain(..) {
                 a.push(event)
             }
-        }
-        if let Some(r) = &mut self.renderer {
-            r.draw(
-                &self.game,
-                self.help,
-                self.muted,
-                self.hide && self.game.mode == Mode::Play,
-                None,
-            )
-        }
-        self.frames += 1;
-        if self.smoke && self.frames >= 40 {
-            let presented = self.renderer.as_ref().unwrap().presented;
-            eprintln!(
-                "Window check: {} frames, {} presentations, {} hits",
-                self.frames, presented, self.game.best
-            );
-            assert!(presented > 0, "Surface did not present");
-            el.exit()
         }
     }
 }
@@ -253,7 +420,7 @@ impl ApplicationHandler for App {
             return;
         }
         let attrs = Window::default_attributes()
-            .with_title("Azureleaf   •   바람의 초원")
+            .with_title(self.title())
             .with_inner_size(PhysicalSize::new(1440, 810))
             .with_min_inner_size(PhysicalSize::new(960, 540))
             .with_visible(!self.smoke);
@@ -282,7 +449,10 @@ impl ApplicationHandler for App {
                 if !on {
                     self.clear_input();
                     self.lock(false);
-                    if self.game.started && self.game.mode == Mode::Play {
+                    if self.prefs.picker.is_none()
+                        && self.game.started
+                        && self.game.mode == Mode::Play
+                    {
                         self.toggle_pause()
                     }
                 }
@@ -290,7 +460,9 @@ impl ApplicationHandler for App {
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(k) = event.physical_key {
                     if event.state.is_pressed() {
-                        if !event.repeat {
+                        if !event.repeat
+                            || (self.game.mode == Mode::Sky && matches!(k, ArrowLeft | ArrowRight))
+                        {
                             self.keys.insert(k);
                             self.pressed(k, el)
                         }
@@ -299,8 +471,46 @@ impl ApplicationHandler for App {
                     }
                 }
             }
+            WindowEvent::CursorLeft { .. } => {
+                self.cursor = glam::Vec2::splat(-1.);
+                self.sky_drag = false;
+            }
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor = glam::vec2(position.x as f32, position.y as f32);
+                if self.sky_drag && self.game.mode == Mode::Sky {
+                    self.choose_sky();
+                }
+            }
+            WindowEvent::MouseInput { state, button, .. } if self.prefs.picker.is_some() => {
+                if button == MouseButton::Left && state.is_pressed() {
+                    let r = self.renderer.as_ref().unwrap();
+                    match hud::Hud::language_at(self.cursor, r.width, r.height) {
+                        Some(hud::LanguageAction::Select(lang)) => {
+                            self.prefs.picker.as_mut().unwrap().select(lang)
+                        }
+                        Some(hud::LanguageAction::Confirm) => self.language_input(Enter, el),
+                        None => {}
+                    }
+                }
+            }
+            WindowEvent::MouseWheel { .. } if self.prefs.picker.is_some() => {}
+            WindowEvent::MouseInput {
+                state,
+                button: MouseButton::Left,
+                ..
+            } if self.game.mode == Mode::Sky => {
+                if state.is_pressed() {
+                    self.choose_sky();
+                } else {
+                    self.sky_drag = false;
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. } if self.game.mode == Mode::Sky => {
+                let n = match delta {
+                    MouseScrollDelta::LineDelta(_, v) => v,
+                    MouseScrollDelta::PixelDelta(v) => v.y as f32 / 80.,
+                };
+                self.game.climate.shift_minutes((n * 5.).round() as i32);
             }
             WindowEvent::MouseInput {
                 state,
@@ -364,116 +574,48 @@ impl ApplicationHandler for App {
         }
     }
 }
-fn capture(dir: &Path) {
-    std::fs::create_dir_all(dir).unwrap();
-    let mut renderer = Renderer::new(None, 1600, 900);
-    let mut g = Game::new(renderer.obstacles());
-    let mut snap = |game: &Game, name: &str, hide: bool| {
-        let file = dir.join(format!("{name}.png"));
-        renderer.draw(
-            game,
-            false,
-            false,
-            hide,
-            Some(render::Capture::Image(&file)),
-        );
-        eprintln!("Rendered {}", file.display());
-    };
-    snap(&g, "meadow", false);
-    g.yaw = std::f32::consts::PI - 0.38;
-    g.distance = 3.3;
-    g.pitch = 0.08;
-    snap(&g, "knight", true);
-    g.yaw = 0.;
-    g.distance = 5.15;
-    g.pitch = 0.095;
-    for i in 0..452 {
-        let input = Input {
-            movement: if i < 119 {
-                vec3(0., 0., -1.)
-            } else {
-                Vec3::ZERO
-            },
-            attack: i >= 78,
-            special: false,
-            ..Input::default()
-        };
-        g.tick(input, STEP);
-        match i {
-            52 => snap(&g, "running", true),
-            105 => snap(&g, "opening", false),
-            215 => snap(&g, "air", false),
-            397 => snap(&g, "combo", false),
-            _ => {}
-        }
-    }
-    g.mode = Mode::Pause;
-    snap(&g, "pause", false);
-    g.restart();
-    let mut first_reward = false;
-    let mut first_rock = false;
-    let mut storm = false;
-    let mut boss = false;
-    for _ in 0..(150 * 120) {
-        if g.mode == Mode::Reward {
-            if !first_reward {
-                snap(&g, "reward", false);
-                first_reward = true
-            }
-            g.reward(0);
-        }
-        let input = replay::follow(&mut g);
-        g.tick(input, STEP);
-        g.cues.clear();
-        if !first_rock && g.rocks.iter().any(|r| r.age > 0.74) {
-            first_rock = true;
-            snap(&g, "impact", false)
-        }
-        if !boss
-            && g.enemies.iter().any(|e| {
-                e.kind == Kind::Golem
-                    && e.alive()
-                    && planar(e.p - g.hero.p).length() < 8.
-                    && forward(g.yaw).dot(planar(e.p - g.hero.p).normalize_or_zero()) > 0.95
-            })
-        {
-            boss = true;
-            snap(&g, "golem", false);
-        }
-        if !storm
-            && g.wave == 2
-            && g.hero.stage == 4
-            && g.hero.swing > 0.
-            && g.hero.progress() > 0.56
-        {
-            storm = true;
-            snap(&g, "gale", false)
-        }
-        if matches!(g.mode, Mode::Defeat | Mode::Victory) {
-            eprintln!(
-                "Battle {:?} time {:.2} kills {} best {} hp {}",
-                g.mode, g.elapsed, g.kills, g.best, g.hero.hp
-            );
-            snap(&g, "result", false);
-            break;
-        }
-    }
+fn usage() -> ! {
+    eprintln!(
+        "Usage: rustrpg [--smoke | --capture DIR [SHOT ...] | --benchmark FILE.csv [WIDTH] | \
+         --record DIR [WIDTH] | --weather-film DIR [WIDTH] | --weather-battle DIR [WIDTH]]\n\
+         Width must be between 640 and 3840. Video widths must be divisible by 32."
+    );
+    std::process::exit(2);
 }
+
+fn output_width(value: Option<&str>, video: bool) -> Option<u32> {
+    let width = value
+        .unwrap_or(if video { "1280" } else { "1600" })
+        .parse::<u32>()
+        .ok()?;
+    ((640..=3840).contains(&width) && (!video || width.is_multiple_of(32))).then_some(width)
+}
+
 fn main() {
-    let args: Vec<_> = std::env::args().collect();
-    if let Some(i) = args.iter().position(|a| a == "--record") {
-        replay::record(Path::new(
-            args.get(i + 1).expect("Provide a new output directory"),
-        ));
-        return;
-    }
-    if let Some(i) = args.iter().position(|a| a == "--capture") {
-        capture(Path::new(
-            args.get(i + 1).expect("Provide a directory for PNGs"),
-        ));
-        return;
+    use replay::Recording;
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let command = args.first().map(String::as_str);
+    let path = || Path::new(args.get(1).unwrap_or_else(|| usage()));
+    match command {
+        Some("--capture") => return capture::capture(path(), &args[2..]),
+        Some("--record" | "--weather-film" | "--weather-battle" | "--benchmark")
+            if args.len() <= 3 =>
+        {
+            let video = command != Some("--benchmark");
+            let width =
+                output_width(args.get(2).map(String::as_str), video).unwrap_or_else(|| usage());
+            let scene = match command {
+                Some("--record") => Recording::Battle,
+                Some("--weather-film") => Recording::Sky,
+                Some("--weather-battle") => Recording::WeatherBattle,
+                _ => return replay::benchmark(path(), width),
+            };
+            return replay::record(path(), scene, width);
+        }
+        None | Some("--smoke") if args.len() <= 1 => {}
+        _ => usage(),
     }
     let el = EventLoop::new().unwrap();
-    let mut app = App::new(args.iter().any(|a| a == "--smoke"));
+    let mut app = App::new(command == Some("--smoke"));
     el.run_app(&mut app).unwrap()
 }

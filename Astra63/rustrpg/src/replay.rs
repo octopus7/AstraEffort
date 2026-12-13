@@ -38,11 +38,113 @@ pub fn follow(g: &mut Game) -> Input {
     input
 }
 
-pub fn record(dir: &std::path::Path) {
+/// A fixed 60 Hz input stream. Each measurement drains the GPU after 30 frames.
+/// This measures end-to-end offscreen throughput, not display FPS or GPU-only time.
+pub fn benchmark(csv: &std::path::Path, width: u32) {
+    use std::{io::Write, time::Instant};
+    assert!((640..=3840).contains(&width));
+    let height = width * 9 / 16;
+    if let Some(dir) = csv.parent() {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    let mut file = std::fs::File::create_new(csv).expect("Choose a new benchmark path");
+    writeln!(file, "width,height,first_frame,wave,frames,ms_per_frame").unwrap();
+    let mut renderer = crate::render::Renderer::new(None, width, height);
+    let mut g = Game::new(renderer.obstacles());
+    for _ in 0..60 {
+        renderer.draw(&g, false, false, false, None);
+    }
+    renderer.finish();
+    let mut frames = 0;
+    let mut times = vec![];
+    let mut total = 0.;
+    let mut rewards = 0;
+    for _ in 0..240 {
+        let wave = g.wave;
+        let start = Instant::now();
+        for _ in 0..30 {
+            if g.mode == Mode::Reward {
+                rewards += 1;
+                if rewards == 60 {
+                    g.reward(0);
+                    rewards = 0;
+                }
+            } else if g.mode == Mode::Play {
+                for _ in 0..2 {
+                    let input = if frames < 60 {
+                        Input::default()
+                    } else {
+                        follow(&mut g)
+                    };
+                    g.tick(input, STEP);
+                }
+            }
+            g.cues.clear();
+            renderer.draw(&g, false, false, false, None);
+            frames += 1;
+        }
+        renderer.finish();
+        let dt = start.elapsed().as_secs_f64() * 1000.;
+        times.push(dt / 30.);
+        total += dt;
+        writeln!(
+            file,
+            "{width},{height},{},{wave},30,{:.4}",
+            frames - 30,
+            dt / 30.
+        )
+        .unwrap();
+        if matches!(g.mode, Mode::Defeat | Mode::Victory) {
+            break;
+        }
+    }
+    times.sort_by(f64::total_cmp);
+    eprintln!(
+        "{width}×{height}  {:?}  {} kills  {frames} frames  mean {:.2} ms  median {:.2} ms  p95 {:.2} ms (30-frame blocks)",
+        g.mode,
+        g.kills,
+        total / frames as f64,
+        times[times.len() / 2],
+        times[times.len() * 95 / 100]
+    );
+    assert_eq!(g.mode, Mode::Victory);
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Recording {
+    Battle,
+    Sky,
+    WeatherBattle,
+}
+
+impl Recording {
+    fn file(self) -> &'static str {
+        match self {
+            Self::Battle => "playthrough.mp4",
+            Self::Sky => "weather.mp4",
+            Self::WeatherBattle => "weather-battle.mp4",
+        }
+    }
+}
+
+fn ffmpeg() -> std::process::Command {
+    #[allow(unused_mut)]
+    let mut cmd = std::process::Command::new("ffmpeg");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+    }
+    cmd
+}
+
+pub fn record(dir: &std::path::Path, scene: Recording, width: u32) {
     use crate::render::{Capture, Renderer};
     use std::io::Write;
-    use std::process::{Command, Stdio};
+    use std::process::Stdio;
     const FPS: usize = 60;
+    let height = width * 9 / 16;
+    let weather_film = scene == Recording::Sky;
     std::fs::create_dir_all(dir).unwrap();
     let video = dir.join("frames.mp4");
     let audio = dir.join("sound.pcm");
@@ -50,13 +152,35 @@ pub fn record(dir: &std::path::Path) {
         std::fs::File::create_new(&audio).expect("Use a new recording directory"),
     );
     let mut synth = crate::sound::Synth::new();
-    let mut renderer = Renderer::new(None, 1280, 720);
+    let mut renderer = Renderer::new(None, width, height);
     let mut g = Game::new(renderer.obstacles());
-    let mut encoder = Command::new("ffmpeg")
+    if scene != Recording::Battle {
+        g.climate.toggle_speed();
+    }
+    let mut encoder = ffmpeg()
         .args([
-            "-v", "error", "-n", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", "1280x720", "-r",
-            "60", "-i", "pipe:0", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
-            "-pix_fmt", "yuv420p",
+            "-v",
+            "error",
+            "-n",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgba",
+            "-s",
+            &format!("{width}x{height}"),
+            "-r",
+            &FPS.to_string(),
+            "-i",
+            "pipe:0",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "16",
+            "-pix_fmt",
+            "yuv420p",
         ])
         .arg(&video)
         .stdin(Stdio::piped())
@@ -64,10 +188,16 @@ pub fn record(dir: &std::path::Path) {
         .expect("FFmpeg required");
     let mut stream = encoder.stdin.take().unwrap();
     let mut hold = 0;
-    for frame in 0..FPS * 160 {
+    for frame in 0..FPS * if weather_film { 60 } else { 160 } {
+        if weather_film {
+            let phase = std::f32::consts::TAU * frame as f32 / (60 * FPS) as f32;
+            g.yaw = 0.30 + 0.26 * phase.sin();
+            g.pitch = -0.054 - 0.062 * (phase - 2.42).cos();
+            g.distance = 5.24 + 0.46 * phase.sin();
+        }
         if g.mode == Mode::Play {
             for _ in 0..120 / FPS {
-                let input = if frame < FPS {
+                let input = if weather_film || frame < FPS {
                     Input::default()
                 } else {
                     follow(&mut g)
@@ -86,9 +216,16 @@ pub fn record(dir: &std::path::Path) {
         for c in g.cues.drain(..) {
             synth.cue(c)
         }
+        synth.rain(g.climate.sky.y);
         let samples: [i16; 44100 / FPS] = std::array::from_fn(|_| synth.sample());
         audio_out.write_all(bytemuck::cast_slice(&samples)).unwrap();
-        renderer.draw(&g, false, false, false, Some(Capture::Video(&mut stream)));
+        renderer.draw(
+            &g,
+            false,
+            false,
+            weather_film,
+            Some(Capture::Video(&mut stream)),
+        );
     }
     drop(stream);
     drop(audio_out);
@@ -97,8 +234,12 @@ pub fn record(dir: &std::path::Path) {
         "Final state {:?}, {} kills, {} best, {:.2}s",
         g.mode, g.kills, g.best, g.elapsed
     );
+    if !weather_film {
+        assert_eq!(g.mode, Mode::Victory);
+        assert_eq!(g.kills, 28);
+    }
     assert!(
-        Command::new("ffmpeg")
+        ffmpeg()
             .args(["-v", "error", "-n", "-i"])
             .arg(&video)
             .args(["-f", "s16le", "-ar", "44100", "-ac", "1", "-i"])
@@ -114,7 +255,7 @@ pub fn record(dir: &std::path::Path) {
                 "+faststart",
                 "-shortest"
             ])
-            .arg(dir.join("playthrough.mp4"))
+            .arg(dir.join(scene.file()))
             .status()
             .unwrap()
             .success()
@@ -155,6 +296,44 @@ mod tests {
         assert_eq!(game.hero.level, 3);
         assert_eq!(game.kills, 28);
         assert_eq!(game.coins, game.earned);
+    }
+    #[test]
+    fn fast_weather_and_frozen_previews_preserve_battle_results() {
+        let trees = crate::world::World::new().trees;
+        let mut normal = Game::new(trees.clone());
+        let mut preview = Game::new(trees);
+        preview.climate.toggle_speed();
+        let mut weather = std::collections::BTreeSet::new();
+        for frame in 0..120 * 90 {
+            if normal.mode == Mode::Reward {
+                normal.reward(0);
+                preview.reward(0);
+            }
+            let input = follow(&mut normal);
+            preview.yaw = normal.yaw;
+            if frame % 217 == 79 {
+                preview.mode = Mode::Sky;
+                for _ in 0..71 {
+                    preview.tick(Input::default(), STEP);
+                }
+                preview.mode = Mode::Play;
+            }
+            normal.tick(input, STEP);
+            preview.tick(input, STEP);
+            weather.insert(preview.climate.current());
+            assert_eq!(normal.mode, preview.mode);
+            assert_eq!(normal.hero.p, preview.hero.p);
+            assert_eq!(normal.hero.hp, preview.hero.hp);
+            assert_eq!(normal.elapsed, preview.elapsed);
+            assert_eq!(normal.kills, preview.kills);
+            assert_eq!(normal.best, preview.best);
+            if normal.mode == Mode::Victory {
+                break;
+            }
+        }
+        assert_eq!(normal.mode, Mode::Victory);
+        assert_eq!(preview.kills, 28);
+        assert_eq!(weather.len(), 5);
     }
     #[test]
     fn defeat_and_restart() {

@@ -1,7 +1,10 @@
+mod gesture;
+mod guardian;
+use gesture::Gesture;
+mod stride;
 use crate::game::*;
 use crate::world::{Batch, Model, Transform};
 use glam::{Mat4, Vec3, vec3};
-use std::f32::consts::{PI, TAU};
 fn rot(x: f32, y: f32, z: f32) -> Mat4 {
     Mat4::from_rotation_y(y) * Mat4::from_rotation_z(z) * Mat4::from_rotation_x(x)
 }
@@ -12,62 +15,73 @@ struct Rig<'a> {
     model: &'a Model,
     batches: &'a mut [Batch],
     flash: f32,
+    material: f32,
+    height: f32,
+    state: f32,
 }
 impl Rig<'_> {
     fn joint(&mut self, name: &str, parent: Mat4, r: Mat4) -> Mat4 {
         let part = self.model[name];
         let m = parent * move_to(part.pivot) * r * move_to(-part.pivot);
-        self.batches[part.id]
-            .instances
-            .push(Transform::new(m, 5., 1., self.flash));
+        self.emit(name, m);
         m
+    }
+    fn emit(&mut self, name: &str, m: Mat4) {
+        let part = self.model[name];
+        let mut instance = Transform::new(m, self.material, self.height, self.flash);
+        instance.info[3] = self.state;
+        self.batches[part.id].instances.push(instance);
     }
 }
 fn smooth(t: f32) -> f32 {
     let t = t.clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
-pub fn hero(batches: &mut [Batch], model: &Model, g: &Game) -> (Vec3, Vec3) {
+// A quick close and a slower release. The two short intervals near the end
+// of the cycle form a double blink. Time stops while a menu is open.
+fn blink(time: f32) -> f32 {
+    let t = time.rem_euclid(13.6);
+    [2.40, 5.62, 9.96, 10.26]
+        .into_iter()
+        .map(|start| {
+            let dt = t - start;
+            smooth(dt / 0.08) * (1. - smooth((dt - 0.102) / 0.118))
+        })
+        .sum()
+}
+pub struct HeroPose {
+    pub crystal: Mat4,
+    pub path: Vec<(Mat4, f32)>,
+    pub feet: [Vec3; 2],
+}
+
+pub fn hero(batches: &mut [Batch], model: &Model, g: &Game) -> HeroPose {
     let h = &g.hero;
     let mut rig = Rig {
         model,
         batches,
         flash: h.hurt * 2.4,
+        material: 5.,
+        height: 1.5,
+        state: blink(g.time).max(smooth(h.hurt * 5.8)),
     };
-    let run = h.run;
-    let leap = (h.air * 4.).min(1.);
-    let dash = (h.dodge * PI / 0.29).sin().max(0.);
-    let swing = h.swing > 0.;
-    let phase = if swing { h.progress() } else { 0. };
-    let action = (phase * PI).sin();
-    let side = if h.stage == 1 { -1. } else { 1. };
-    let spin = if swing && h.stage >= 3 {
-        smooth(phase * 1.3) * TAU * if h.stage == 4 { 2. } else { 1. }
-    } else {
-        0.
-    };
-    let slash = if swing && h.stage < 3 {
-        side * (smooth(phase * 2.4 - 0.18) * 2. - 1.) * action
-    } else {
-        0.
-    };
-    let gait = h.step.sin() * run * (1. - leap);
-    let guard = if h.guard || h.counter > 0. { 1. } else { 0. };
-    let breath = (g.time * 2.8).sin();
-    let bob = 0.008 * breath + (h.step.sin().abs() * 0.052 - 0.026) * run
-        - dash * 0.15
-        - guard * 0.055
-        - action * 0.055;
-    let root = move_to(h.p + Vec3::Y * bob) * Mat4::from_rotation_y(-h.yaw + spin);
-    let body = rig.joint(
-        "body",
+    let Gesture {
         root,
-        rot(
-            -0.15 * run - 0.56 * dash - 0.09 * guard + 0.41 * h.hurt,
-            slash * 1.38 + gait * 0.13 - guard * 0.43,
-            -0.055 * gait - 0.08 * action,
-        ),
-    );
+        body,
+        upper,
+        lower,
+        hand,
+        crystal,
+        leap,
+        dash,
+        action,
+        slash,
+        gait,
+        breath,
+        guard,
+    } = Gesture::sample(model, h, g.time);
+    let run = h.run;
+    rig.emit("body", body);
     let head = rig.joint(
         "head",
         body,
@@ -93,14 +107,18 @@ pub fn hero(batches: &mut [Batch], model: &Model, g: &Game) -> (Vec3, Vec3) {
         rot(0.04 * breath - 0.06 * run, 0.12 * slash, 0.)
             * Mat4::from_scale(vec3(1. + 0.09 * action, 1., flare)),
     );
-    let mut hand = Mat4::IDENTITY;
-    for (s, arm, fore, palm, thigh, shin, foot, tail) in [
-        (
-            -1., "arm_l", "fore_l", "hand_l", "thigh_l", "shin_l", "foot_l", "tail_l",
-        ),
-        (
-            1., "arm_r", "fore_r", "hand_r", "thigh_r", "shin_r", "foot_r", "tail_r",
-        ),
+    let legs = stride::Stride {
+        hero: h,
+        root,
+        guard,
+        action,
+        dash,
+        leap,
+    };
+    let mut feet = [Vec3::ZERO; 2];
+    for (s, thigh, shin, foot, tail) in [
+        (-1., "thigh_l", "shin_l", "foot_l", "tail_l"),
+        (1., "thigh_r", "shin_r", "foot_r", "tail_r"),
     ] {
         let stride = gait * s;
         rig.joint(
@@ -112,71 +130,58 @@ pub fn hero(batches: &mut [Batch], model: &Model, g: &Game) -> (Vec3, Vec3) {
                 s * (0.10 + 0.12 * action + 0.09 * run) + 0.07 * breath,
             ),
         );
-        let stride_angle = (0.65 * stride
-            + 0.11 * run
-            + leap * (0.22 + s * 0.49)
-            + 0.24 * dash
-            + guard * 0.22
-            + 0.14 * s * action)
-            .clamp(-0.56, 0.60 + 0.1 * leap);
-        let leg = rig.joint(
-            thigh,
-            root,
-            rot(stride_angle, 0., s * (0.045 + 0.16 * guard + 0.22 * action)),
-        );
-        let knee = rig.joint(
-            shin,
-            leg,
-            rot(
-                -0.06
-                    - 0.46 * guard
-                    - 0.44 * dash
-                    - 0.9 * leap
-                    - (0.13 + 0.9 * (-h.step.cos() * s).max(0.)) * run,
-                0.,
-                0.,
-            ),
-        );
-        rig.joint(
-            foot,
-            knee,
-            rot(0.04 + 0.1 * run - 0.18 * stride + 0.2 * guard, 0., 0.),
-        );
-        let mut shoulder = -0.14 - 0.67 * stride + 0.07 * breath;
-        let mut elbow = 0.34 + 0.69 * run;
-        let twist;
-        let mut out = 0.09 + leap * 0.39;
-        if s > 0. {
-            shoulder += action * if h.stage == 2 { 1.92 } else { 1.16 };
-            twist = slash * 0.91;
-            out += action * if h.stage >= 3 { 1.05 } else { 0.45 };
-            elbow += action * 0.12;
-        } else {
-            shoulder += guard * 1.13 - action * 0.38;
-            twist = guard * (-0.36);
-            elbow += 0.26 + 0.57 * guard;
-            out += 0.14 + 0.35 * action;
-        }
-        let upper = rig.joint(arm, body, rot(shoulder, twist, s * out));
-        let lower = rig.joint(fore, upper, rot(elbow, 0., 0.));
-        let wrist = rig.joint(palm, lower, Mat4::IDENTITY);
-        if s < 0. {
-            rig.joint("shield", lower, rot(0., 1.22 - guard * 2.0, 0.));
-        } else {
-            hand = wrist
-        }
+        feet[usize::from(s > 0.)] = legs.leg(&mut rig, s, thigh, shin, foot);
     }
-    let grip = hand.transform_point3(model["hand_r"].pivot + vec3(0.012, -0.077, -0.016));
-    let axis = hand.transform_vector3(vec3(0.44, 0.02, -1.)).normalize();
-    (grip, grip + axis * 0.94)
+    let shoulder = -0.14 + 0.61 * gait + 0.07 * breath + guard * 1.13 - action * 0.38;
+    let elbow = 0.60 + 0.73 * run + 0.57 * guard;
+    let out = 0.23 + leap * 0.39 + 0.35 * action;
+    let left = rig.joint("arm_l", body, rot(shoulder, -guard * 0.36, -out));
+    let fore = rig.joint("fore_l", left, rot(elbow, 0., 0.));
+    rig.joint("hand_l", fore, Mat4::IDENTITY);
+    rig.joint("shield", fore, rot(0., 1.22 - guard * 2., 0.));
+    rig.emit("arm_r", upper);
+    rig.emit("fore_r", lower);
+    rig.emit("hand_r", hand);
+    let path = g
+        .swing_path
+        .iter()
+        .map(|(time, h)| {
+            let sample = Gesture::sample(model, h, *time);
+            let age = g.time - time;
+            let fade = (1. - age / 0.145).clamp(0., 1.);
+            let intensity =
+                smooth(h.progress() / 0.23) * (1. - smooth((h.progress() - 0.61) / 0.28));
+            (sample.crystal, fade * intensity)
+        })
+        .collect();
+    HeroPose {
+        crystal,
+        feet,
+        path,
+    }
 }
-pub fn monster(batches: &mut [Batch], model: &Model, e: &Enemy, time: f32) {
+pub fn monster(
+    batches: &mut [Batch],
+    model: &Model,
+    e: &Enemy,
+    time: f32,
+) -> Option<guardian::Carry> {
+    let carry = guardian::Carry::for_enemy(e);
     let mut rig = Rig {
         model,
         batches,
         flash: e.flash * 4.8,
+        material: 6.,
+        height: e.kind.height(),
+        state: if !e.alive() {
+            -smooth((e.dead - 0.108) / 0.39)
+        } else if e.wind > 0. {
+            1. - e.wind / e.kind.windup()
+        } else {
+            0.
+        },
     };
-    let dead = (e.dead * 2.2).min(1.);
+    let dead = smooth(e.dead * 2.27);
     let air = (e.p.y - ground(e.p.x, e.p.z)).clamp(0., 1.);
     let gait = e.step.sin() * e.run;
     let breath = (time * 3.3 + e.id as f32).sin();
@@ -191,21 +196,25 @@ pub fn monster(batches: &mut [Batch], model: &Model, e: &Enemy, time: f32) {
         0.
     };
     let attack = if e.throw {
-        wind * 2.93 + follow * 1.3
+        follow * 1.3
     } else {
         wind * 1.95 + follow * 0.87
     };
     let fall =
-        move_to(Vec3::Y * dead * e.kind.height() * 0.27) * rot(dead * 1.78 + air * 0.37, 0., 0.);
+        move_to(Vec3::Y * dead * e.kind.height() * 0.27) * rot(dead * 1.42 + air * 0.37, 0., 0.);
     let root = move_to(e.p + Vec3::Y * e.kind.height() * 0.021 * gait.abs())
         * Mat4::from_rotation_y(-e.yaw)
         * fall
-        * Mat4::from_scale(Vec3::splat((1. - (e.dead - 0.4).max(0.) * 5.5).max(0.001)));
+        * Mat4::from_scale(Vec3::splat(1. - dead * 0.16));
     let body = rig.joint(
         "body",
         root,
         rot(
-            0.025 * breath - 0.10 * e.run + 0.3 * wind - 0.59 * follow + 0.36 * e.stun,
+            0.025 * breath - 0.10 * e.run
+                + carry
+                    .as_ref()
+                    .map_or(0.3 * wind - 0.59 * follow, |c| c.lean)
+                + 0.36 * e.stun,
             0.16 * gait,
             0.065 * gait,
         ),
@@ -228,17 +237,19 @@ pub fn monster(batches: &mut [Batch], model: &Model, e: &Enemy, time: f32) {
         ),
     ] {
         let stride = gait * s;
-        let upper = rig.joint(
-            arm,
-            body,
-            rot(
-                -stride * 0.62 + attack + 0.14 * e.stun,
-                0.,
-                s * (0.01 + 0.24 * air),
-            ),
+        let lift = rot(
+            -stride * 0.62 + attack + 0.14 * e.stun,
+            0.,
+            s * (0.01 + 0.24 * air),
         );
-        let lower = rig.joint(fore, upper, rot(0.16 + 0.16 * e.run + 0.26 * wind, 0., 0.));
-        rig.joint(palm, lower, rot(-0.14 * wind, 0., 0.));
+        let bend = rot(0.16 + 0.16 * e.run + 0.26 * wind, 0., 0.);
+        if let Some(held) = &carry {
+            held.arm(&mut rig, body, s, [arm, fore, palm], [lift, bend]);
+        } else {
+            let upper = rig.joint(arm, body, lift);
+            let lower = rig.joint(fore, upper, bend);
+            rig.joint(palm, lower, rot(-0.14 * wind, 0., 0.));
+        }
         let leg = rig.joint(
             thigh,
             root,
@@ -255,4 +266,5 @@ pub fn monster(batches: &mut [Batch], model: &Model, e: &Enemy, time: f32) {
         );
         rig.joint(foot, knee, rot(-stride * 0.17, 0., 0.));
     }
+    carry.filter(|_| e.wind > 0.)
 }

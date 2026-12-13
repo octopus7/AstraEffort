@@ -12,6 +12,10 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 SCALE = 1.5 / 895
 parts = {}
+# RMG1 uses vertex RGB as paint. For the knight the spare byte identifies
+# the surface to shade or animate in actors.wgsl, including the eyelids.
+LASH, LOWER, IRIS, EYE, FACE, HAIR, TAIL, HEM, BOW, CLOTH = 0, 8, 24, 32, 64, 96, 128, 160, 192, 255
+surface = CLOTH
 TAU = 2*pi
 WHITE = 'faf6ff'
 LIGHT = 'fffaff'
@@ -42,8 +46,14 @@ def unit(v):
     return v / np.maximum(1e-10, np.linalg.norm(v, axis=-1, keepdims=True))
 
 
+def material(tag):
+    global surface
+    surface = tag
+
+
 def part(name, pivot):
     global current
+    material(CLOTH)
     current = parts.setdefault(name, (pivot, []))[1]
 
 
@@ -75,7 +85,7 @@ def patch(grid, color, loop=False, flip=False, stripe=None):
     normals = unit(normals)
     normals[np.linalg.norm(normals, axis=1) < .5] = (0, 0, -1)
     if stripe is None:
-        current.append((V, normals, colors.reshape(-1, 3), F))
+        current.append((V, normals, colors.reshape(-1, 3), F, surface))
     else:
         # Share normals at boundaries while keeping hard color changes.
         js = np.min(F//w, axis=1)
@@ -83,7 +93,7 @@ def patch(grid, color, loop=False, flip=False, stripe=None):
             if c:
                 ids, inv = np.unique(F[js == i].reshape(-1), return_inverse=True)
                 current.append((V[ids], normals[ids],
-                                np.broadcast_to(rgb(c), (len(ids), 3)), inv.reshape(-1, 3)))
+                                np.broadcast_to(rgb(c), (len(ids), 3)), inv.reshape(-1, 3), surface))
 
 
 def loft(rows, c, n=20, stripe=None):
@@ -157,7 +167,9 @@ def costume():
           (265, 87, 50), (285, 78, 55, -3), (306, 73, 54, -3), (333, 65, 48),
           (360, 60, 44), (381, 62, 46), (412, 71, 51), (440, 76, 54)], WHITE, 28)
     # Neck and tall stand collar
+    material(FACE)
     loft([(176, 33, 31), (206, 29, 30), (226, 32, 32), (244, 43, 36)], SKIN)
+    material(CLOTH)
     loft([(219, 32, 35), (213, 40, 40), (217, 40, 40), (226, 39, 39), (236, 42, 41),
           (241, 45, 43)], WHITE, 24, [LILAC, GOLD, WHITE, WHITE, LILAC])
     for s in (-1, 1):
@@ -180,6 +192,7 @@ def costume():
 
 def skirt():
     part('skirt', (0, 379, 0))
+    material(HEM)
     # Fine folded fabric with broad flat faces and dark inset valleys.
     rings = [(390, 55, 19), (386, 61, 35), (385, 63, 48), (396, 71, 53), (435, 89, 68), (505, 122, 94),
              (539, 138, 106), (547, 141, 109), (557, 146, 113),
@@ -197,6 +210,7 @@ def skirt():
                                      WHITE, BLUE, WHITE, SHADE, DEEP, DEEP])
     for s in (-1, 1):
         part('tail_l' if s > 0 else 'tail_r', (s*49, 383, 11))
+        material(TAIL)
         # Curved double-sided cloth panels widening over the hips and trailing behind.
         # Stations specify the inner edge, outer edge and the depth of the cloth arc.
         rows = smooth([(13, 391, 50, 54, 391, -33, 31),
@@ -324,7 +338,7 @@ def limbs(s):
         def reach(y):
             return s*np.interp(y, [265, 422, 547], [0, 8, 26])
         parts[key] = ((pivot[0]+reach(pivot[1]), *pivot[1:]), objs)
-        for points, normals, colors, indices in objs:
+        for points, *_ in objs:
             points[:, 0] += reach(points[:, 1])
 
 
@@ -361,6 +375,7 @@ def shield():
 
 def face():
     part('head', (0, 221, 0))
+    material(FACE)
     # Width and depth of the face, including the offset chin and forehead.
     profile = np.array([
         (56, 9, 14, 0), (64, 35, 35, 0), (78, 48, 53, 0),
@@ -406,15 +421,20 @@ def face():
                 y = y0+t*(y1-y0)
                 row.append((s*x, y, front(x, y, 1.5)))
             grid.append(row)
+        material(EYE)
         patch(grid, 'fffafa', flip=s < 0)
+        material(LASH)
         cpath([(10, 150, .3), (15, 141, 1.4), (24, 137, 1.9), (35, 137, 2.4),
                (42, 141, 2.4), (46, 139, .1)], '713f39', 2.8)
         cpath([(40, 141, 1.6), (44, 145, 1.1), (44, 149, .3)], '703934', 3)
         cpath([(37, 139, 1.4), (41, 137, 1.1), (44, 134, .1)], '663332', 3.1)
+        material(LOWER)
         cpath([(13, 153, .2), (20, 158, .55), (27, 159, .7), (35, 158, .6), (41, 154, .3)],
               'bd7363', 2.1, 5)
+        material(FACE)
         cpath([(13, 132, .25), (22, 126, .95), (31, 125, 1.25), (42, 129, .25)], RUSSET, 2.3)
         cpath([(15, 139, .15), (25, 134, .55), (35, 134, .2)], 'ed9c8b', 2.1, 4)
+        material(IRIS)
         disc(25, 148.5, 9.1, 11.2, 2.8, '263c79')
         disc(25, 148.5, 8.1, 10.6, 3.6, lambda u, i, p:
              blend('284997', '6cdfff', min(1, max(0, (p[1]-144)/14))))
@@ -422,6 +442,7 @@ def face():
         disc(25-s*3.2, 143.2, 2.1, 2.5, 5.5, 'ffffff')
         disc(25+s*4.3, 151.6, 1.35, 1.45, 5.3, 'c4fbff')
         disc(25-s*2.5, 154.7, 1.5, 1, 5.4, '8beaff')
+        material(FACE)
         for j in range(3):
             x = 33+j*4
             cpath([(x+1, 164, .22), (x-1, 166, .4), (x-2, 167, .1)], 'f99b8e', 1.8, 4)
@@ -486,6 +507,7 @@ def ribbon(s):
 
 
 def coiffure():
+    material(HAIR)
     # A shaped hairline cuts back from the forehead and falls to the nape.
     grid = []
     for t in np.linspace(.025, 1, 12):
@@ -542,9 +564,12 @@ def coiffure():
                   (78, 85+6*k, 10+10*k, 9, 8), (87, 97+5*k, 7+12*k, 8, 7),
                   (82, 105+3*k, 12+14*k, 6, 6), (69, 105, 11+12*k, 2, 2)],
                  (.55, -.2, -1), .08*k, 9)
+        material(BOW)
         ribbon(s)
+        material(HAIR)
 
     part('hair', (0, 171, 56))
+    material(HAIR)
     # Back locks can swing as a group relative to the head. Their tapered,
     # overlapping silhouettes keep the hair full without a solid rear slab.
     for s in [-1, 1]:
@@ -612,12 +637,12 @@ def compile_model():
     for name, (pivot, pieces) in parts.items():
         verts, indices = [], []
         offset = 0
-        for p, n, col, ix in pieces:
+        for p, n, col, ix, tag in pieces:
             V = np.empty(len(p), dtype=[('pos', '<3f4'), ('norm', '<3f4'), ('rgba', '4u1')])
             V['pos'] = game(p)
             V['norm'] = game(n, True)
             V['rgba'][:, :3] = np.rint(col).clip(0, 255)
-            V['rgba'][:, 3] = 255
+            V['rgba'][:, 3] = tag
             verts.append(V)
             indices.append((ix+offset).astype('<u4'))
             offset += len(p)

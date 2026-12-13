@@ -1,6 +1,12 @@
+mod combat;
+mod language_menu;
+use crate::language::{Language, Picker};
+pub use language_menu::LanguageAction;
+mod sky;
 use crate::{game::*, render::Ink};
 use fontdue::Font;
 use glam::{Mat4, Vec2, Vec3, vec2};
+pub use sky::SkyChoice;
 use std::{
     collections::HashMap,
     f32::consts::{PI, TAU},
@@ -41,12 +47,17 @@ pub struct Hud {
     pub pixels: Vec<u8>,
     pub dirty: bool,
     pub ink: Vec<Ink>,
+    pub sky_hover: Option<SkyChoice>,
+    pub language: Language,
+    pub picker: Option<Picker>,
+    pub language_hover: Option<LanguageAction>,
     sans: Font,
     serif: Font,
     glyphs: HashMap<(char, bool, u8), Glyph>,
     gx: usize,
     gy: usize,
     row: usize,
+    label_offsets: HashMap<u32, (f32, Vec2)>,
 }
 impl Hud {
     pub fn canvas(width: u32, height: u32) -> Vec2 {
@@ -63,6 +74,13 @@ impl Hud {
             std::env::var_os("WINDIR").unwrap_or_else(|| "C:/Windows".into()),
         )
         .join("Fonts");
+        let embedded = || {
+            Font::from_bytes(
+                include_bytes!("../assets/fonts/AzureleafUI.otf") as &[u8],
+                fontdue::FontSettings::default(),
+            )
+            .expect("embedded UI font")
+        };
         let from = |names: &[&str]| {
             names
                 .iter()
@@ -70,7 +88,7 @@ impl Hud {
                     let data = std::fs::read(fonts.join(name)).ok()?;
                     Font::from_bytes(data, fontdue::FontSettings::default()).ok()
                 })
-                .unwrap_or_else(|| panic!("Missing font, tried {names:?}"))
+                .unwrap_or_else(embedded)
         };
         let mut pixels = vec![0; 2048 * 2048];
         for y in 0..4 {
@@ -80,12 +98,17 @@ impl Hud {
             pixels,
             dirty: true,
             ink: vec![],
-            sans: from(&["malgunbd.ttf", "malgun.ttf"]),
+            sky_hover: None,
+            language: Language::default(),
+            picker: None,
+            language_hover: None,
+            sans: embedded(),
             serif: from(&["cambriab.ttf", "timesbd.ttf", "malgunbd.ttf", "malgun.ttf"]),
             glyphs: HashMap::new(),
             gx: 8,
             gy: 2,
             row: 0,
+            label_offsets: HashMap::new(),
         }
     }
     fn glyph(&mut self, ch: char, classic: bool, height: f32) -> Glyph {
@@ -146,17 +169,30 @@ impl Hud {
             width += g.advance * size / g.px;
             chars.push(g)
         }
+        let outline = (classic && size >= 24.) || size >= 30.;
+        let padding = if outline {
+            Vec2::splat(2.15)
+        } else {
+            Vec2::ZERO
+        };
         for (color, dy) in [
             (color(0x07172c, opacity * 0.72), 1.5),
             (color(c, opacity), 0.),
         ] {
+            if outline && dy > 0. {
+                continue;
+            }
             let mut at = vec2(x - width * align, y + size * 0.34 + dy);
             for g in &chars {
                 let k = size / g.px;
-                let vertex = |t: Vec2| Ink {
-                    p: (at + (g.offset + t * g.size) * k).extend(0.).into(),
-                    uv: ((g.uv + t * g.size) / 2048.).into(),
-                    color,
+                let vertex = |t: Vec2| {
+                    let local = t * (g.size + 2. * padding) - padding;
+                    let tag = if outline { Vec2::X * 2. } else { Vec2::ZERO };
+                    Ink {
+                        p: (at + (g.offset + local) * k).extend(0.).into(),
+                        uv: ((g.uv + local) / 2048. + tag).into(),
+                        color,
+                    }
                 };
                 if g.size.x > 0. {
                     quad(
@@ -170,6 +206,15 @@ impl Hud {
                 at.x += g.advance * k;
             }
         }
+    }
+    fn measure(&mut self, value: &str, size: f32, classic: bool) -> f32 {
+        value
+            .chars()
+            .map(|ch| {
+                let glyph = self.glyph(ch, classic, size);
+                glyph.advance * size / glyph.px
+            })
+            .sum()
     }
     fn label(&mut self, text: &str, x: f32, y: f32, size: f32, c: u32) {
         self.text(text, x, y, size, c, 0.5, false, 1.)
@@ -235,6 +280,65 @@ impl Hud {
         ]
         .map(|q| pixel(q, color(c, a)));
         quad(&mut self.ink, pts[0], pts[1], pts[2], pts[3])
+    }
+    fn sky_indicator(&mut self, g: &Game, width: f32, help: bool, muted: bool) {
+        let t = self.language.strings();
+        let sky = &g.climate;
+        let minutes = sky.minutes();
+        let day = (360..1080).contains(&minutes);
+        let c = vec2(width - 138., 57.);
+        let p = c - Vec2::X * 76.;
+        self.pill(c, 216., 52., INK, 0.72);
+        self.weather_icon(sky.current(), day, p);
+        self.label(
+            t.weather_name(sky.current()),
+            c.x - 33.,
+            c.y - 1.,
+            15.,
+            SNOW,
+        );
+        self.text(
+            &format!("{:02}:{:02}", minutes / 60, minutes % 60),
+            c.x + 36.,
+            c.y - 1.,
+            24.,
+            GOLD,
+            0.5,
+            true,
+            1.,
+        );
+        if sky.fast {
+            self.label("×12", c.x + 81., c.y - 1., 13., SKY);
+        } else if sky.fixed.is_some() {
+            self.diamond(c + Vec2::X * 78., 4., SKY, 1.)
+        }
+        if !g.started || help || sky.notice > 0. || muted {
+            let status = if sky.notice > 0. {
+                format!(
+                    "{} {}   ·   {} {}",
+                    t.weather,
+                    if sky.weather.is_some() {
+                        t.fixed
+                    } else {
+                        t.auto
+                    },
+                    t.time,
+                    if sky.fixed.is_some() {
+                        t.fixed
+                    } else if sky.fast {
+                        t.fast
+                    } else {
+                        t.auto
+                    }
+                )
+            } else if muted {
+                t.unmute.into()
+            } else {
+                t.help.into()
+            };
+            self.pill(c + Vec2::Y * 49., 196., 32., INK, 0.60);
+            self.label(&status, c.x, c.y + 48., 14., SNOW);
+        }
     }
     fn minimap(&mut self, g: &Game) {
         let center = vec2(122., 778.);
@@ -373,11 +477,12 @@ impl Hud {
     fn modal(&mut self, g: &Game, mid: f32, height: f32) {
         self.rect(0., 0., mid * 2., height, 0x07152a, 0.52);
         let panel = self.ink.len();
+        let t = self.language.strings();
         let (title, kicker) = match g.mode {
-            Mode::Pause => ("일시 정지", "PAUSED"),
-            Mode::Reward => ("축복을 선택하세요", "LEVEL UP"),
-            Mode::Victory => ("초원을 지켜냈습니다", "VICTORY"),
-            Mode::Defeat => ("다시 도전해 보세요", "DEFEAT"),
+            Mode::Pause => (t.pause, t.menu),
+            Mode::Reward => (t.reward, t.level_up),
+            Mode::Victory => (t.protected, t.victory),
+            Mode::Defeat => (t.retry, t.defeat),
             _ => return,
         };
         self.rect(mid - 351., 273., 702., 354., INK, 0.94);
@@ -389,13 +494,9 @@ impl Hud {
         self.text(kicker, mid, 317., 19., GOLD, 0.5, true, 1.);
         self.label(title, mid, 366., 34., SNOW);
         if g.mode == Mode::Reward {
-            for (i, (n, d)) in [
-                ("용기", "공격력 +26%"),
-                ("생명", "최대 체력 +90"),
-                ("바람", "공격과 기술 가속"),
-            ]
-            .into_iter()
-            .enumerate()
+            for (i, (n, d)) in [(t.courage, t.power), (t.life, t.health), (t.wind, t.haste)]
+                .into_iter()
+                .enumerate()
             {
                 let p = vec2(mid + (i as f32 - 1.) * 205., 480.);
                 self.rect(p.x - 94., p.y - 65., 188., 131., 0x30506a, 0.84);
@@ -404,18 +505,12 @@ impl Hud {
                 self.label(n, p.x, p.y, 22., GOLD);
                 self.label(d, p.x, p.y + 37., 16., SNOW);
             }
-            self.label(
-                "숫자 1 · 2 · 3 또는 클릭으로 선택   /   체력 36% 회복",
-                mid,
-                586.,
-                16.,
-                SKY,
-            );
+            self.label(t.blessing, mid, 586., 16., SKY);
         } else {
             self.label(
                 &format!(
-                    "처치  {}     ·     최고 연속 타격  {}     ·     결정  {}",
-                    g.kills, g.best, g.coins
+                    "{}  {}     ·     {}  {}     ·     {}  {}",
+                    t.defeated, g.kills, t.best, g.best, t.crystals, g.coins
                 ),
                 mid,
                 434.,
@@ -423,29 +518,11 @@ impl Hud {
                 GOLD,
             );
             if g.mode == Mode::Pause {
-                self.label(
-                    "WASD 이동     마우스 시점     Space 점프     Shift 회피",
-                    mid,
-                    480.,
-                    17.,
-                    SNOW,
-                );
-                self.label(
-                    "좌클릭 연타     우클릭 방어와 반격     E 바람 폭발",
-                    mid,
-                    514.,
-                    17.,
-                    SNOW,
-                );
-                self.label(
-                    "Esc 계속하기      R 다시 시작      Q 종료",
-                    mid,
-                    583.,
-                    19.,
-                    SKY,
-                );
+                self.label(t.movement, mid, 480., 17., SNOW);
+                self.label(t.combat, mid, 514., 17., SNOW);
+                self.label(t.resume, mid, 583., 19., SKY);
             } else {
-                self.label("R 다시 시작      Q 종료", mid, 551., 22., SKY)
+                self.label(t.restart, mid, 551., 22., SKY)
             }
         }
         self.offset_y(panel, (height - 900.) * 0.5);
@@ -459,6 +536,15 @@ impl Hud {
     }
     pub fn draw(&mut self, g: &Game, vp: Mat4, size: Vec2, help: bool, muted: bool) {
         self.ink.clear();
+        if let Some(picker) = self.picker {
+            self.language_menu(picker, size);
+            return;
+        }
+        let t = self.language.strings();
+        if g.mode == Mode::Sky {
+            self.sky_panel(g, size);
+            return;
+        }
         let w = size.x;
         let mid = w * 0.5;
         let project = |p: Vec3| {
@@ -471,42 +557,7 @@ impl Hud {
             }
         };
         let h = &g.hero;
-        for e in &g.enemies {
-            if !e.alive() {
-                continue;
-            }
-            if (e.hp < e.hp_max || e.wind > 0.)
-                && let Some(p) = project(e.p + Vec3::Y * (e.kind.height() + 0.21))
-            {
-                let l = if e.kind == Kind::Goblin { 49. } else { 81. };
-                self.rect(p.x - l * 0.5 - 1., p.y - 1., l + 2., 6., INK, 0.76);
-                self.rect(p.x - l * 0.5, p.y, l * e.hp / e.hp_max, 4., 0xfa805e, 0.97);
-                if e.wind > 0. {
-                    self.label("!", p.x, p.y - 19., 26., GOLD)
-                }
-            }
-            if e.kind == Kind::Golem {
-                self.pill(vec2(mid, 112.), 354., 36., INK, 0.79);
-                self.label(e.kind.name(), mid, 106., 15., SNOW);
-                self.rect(mid - 152., 119., 304., 4., 0x193448, 1.);
-                self.rect(mid - 152., 119., 304. * e.hp / e.hp_max, 4., 0xff805f, 1.);
-            }
-        }
-        for n in &g.popups {
-            if let Some(p) = project(n.p) {
-                let size = if n.big { 37. } else { 28. };
-                self.text(
-                    &n.text,
-                    p.x,
-                    p.y,
-                    size * (1. + 0.28 * (1. - n.time * 7.).max(0.)),
-                    n.color,
-                    0.5,
-                    true,
-                    (0.78 - n.time) * 4.,
-                );
-            }
-        }
+        self.combat_text(g, size, project);
         if h.hurt > 0.12 {
             self.rect(0., 0., w, size.y, 0xf7392c, (h.hurt - 0.12) * 0.52)
         }
@@ -529,26 +580,21 @@ impl Hud {
         self.text(&format!("{}", g.coins), 202., 57., 21., SNOW, 0., true, 1.);
         self.pill(vec2(mid, 57.), 305., 48., INK, 0.63);
         self.label(
-            &format!("초원의 수호자   {} / 3", g.wave),
+            &format!("{}   {} / 3", t.wave, g.wave),
             mid - 50.,
             55.,
             18.,
             SNOW,
         );
         self.diamond(vec2(mid + 53., 57.), 4., GOLD, 1.);
-        self.label(&format!("잔여 {}", g.alive()), mid + 96., 55., 16., GOLD);
-        self.pill(vec2(w - 124., 55.), 184., 37., INK, 0.59);
         self.label(
-            if muted {
-                "F1 도움말   ·   M 소리 켜기"
-            } else {
-                "F1 도움말   ·   Esc 정지"
-            },
-            w - 124.,
-            54.,
-            14.,
-            SNOW,
+            &format!("{} {}", t.left, g.alive()),
+            mid + 96.,
+            55.,
+            16.,
+            GOLD,
         );
+        self.sky_indicator(g, w, help, muted);
         let bottom = self.ink.len();
         self.minimap(g);
         self.hotkeys(g, w);
@@ -598,7 +644,7 @@ impl Hud {
         self.offset_y(bottom, size.y - 900.);
         if g.hits > 0 {
             self.text(
-                &format!("{}  Hits", g.hits),
+                &format!("{}  {}", g.hits, if g.hits == 1 { t.hit } else { t.hits }),
                 w - 50.,
                 322.,
                 43.,
@@ -622,43 +668,20 @@ impl Hud {
         }
         let hints = self.ink.len();
         if !g.started || help {
-            self.pill(vec2(mid, 730.), 612., 48., INK, 0.75);
-            self.label(
-                "WASD 이동   ·   좌클릭 공격   ·   우클릭 방어   ·   Shift 회피   ·   E 스킬",
-                mid,
-                729.,
-                16.,
-                SNOW,
-            );
+            self.pill(vec2(mid, 730.), 650., 48., INK, 0.75);
+            self.label(t.controls, mid, 729., 16., SNOW);
+        }
+        if !g.started && !help {
+            self.pill(vec2(mid, 681.), 552., 36., INK, 0.63);
+            self.label(t.sky_keys, mid, 680., 15., SKY);
         }
         if help {
-            self.pill(vec2(mid, 678.), 590., 40., INK, 0.74);
-            self.label(
-                "Space 점프   ·   Tab 시점 정렬   ·   직전 방어로 반격   ·   M 소리   ·   F2 HUD",
-                mid,
-                677.,
-                15.,
-                SNOW,
-            )
+            self.pill(vec2(mid, 632.), 566., 38., INK, 0.74);
+            self.label(t.sky_keys, mid, 631., 16., SKY);
+            self.pill(vec2(mid, 678.), 662., 40., INK, 0.74);
+            self.label(t.more, mid, 677., 15., SNOW)
         }
         self.offset_y(hints, size.y - 900.);
-        if g.banner > 0. && g.started {
-            let name = match g.wave {
-                1 => "바람의 초원",
-                2 => "몰려오는 무리",
-                _ => "깨어난 바위 거인",
-            };
-            self.text(
-                name,
-                mid,
-                207.,
-                35.,
-                SNOW,
-                0.5,
-                false,
-                (g.banner * 1.9).min(1.),
-            );
-        }
         if g.mode != Mode::Play {
             self.modal(g, mid, size.y)
         }
