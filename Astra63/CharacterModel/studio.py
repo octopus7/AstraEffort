@@ -1,4 +1,4 @@
-"""Render either four full views or a front portrait of a saved figurine in Blender 5.2."""
+"""Render comparable full views, portraits and eye details of a saved figurine in Blender 5.2."""
 
 import argparse
 import math
@@ -93,7 +93,7 @@ def add_light(scene, name, power, size, color, offset):
     return add_object(scene, light), Vector(offset)
 
 
-def capture(directory, face_only=False):
+def capture(directory, face_only=False, closeups=False):
     bpy.ops.wm.open_mainfile(filepath=str(directory / "model.blend"), load_ui=False,
                              use_scripts=False)
     scene = bpy.context.scene
@@ -110,22 +110,31 @@ def capture(directory, face_only=False):
         add_light(scene, "Rim", 180, 2.4, (0.87, 0.91, 1), (1.0, 2.4, 2.8)),
     ]
     frames = []
-    views = {"face": 0} if face_only else VIEWS
+    views = VIEWS
+    if closeups:
+        views = {"face": 0, "eyes": 0}
+    elif face_only:
+        views = {"face": 0}
     for view, degrees in views.items():
         rotation = Matrix.Rotation(math.radians(degrees), 3, "Z")
         for obj, offset in rig:
             obj.location = TARGET + rotation @ offset
             obj.rotation_euler = (TARGET - obj.location).to_track_quat("-Z", "Y").to_euler()
-        if face_only:
+        if view == "face":
             # Translate the parallel camera, keeping the full-view orientation and lights.
             camera.location.z += 0.66
             camera.data.ortho_scale = 0.57
             scene.render.resolution_y = scene.render.resolution_x
+        elif view == "eyes":
+            camera.location.z += 0.639
+            camera.data.ortho_scale = 0.35
+            scene.render.resolution_x = 960
+            scene.render.resolution_y = 432
         filename = directory / f"{view}.png"
         scene.render.filepath = str(filename)
         bpy.ops.render.render(write_still=True)
         frames.append(str(filename))
-    if face_only:
+    if face_only or closeups:
         return
     subprocess.run([shutil.which("magick") or "magick", *frames, "-resize", "360x480",
                     "+append", "-quality", "93", str(directory / "sheet.jpg")], check=True)
@@ -134,7 +143,10 @@ def capture(directory, face_only=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("label", choices=["low", "mid", "high", "xhigh", "max", "ultra"])
-    parser.add_argument("iteration", type=int, choices=range(11))
-    parser.add_argument("--face-only", action="store_true")
+    parser.add_argument("iteration", type=int, choices=range(13))
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--face-only", action="store_true")
+    mode.add_argument("--closeups", action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
-    capture(ROOT / args.label / f"{args.iteration:02d}", args.face_only)
+    capture(ROOT / args.label / f"{args.iteration:02d}", args.face_only,
+            args.closeups or (args.iteration >= 11 and not args.face_only))
