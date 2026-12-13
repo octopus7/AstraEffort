@@ -2,9 +2,9 @@
 
 A collection of 3D games and modeling studies made with **Astra 6.2** and **Astra 6.3**.
 
-**Interactive** · [Creek village](#creek-village) · [Port Azure](#port-azure) · [Rust Nature](#rust-nature) · [RustCraft](#rustcraft) · [Azureleaf](#azureleaf) · [Astra Arcade](#astra-arcade) · [Princess](#princess)
+**Interactive** · [Creek village](#creek-village) · [RustCraft](#rustcraft) · [Azureleaf](#azureleaf) · [Astra Arcade](#astra-arcade) · [Princess](#princess)
 
-**Modeling studies** · [Character modeling](#character-modeling) · [Character busts](#character-busts) · [Green Payphone](#green-payphone)
+**Modeling studies** · [Character modeling](#character-modeling) · [Character busts](#character-busts) · [Port Azure](#port-azure) · [Rust Nature](#rust-nature) · [Green Payphone](#green-payphone)
 
 ## Creek village
 
@@ -16,22 +16,6 @@ Both Rust builds use the same camera angle. In the 6.3 scene, a timber house ris
 | [Watch the creek take shape · 22 s](Astra62/rustgame/docs/max/xhigh-to-final.mp4) | [Follow three villagers in Morning Rounds · 45 s](Astra63/rustgame/docs/media/morning-rounds.mp4) |
 
 ## More from Astra 6.3
-
-### Port Azure
-
-A tram runs alongside the canal in [Port Azure](Astra63/PortAzure/), a 12-block miniature city built in Blender. Open the local copy of [`index.html`](Astra63/PortAzure/StaticWeb/port-azure/index.html) in a browser and press `3` for the waterfront view below.
-
-![A tram passes a hotel with a rooftop pool and a clock tower as boats glide along the canal](Astra63/PortAzure/StaticWeb/port-azure/assets/canal.webp)
-
-[Watch the city in motion · 12 s](Astra63/PortAzure/Renders/PortAzure.mp4) · [City overview](Astra63/PortAzure/Renders/overview.png) · [Market street](Astra63/PortAzure/Renders/market.png) · [Clock tower square](Astra63/PortAzure/Renders/square.png)
-
-### Rust Nature
-
-[Rust Nature](Astra63/rustnature/) is a 3D gallery with [224 exhibits across 19 collections](Astra63/rustnature/docs/icons.png). Inspect the creek village’s river oak, compare a single poppy with an entire field, or select the treasure chest and press `O` to open it.
-
-![Eight models in Rust Nature, including a river oak, poppy field, treasure chest, tea terraces, and a cascade](Astra63/rustnature/docs/selection.png)
-
-Tour previews · [Classic](Astra63/rustnature/docs/reel.png) · [Encore](Astra63/rustnature/docs/encore.png) · [Fields](Astra63/rustnature/docs/fields.png)
 
 ### RustCraft
 
@@ -86,6 +70,22 @@ Astra 6.3 built the same bust from scratch in Blender five times at each of six 
 ![Run 5 with the original reference on the left and six busts from low through ultra on the right](Astra63/CharacterBust/heads-05.en.webp)
 
 [Full comparison](Astra63/CharacterBust/COMPARISON.en.md) · [Variation around the eyes](Astra63/CharacterBust/COMPARISON.en.md#variation-across-fresh-builds) · [Token usage](Astra63/CharacterBust/COMPARISON.en.md#token-usage-by-run)
+
+### Port Azure
+
+A tram runs alongside the canal in [Port Azure](Astra63/PortAzure/), a 12-block miniature city built in Blender. Open the local copy of [`index.html`](Astra63/PortAzure/StaticWeb/port-azure/index.html) in a browser and press `3` for the waterfront view below.
+
+![A tram passes a hotel with a rooftop pool and a clock tower as boats glide along the canal](Astra63/PortAzure/StaticWeb/port-azure/assets/canal.webp)
+
+[Watch the city in motion · 12 s](Astra63/PortAzure/Renders/PortAzure.mp4) · [City overview](Astra63/PortAzure/Renders/overview.png) · [Market street](Astra63/PortAzure/Renders/market.png) · [Clock tower square](Astra63/PortAzure/Renders/square.png)
+
+### Rust Nature
+
+[Rust Nature](Astra63/rustnature/) is a 3D gallery with [224 exhibits across 19 collections](Astra63/rustnature/docs/icons.png). Inspect the creek village’s river oak, compare a single poppy with an entire field, or select the treasure chest and press `O` to open it.
+
+![Eight models in Rust Nature, including a river oak, poppy field, treasure chest, tea terraces, and a cascade](Astra63/rustnature/docs/selection.png)
+
+Tour previews · [Classic](Astra63/rustnature/docs/reel.png) · [Encore](Astra63/rustnature/docs/encore.png) · [Fields](Astra63/rustnature/docs/fields.png)
 
 ### Green Payphone
 
