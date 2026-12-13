@@ -1,5 +1,7 @@
 # 雨上がり · Ameagari
 
+**[테스트 페이지](https://ameagari-astra.pages.dev)**
+
 [English](#english) · [한국어](#한국어) · [日本語](#日本語) · [실행 및 조작](#실행-및-조작) · [작업 시간](#작업-시간)
 
 **프롬프트 출처** · [@norio의 X 게시물](https://x.com/norio/status/2132064425373016086)
@@ -402,7 +404,9 @@ Three.js を使用し、**HDR に対応したグローバルイルミネーシ�
 
 루트 디렉터리를 `Astra63/Ameagari`, 빌드 명령을 `npm run build:web`, 출력 디렉터리를 `dist`로 설정합니다. 수동 업로드 시에도 이 명령으로 생성한 웹 빌드를 사용하세요. `npm run build`는 [Pages의 파일당 25 MiB 제한](https://developers.cloudflare.com/pages/platform/limits/#file-size)을 넘는 오프라인 파일도 함께 생성합니다.
 
-웹 빌드의 첫 요청은 약 24 KB의 HTML 한 건입니다. 첫 시점의 렌더를 손실 압축한 [WebP](src/alley.webp)를 HTML에 넣고 CSS로 흐리게 표시합니다. 버튼을 누른 뒤 받는 26개 파일은 약 42 MB이며 가장 큰 파일은 `dusk.hdr`(22.68 MiB)입니다. 안내 용량은 빌드 시 장면 코드와 리소스 크기를 합산해 표시합니다. 압축과 브라우저 캐시에 따라 실제 전송량은 달라집니다.
+웹 빌드의 첫 요청은 약 26 KB의 HTML 한 건입니다. 첫 시점의 렌더를 손실 압축한 [WebP](src/alley.webp)와 [GitHub 공식 로고](https://brand.github.com/foundations/logo) SVG를 HTML에 포함하고, 배경에만 CSS로 흐림 효과를 줍니다. 오른쪽 위의 [octopus7/AstraEffort](https://github.com/octopus7/AstraEffort) 링크는 장면 다운로드를 시작하지 않고 저장소를 새 탭에서 엽니다.
+
+**다운로드 후 시작**을 누른 뒤 받는 26개 파일은 약 42 MB이며 가장 큰 파일은 `dusk.hdr`(22.68 MiB)입니다. 안내 용량은 빌드 시 장면 코드와 리소스 크기를 합산해 표시합니다. 압축과 브라우저 캐시에 따라 실제 전송량은 달라집니다.
 
 ### 개발과 재현
 

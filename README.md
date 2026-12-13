@@ -2,7 +2,7 @@
 
 A collection of 3D games and modeling studies made with **Astra 6.2** and **Astra 6.3**.
 
-**Interactive** · [Creek village](#creek-village) · [RustCraft](#rustcraft) · [Azureleaf](#azureleaf) · [Astra Arcade](#astra-arcade) · [Ameagari](#ameagari) · [Princess](#princess)
+**Interactive** · [Creek village](#creek-village) · [RustCraft](#rustcraft) · [Azureleaf](#azureleaf) · [Astra Arcade](#astra-arcade) · [Ameagari](#ameagari) · [Orange Grove](#orange-grove) · [Princess](#princess)
 
 **Modeling studies** · [Character modeling](#character-modeling) · [Character busts](#character-busts) · [Port Azure](#port-azure) · [Rust Nature](#rust-nature) · [Green Payphone](#green-payphone)
 
@@ -54,6 +54,14 @@ Walk down a Japanese residential lane just after the rain in [Ameagari (雨上�
 ![Streetlights and the pink sunset reflect on wet asphalt between garden walls in Ameagari](Astra63/Ameagari/evidence/alley.png)
 
 In `Astra63/Ameagari`, run `npm ci` and then `npm run dev`. Open the local URL in your browser, move with `WASD`, and drag to look around.
+
+### Orange Grove
+
+Walk or run along a quiet Southern California street in [Orange Grove](Astra63/motion/), a third-person Three.js scene. The character generates each stride in real time without motion capture or animation clips. Watch how the planted foot changes the direction of a 180° turn, or [see the runner push off again](Astra63/motion/preview/restart.jpg) just before coming to a stop.
+
+![A runner in a red varsity jacket heads down a palm-lined street toward the foothills](Astra63/motion/public/street.webp)
+
+In `Astra63/motion`, run `npm ci` and `npm run dev`. Open the local URL and select **시작하기** to load the scene (about 10.3 MB). Move with `WASD`, hold `Shift` to run, or press `T` then `2` to watch the turn at quarter speed. [Controls and deployment](Astra63/motion/RUN.md)
 
 ### Princess
 
