@@ -84,12 +84,20 @@ pub fn hero(batches: &mut [Batch], model: &Model, g: &Game) -> HeroPose {
     } = Gesture::sample(model, h, g.time);
     let run = h.run;
     rig.emit("body", body);
+    let look = if g.mode == Mode::Select && g.showcase.action.is_none() {
+        // Look towards the player while turning, but never twist to face
+        // the camera when the back of the outfit is being inspected.
+        let d = g.hero.yaw - std::f32::consts::PI;
+        0.28 * d.sin() * smooth((d.cos() + 0.16) * 2.4)
+    } else {
+        0.
+    };
     let head = rig.joint(
         "head",
         body,
         rot(
             0.09 * run - 0.035 * breath,
-            -slash * 0.8 - 0.07 * gait + guard * 0.3,
+            -slash * 0.8 - 0.07 * gait + guard * 0.3 + look,
             0.03 * breath,
         ),
     );
@@ -111,6 +119,7 @@ pub fn hero(batches: &mut [Batch], model: &Model, g: &Game) -> HeroPose {
     );
     let legs = stride::Stride {
         hero: h,
+        on_stage: g.mode == Mode::Select,
         root,
         guard,
         action,

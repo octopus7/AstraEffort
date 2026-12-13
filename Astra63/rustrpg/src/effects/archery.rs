@@ -28,7 +28,7 @@ pub(super) fn paint(v: &mut Vec<Ink>, g: &Game, crescent: glam::Mat4, chord: Vec
             green
         };
         if !h.dealt {
-            let charge = (phase / 0.51).clamp(0., 1.);
+            let charge = h.draw_progress();
             let tip = center + forward * 0.23;
             let side = (tip - chord).cross(eye - tip).normalize_or(right);
             band(v, chord, tip, side * 0.024, light, charge);
@@ -43,7 +43,8 @@ pub(super) fn paint(v: &mut Vec<Ink>, g: &Game, crescent: glam::Mat4, chord: Vec
             );
         }
         if h.stage == 4 {
-            let r = (phase * 3.).min(1.) * (0.63 + phase * 0.55);
+            let radius = if g.mode == Mode::Select { 0.64 } else { 1. };
+            let r = (phase * 3.).min(1.) * (0.63 + phase * 0.55) * radius;
             let a = phase * PI;
             let x = right * a.cos() + Vec3::Y * a.sin();
             let y = Vec3::Y * a.cos() - right * a.sin();
@@ -57,15 +58,20 @@ pub(super) fn paint(v: &mut Vec<Ink>, g: &Game, crescent: glam::Mat4, chord: Vec
         }
     }
     for arrow in &g.arrows {
-        trail(v, arrow, eye);
+        let scale = match (g.mode, arrow.stage) {
+            (Mode::Select, 4) => 0.46,
+            (Mode::Select, _) => 0.72,
+            _ => 1.,
+        };
+        trail(v, arrow, eye, scale);
     }
 }
 
-fn trail(v: &mut Vec<Ink>, arrow: &SpiritArrow, eye: Vec3) {
+fn trail(v: &mut Vec<Ink>, arrow: &SpiritArrow, eye: Vec3, scale: f32) {
     let tint = arrow.tint();
     let head = arrow.position(arrow.phase);
     let tail = (arrow.phase - 0.48).max(0.);
-    let power = if arrow.stage >= 3 { 1.23 } else { 1. };
+    let power = scale * if arrow.stage >= 3 { 1.23 } else { 1. };
     let mut a = arrow.position(tail);
     for i in 1..=14 {
         let u = i as f32 / 14.;
@@ -75,20 +81,26 @@ fn trail(v: &mut Vec<Ink>, arrow: &SpiritArrow, eye: Vec3) {
         band(v, a, b, width * 0.026, tint * 0.7 + Vec3::splat(0.87), u);
         if i % 3 == 1 {
             let p = b + width * 0.082 * (i as f32 * 6.3 + arrow.phase * 5.).sin();
-            star(v, point(p, tint * 1.33, u), eye, 0.036 + 0.024 * u, u * PI);
+            star(
+                v,
+                point(p, tint * 1.33, u),
+                eye,
+                (0.036 + 0.024 * u) * scale,
+                u * PI,
+            );
         }
         a = b;
     }
     let (x, y) = axes(head, eye);
     let dir = (head - arrow.position(arrow.phase - 0.01)).normalize_or(y);
     let side = dir.cross(eye - head).normalize_or(x);
-    let tail = head - dir * 0.31;
+    let tail = head - dir * (0.31 * scale);
     for sign in [-1., 1.] {
-        let tip = tail + side * sign * 0.092;
+        let tip = tail + side * sign * (0.092 * scale);
         v.extend([
             point(head, Vec3::splat(1.63), 1.),
             point(tip, tint, 0.54),
-            point(tail - dir * 0.09, tint, 0.),
+            point(tail - dir * (0.09 * scale), tint, 0.),
         ]);
     }
     glow(v, head, eye, 0.26 * power, tint, 0.73);

@@ -29,6 +29,14 @@ impl SpiritArrow {
     }
 }
 
+fn arrow_count(stage: usize) -> usize {
+    match stage {
+        4 => 7,
+        5 => 3,
+        _ => 1,
+    }
+}
+
 fn center(e: &Enemy) -> Vec3 {
     e.p + Vec3::Y * (e.kind.height() * 0.59)
 }
@@ -48,6 +56,19 @@ fn priority(e: &Enemy, origin: Vec3, facing: Vec3, wide: bool) -> Option<f32> {
 
 impl Game {
     pub fn spirit_target(&self) -> Option<&Enemy> {
+        // The indicator, pose and release share one target during a draw.
+        // Losing the target allows a fresh choice, as does the next draw.
+        if self.hero.swing > 0.
+            && !self.hero.dealt
+            && let Some(id) = self.draw_target
+            && let Some(e) = self.enemies.iter().find(|e| {
+                e.id == id
+                    && e.alive()
+                    && planar(e.p - self.hero.p).length_squared() <= RANGE * RANGE
+            })
+        {
+            return Some(e);
+        }
         let facing = forward(self.yaw);
         self.enemies
             .iter()
@@ -56,9 +77,29 @@ impl Game {
             .map(|(_, e)| e)
     }
 
-    pub(super) fn aim_direction(&self) -> Option<Vec3> {
-        self.spirit_target()
-            .map(|e| planar(e.p - self.hero.p).normalize_or(forward(self.yaw)))
+    pub(super) fn capture_target(&mut self) -> Option<Vec3> {
+        let target = self.spirit_target().map(|e| (e.id, e.p));
+        self.draw_target = target.map(|(id, _)| id);
+        target.map(|(_, pos)| planar(pos - self.hero.p).normalize_or(forward(self.yaw)))
+    }
+
+    pub fn spirit_choices(&self, stage: usize) -> Vec<(u32, Vec3)> {
+        let facing = forward(self.hero.yaw);
+        let mut targets: Vec<_> = self
+            .enemies
+            .iter()
+            .filter_map(|e| {
+                let score = priority(e, self.hero.p, facing, stage >= 4)?;
+                let pinned = stage != 5 && self.draw_target == Some(e.id);
+                Some((if pinned { -1. } else { score }, e.id, center(e)))
+            })
+            .collect();
+        targets.sort_by(|a, b| a.0.total_cmp(&b.0));
+        targets
+            .into_iter()
+            .take(arrow_count(stage))
+            .map(|(_, id, p)| (id, p))
+            .collect()
     }
 
     pub(super) fn fire_spirits(&mut self, stage: usize) {
@@ -66,23 +107,38 @@ impl Game {
         let facing = forward(self.hero.yaw);
         let right = facing.cross(Vec3::Y);
         let origin = p + Vec3::Y * 1.105 + facing * 0.54 - right * 0.047;
-        let mut targets: Vec<_> = self
-            .enemies
-            .iter()
-            .filter_map(|e| priority(e, p, facing, stage >= 4).map(|s| (s, e)))
-            .collect();
-        targets.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let count: usize = match stage {
-            4 => 7,
-            5 => 3,
-            _ => 1,
-        };
-        let n = targets.len().min(count).max(1);
+        if self.mode == Mode::Select {
+            let count = arrow_count(stage);
+            for i in 0..count {
+                let fan = (i as f32 - (count - 1) as f32 * 0.5) / 3.;
+                let dest = origin
+                    + facing * (1.34 - 0.32 * fan.abs())
+                    + Vec3::Y * (fan * 0.92 - 0.12)
+                    + right * fan * 0.43;
+                self.arrows.push(SpiritArrow {
+                    origin,
+                    destination: dest,
+                    bend: Vec3::Y * (0.09 + 0.14 * fan) + right * fan * 0.22,
+                    target: None,
+                    duration: 0.4 + 0.022 * i as f32,
+                    power: 0.,
+                    stage,
+                    phase: 0.,
+                });
+            }
+            self.cues.push(Cue::Spirit);
+            return;
+        }
+        let targets = self.spirit_choices(stage);
+        let count = arrow_count(stage);
+        let n = targets.len().max(1);
         for i in 0..count {
-            let target = targets.get(i % n).map(|(_, e)| *e);
+            let target = targets.get(i % n).copied();
             let side = i as f32 - (count - 1) as f32 * 0.5;
-            let destination =
-                target.map_or_else(|| origin + facing * RANGE + right * side * 2., center);
+            let destination = target.map_or_else(
+                || origin + facing * RANGE + right * side * 2.,
+                |(_, destination)| destination,
+            );
             let distance = origin.distance(destination);
             let bend = if count == 1 {
                 Vec3::Y * distance * 0.028
@@ -95,7 +151,7 @@ impl Game {
             let shares = (count - 1 - i % n) / n + 1;
             let power = [65., 72., 79., 100., 151., 112.][stage] / (shares as f32).powf(0.78);
             self.arrows.push(SpiritArrow {
-                target: target.map(|e| e.id),
+                target: target.map(|(id, _)| id),
                 origin,
                 destination,
                 bend,
@@ -153,6 +209,65 @@ mod tests {
         let mut g = Game::new(Vec::new());
         g.hero.role = Role::Elf;
         g
+    }
+
+    #[test]
+    fn the_indicated_enemy_stays_selected_during_a_draw() {
+        let mut g = elf();
+        g.enemies.truncate(2);
+        g.enemies[0].p = at(0., 0.);
+        g.enemies[1].p = at(2., -2.);
+        g.begin_attack(false, Vec3::ZERO);
+        assert_eq!(g.draw_target, Some(0));
+        // The two enemies change order and the camera pans mid-animation.
+        g.enemies[0].p = at(-3., -1.);
+        g.enemies[1].p = at(0., 4.);
+        g.yaw = 0.8;
+        for _ in 0..30 {
+            g.move_hero(Input::default(), STEP);
+        }
+        assert_eq!(g.arrows[0].target, Some(0));
+        assert!(g.draw_target.is_none());
+        assert_eq!(g.spirit_target().unwrap().id, 1);
+    }
+
+    #[test]
+    fn a_defeated_enemy_is_replaced_before_release() {
+        let mut g = elf();
+        g.begin_attack(true, Vec3::ZERO);
+        let first = g.draw_target.unwrap();
+        g.enemies[first as usize].hp = 0.;
+        g.move_hero(Input::default(), STEP);
+        let active = g.spirit_target().unwrap().id;
+        assert_ne!(active, first);
+        assert_eq!(g.spirit_choices(4)[0].0, active);
+        g.fire_spirits(4);
+        assert_eq!(g.arrows[0].target, Some(active));
+        assert!(g.arrows.iter().all(|a| a.target != Some(first)));
+    }
+
+    #[test]
+    fn volley_replaces_a_target_out_of_range_and_matches_the_markers() {
+        let mut g = elf();
+        g.enemies.truncate(3);
+        g.enemies[0].p = at(0., 5.);
+        g.enemies[1].p = at(3., -1.);
+        g.enemies[2].p = at(-2., 1.);
+        g.begin_attack(true, Vec3::ZERO);
+        assert_eq!(g.draw_target, Some(0));
+        g.enemies[0].p = at(0., -21.);
+        g.move_hero(Input::default(), STEP);
+        let markers = g.spirit_choices(4);
+        assert_eq!(markers.len(), 2);
+        assert_eq!(g.draw_target, Some(markers[0].0));
+        for _ in 0..47 {
+            g.move_hero(Input::default(), STEP);
+        }
+        assert_eq!(g.arrows.len(), 7);
+        for (i, arrow) in g.arrows.iter().enumerate() {
+            assert_eq!(arrow.target, Some(markers[i % 2].0));
+            assert_ne!(arrow.target, Some(0));
+        }
     }
 
     #[test]

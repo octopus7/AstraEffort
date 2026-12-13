@@ -216,6 +216,7 @@ fn accent(p:vec3f,n:vec3f)->vec3f {
     let n=normalize(in.n);
     let view=normalize(cam.eye.xyz-p);
     let dist=distance(cam.eye.xyz,p);
+    if cam.preview.y>.5 && (k==2. || k==4.) && distance(p.xz,cam.hero.xz)<.87 {discard;}
     if k==7. && in.info.w>fract(52.982*fract(dot(floor(in.clip.xy),vec2f(.06711056,.00583715)))) { discard; }
     if (k==0. || k==3. || k==6. || (k>=7. && k<=11.)) && dist<11. && occluded(p,in.clip.xy,k==6.) { discard; }
     let lam=dot(n,cam.key.xyz);
@@ -282,6 +283,37 @@ fn accent(p:vec3f,n:vec3f)->vec3f {
         }else if in.color.r>.82{
             rgb=in.color*(.94+.23*hemi+.19*flash);
         }
+    }
+    if k==5. && cam.preview.y>.5 {
+        let edge=pow(1.-clamp(abs(dot(n,view)),0.,1.),3.);
+        let rim=vec3f(.23,.33,.42)*max(0.,n.y+.4);
+        let sweep=1.-smoothstep(.0,.23,abs(in.local.y-(1.-cam.preview.z/.62)*2.+.08));
+        rgb+=rim*edge*.55+vec3f(.16,.25,.21)*sweep*smoothstep(0.,.12,cam.preview.z);
+    }
+    if k==15. {
+        let r=length(in.local.xz);
+        let radial=in.local.xz/max(.001,r);
+        let t=atan2(radial.x,radial.y+.000001);
+        let gem=mix(vec3f(.23,.73,1.24),vec3f(.28,1.21,.87),in.info.w);
+        // Glazed stone, leaf-shaped gold notches and inset turquoise glass.
+        let stone=fbm(in.local.xz*7.+.2);
+        let polished=mix(diffuse,vec3f(.95,1.,1.),.42);
+        rgb=in.color*polished*(.88+.22*stone);
+        if in.color.r>.9 {
+            let glint=pow(max(0.,dot(n,normalize(view+cam.key.xyz))),22.);
+            rgb=in.color*(.91+.19*hemi+.48*glint);
+        }else if in.color.r<.2 {
+            let x=abs(fract(t*1.90986+.5)-.5);
+            let line=abs(r-.657);
+            let cell=1.-smoothstep(.033,.042,x*.42+line);
+            let star=1.-smoothstep(.072,.087,x+.33*abs(in.local.y+.067)*9.);
+            let pulse=.79+.21*sin(3.*t+cam.eye.w*2.);
+            rgb+=gem*max(.0,select(star,cell,n.y>.9))*pulse;
+        }else if r<.61 {
+            let arc=abs(r-.408-.057*cos(t*8.));
+            rgb=mix(rgb,vec3f(.32,.55,.65),.55*(1.-smoothstep(.001,.007,arc)));
+        }
+        rgb*=1.-.66*contact_visibility(p.xz);
     }
     if k==14. {
         let uv=vec2f(p.x+p.z*.38,p.y-p.z*.55);

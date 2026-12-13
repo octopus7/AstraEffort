@@ -3,6 +3,8 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RosterAction {
     Select(Role),
+    Show(Demo),
+    Reset,
     Begin,
     Language,
     Back,
@@ -16,6 +18,16 @@ fn tile(size: Vec2, role: Role) -> Vec2 {
         size.x * 0.5 + if role == Role::Knight { -80. } else { 80. },
         size.y - 112.,
     )
+}
+
+fn details(size: Vec2) -> Vec2 {
+    vec2(
+        (size.x * 0.5 + 454.).min(size.x - 322.),
+        size.y * 0.5 - 203.,
+    )
+}
+fn row(size: Vec2, i: usize) -> Vec2 {
+    details(size) + vec2(137., 181. + i as f32 * 55.)
 }
 
 fn begin(size: Vec2) -> Vec2 {
@@ -35,7 +47,14 @@ impl Hud {
                 return Some(RosterAction::Select(role));
             }
         }
-        if over(begin(size), vec2(138., 34.)) {
+        for (i, action) in Demo::ALL.into_iter().enumerate() {
+            if over(row(size, i), vec2(139., 23.)) {
+                return Some(RosterAction::Show(action));
+            }
+        }
+        if over(vec2(296., size.y - 95.), vec2(81., 19.)) {
+            Some(RosterAction::Reset)
+        } else if over(begin(size), vec2(138., 34.)) {
             Some(RosterAction::Begin)
         } else if over(vec2(size.x - 122., 62.), vec2(78., 23.)) {
             Some(RosterAction::Language)
@@ -204,8 +223,7 @@ impl Hud {
         );
         self.label("F7", lang.x - 47., lang.y - 1., 16., GOLD);
         self.label(self.language.native(), lang.x + 17., lang.y - 1., 18., SNOW);
-        let x = (center.x + 328.).min(w - 304.);
-        let y = center.y - 180.;
+        let Vec2 { x, y } = details(size);
         self.diamond(vec2(x + 6., y), 6., accent, 1.);
         self.text(
             if elf { t.ranged } else { t.melee },
@@ -220,25 +238,87 @@ impl Hud {
         let name = if elf { t.elf } else { t.knight };
         let title_size = 44. * ((w - x - 34.) / self.measure(name, 44., true)).min(1.);
         self.text(name, x, y + 57., title_size, SNOW, 0., true, 1.);
-        self.rect(x, y + 99., 236., 1.5, GOLD, 0.82);
-        self.diamond(vec2(x + 238., y + 99.), 4., GOLD, 1.);
-        for (i, (key, desc)) in [
-            ("LMB", if elf { t.spirit } else { t.slashes }),
-            ("RMB", t.guard),
+        self.rect(x, y + 99., 272., 1.5, GOLD, 0.82);
+        self.diamond(vec2(x + 274., y + 99.), 4., GOLD, 1.);
+        self.text(t.try_action, x, y + 132., 17., GOLD, 0., false, 1.);
+        let moves = [
+            ("J", if elf { t.spirit } else { t.slashes }),
+            ("K", t.guard),
             ("E", if elf { t.volley } else { t.burst }),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let row = y + 145. + i as f32 * 51.;
-            self.pill(vec2(x + 31., row), 62., 32., INK, 0.78);
-            self.label(key, x + 31., row - 1., 15., GOLD);
-            self.text(desc, x + 82., row - 1., 19., SNOW, 0., false, 1.);
+        ];
+        for (i, (key, desc)) in moves.into_iter().enumerate() {
+            let p = row(size, i);
+            let action = Demo::ALL[i];
+            let selected = g.showcase.action == Some(action);
+            let hover = self.roster_hover == Some(RosterAction::Show(action));
+            let edge = if selected {
+                accent
+            } else if hover {
+                GOLD
+            } else {
+                0x9abfd3
+            };
+            self.pill(
+                p,
+                278.,
+                46.,
+                edge,
+                if hover || selected { 1. } else { 0.38 },
+            );
+            self.pill(
+                p,
+                275.,
+                43.,
+                if selected {
+                    0x205c6f
+                } else if hover {
+                    0x245373
+                } else {
+                    0x102a42
+                },
+                0.95,
+            );
+            self.circle(
+                p - Vec2::X * 114.,
+                15.5,
+                if selected { 0x12354c } else { 0x35546b },
+                1.,
+            );
+            self.label(key, p.x - 114., p.y - 1., 17., GOLD);
+            self.text(desc, p.x - 85., p.y - 1., 18., SNOW, 0., false, 1.);
+            let icon = p + Vec2::X * 112.;
+            if selected {
+                for i in -1..=1 {
+                    let d = vec2(4.4 * i as f32, 0.);
+                    let h = Vec2::Y * (5.5 + 3.5 * (g.time * 17. + i as f32 * 1.8).sin());
+                    self.line(icon + d - h, icon + d + h, 2.3, accent, 1.);
+                }
+            } else {
+                self.tri(
+                    icon + vec2(-4., -6.),
+                    icon + vec2(6., 0.),
+                    icon + vec2(-4., 6.),
+                    edge,
+                    1.,
+                );
+            }
         }
         for role in [Role::Knight, Role::Elf] {
             self.portrait(tile(size, role), role, g.hero.role == role);
         }
-        self.text(t.pick_hint, 54., h - 111., 19., SNOW, 0., false, 1.);
+        self.text(t.pick_hint, 54., h - 132., 18., SNOW, 0., false, 1.);
+        self.text(t.zoom_hint, 54., h - 96., 17., 0xc3e3ee, 0., false, 1.);
+        self.label(
+            t.reset_view,
+            296.,
+            h - 96.,
+            16.,
+            if self.roster_hover == Some(RosterAction::Reset) {
+                GOLD
+            } else {
+                SKY
+            },
+        );
         self.text(
             if self.returning { t.back } else { t.quit },
             54.,
@@ -291,6 +371,10 @@ mod tests {
             }
             assert_eq!(at(begin(size)), Some(RosterAction::Begin));
             assert_eq!(at(size * 0.5), None);
+            for (i, action) in Demo::ALL.into_iter().enumerate() {
+                assert_eq!(at(row(size, i)), Some(RosterAction::Show(action)));
+            }
+            assert_eq!(at(vec2(296., size.y - 95.)), Some(RosterAction::Reset));
         }
     }
 }

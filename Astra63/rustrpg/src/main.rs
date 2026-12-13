@@ -42,6 +42,7 @@ struct App {
     mouse_guard: bool,
     locked: bool,
     sky_drag: bool,
+    roster_drag: bool,
     resume_lock: bool,
     focused: bool,
     muted: bool,
@@ -68,6 +69,7 @@ impl App {
             mouse_guard: false,
             locked: false,
             sky_drag: false,
+            roster_drag: false,
             resume_lock: false,
             focused: true,
             muted: false,
@@ -102,6 +104,7 @@ impl App {
         self.keys.clear();
         self.mouse_attack = false;
         self.mouse_guard = false;
+        self.roster_drag = false;
         self.sky_drag = false;
         self.pending = Input::default();
     }
@@ -173,6 +176,18 @@ impl App {
             Digit1 => Role::Knight,
             Digit2 => Role::Elf,
             ArrowLeft | ArrowRight | Tab => role.other(),
+            KeyJ | KeyK | KeyE => {
+                preview.demonstrate(match k {
+                    KeyJ => Demo::Attack,
+                    KeyK => Demo::Guard,
+                    _ => Demo::Skill,
+                });
+                return;
+            }
+            KeyR | Home => {
+                preview.showcase.reset_view();
+                return;
+            }
             Enter | NumpadEnter | Space => {
                 let sky = self.game.climate;
                 self.game.restart();
@@ -197,12 +212,45 @@ impl App {
             }
             _ => return,
         };
-        if next != role {
-            preview.hero.role = next;
-            preview.hero.yaw = std::f32::consts::PI + 0.18;
-            if let Some(audio) = &self.audio {
-                audio.push(sound::Cue::Gem);
+        preview.select_role(next);
+    }
+    fn roster_pointer(&mut self, down: bool, el: &ActiveEventLoop) {
+        self.roster_drag = false;
+        if !down {
+            return;
+        }
+        let r = self.renderer.as_ref().unwrap();
+        use hud::RosterAction::*;
+        let key = match hud::Hud::roster_at(self.cursor, r.width, r.height) {
+            Some(Select(Role::Knight)) => Digit1,
+            Some(Select(Role::Elf)) => Digit2,
+            Some(Begin) => Enter,
+            Some(Language) => F7,
+            Some(Back) => Escape,
+            Some(Reset) => KeyR,
+            Some(Show(Demo::Attack)) => KeyJ,
+            Some(Show(Demo::Guard)) => KeyK,
+            Some(Show(Demo::Skill)) => KeyE,
+            None => {
+                self.roster_drag = true;
+                return;
             }
+        };
+        self.pressed(key, el);
+    }
+    fn cursor_moved(&mut self, pos: glam::Vec2) {
+        if self.roster_drag
+            && let Some(preview) = &mut self.roster
+            && let Some(r) = &self.renderer
+        {
+            let scale = hud::Hud::canvas(r.width, r.height).x / r.width as f32;
+            preview
+                .showcase
+                .rotate((self.cursor.x - pos.x) * scale * 0.008);
+        }
+        self.cursor = pos;
+        if self.sky_drag && self.game.mode == Mode::Sky {
+            self.choose_sky();
         }
     }
     fn pressed(&mut self, k: KeyCode, el: &ActiveEventLoop) {
@@ -343,9 +391,36 @@ impl App {
                 assert!(self.prefs.picker.is_none() && self.keys.is_empty());
                 self.pressed(ArrowRight, el);
                 assert_eq!(self.roster.as_ref().unwrap().hero.role, Role::Elf);
+                let r = self.renderer.as_ref().unwrap();
+                let view = glam::vec2(r.width as f32, r.height as f32);
+                self.cursor_moved(view * 0.5);
+                self.roster_pointer(true, el);
+                self.cursor_moved(view * glam::vec2(0.62, 0.5));
+                self.roster_pointer(false, el);
+                self.keys.insert(KeyW);
+            } else if self.frames == 13 {
+                let preview = self.roster.as_ref().unwrap();
+                assert!(preview.showcase.zoom > 0.25 && forward(preview.hero.yaw).x > 0.7);
+                self.keys.remove(&KeyW);
+                // Hit the third demo button in the test window at 16:9.
+                let r = self.renderer.as_ref().unwrap();
+                self.cursor_moved(glam::vec2(r.width as f32 * 0.86, r.height as f32 * 0.6));
+                self.roster_pointer(true, el);
+                self.roster_pointer(false, el);
+                assert_eq!(
+                    self.roster.as_ref().unwrap().showcase.action,
+                    Some(Demo::Skill)
+                );
+            } else if self.frames == 42 {
+                let preview = self.roster.as_ref().unwrap();
+                assert!(preview.showcase.zoom < 0.01 && preview.arrows.len() == 7);
+                assert!(self.game.arrows.is_empty() && !self.game.started);
+                self.pressed(KeyK, el);
+                assert!(self.roster.as_ref().unwrap().hero.guard);
                 self.pressed(KeyJ, el);
-            } else {
-                match self.frames - 3 {
+                assert!(self.roster.as_ref().unwrap().hero.swing > 0.);
+            } else if self.frames >= 48 {
+                match self.frames - 48 {
                     0 => {
                         assert!(!self.game.started);
                         self.pressed(Digit1, el);
@@ -448,8 +523,16 @@ impl App {
             if let Some(preview) = &mut self.roster {
                 let turn =
                     i32::from(self.keys.contains(&KeyD)) - i32::from(self.keys.contains(&KeyA));
-                preview.hero.yaw += turn as f32 * dt * 2.35;
+                let zoom =
+                    i32::from(self.keys.contains(&KeyW)) - i32::from(self.keys.contains(&KeyS));
+                preview.showcase.rotate(turn as f32 * dt * 2.35);
+                preview.showcase.zoom_by(zoom as f32 * dt * 1.28);
                 preview.tick(Input::default(), dt);
+                if let Some(audio) = &self.audio {
+                    for cue in preview.cues.drain(..) {
+                        audio.push(cue);
+                    }
+                }
             } else {
                 self.simulate(dt);
             }
@@ -479,7 +562,7 @@ impl App {
             )
         }
         self.frames += 1;
-        if self.smoke && self.frames >= 80 {
+        if self.smoke && self.frames >= 125 {
             let presented = self.renderer.as_ref().unwrap().presented;
             eprintln!(
                 "Window check: {} frames, {} presentations, {} hits",
@@ -585,12 +668,10 @@ impl ApplicationHandler for App {
             WindowEvent::CursorLeft { .. } => {
                 self.cursor = glam::Vec2::splat(-1.);
                 self.sky_drag = false;
+                self.roster_drag = false;
             }
             WindowEvent::CursorMoved { position, .. } => {
-                self.cursor = glam::vec2(position.x as f32, position.y as f32);
-                if self.sky_drag && self.game.mode == Mode::Sky {
-                    self.choose_sky();
-                }
+                self.cursor_moved(glam::vec2(position.x as f32, position.y as f32));
             }
             WindowEvent::MouseInput { state, button, .. } if self.prefs.picker.is_some() => {
                 if button == MouseButton::Left && state.is_pressed() {
@@ -605,22 +686,22 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::MouseInput { state, button, .. } if self.roster.is_some() => {
-                if button == MouseButton::Left && state.is_pressed() {
-                    let r = self.renderer.as_ref().unwrap();
-                    use hud::RosterAction::*;
-                    let key = match hud::Hud::roster_at(self.cursor, r.width, r.height) {
-                        Some(Select(Role::Knight)) => Digit1,
-                        Some(Select(Role::Elf)) => Digit2,
-                        Some(Begin) => Enter,
-                        Some(Language) => F7,
-                        Some(Back) => Escape,
-                        None => return,
-                    };
-                    self.pressed(key, el);
+                match button {
+                    MouseButton::Left => self.roster_pointer(state.is_pressed(), el),
+                    MouseButton::Right if state.is_pressed() => self.select_hero(KeyR, el),
+                    _ => {}
                 }
             }
-            WindowEvent::MouseWheel { .. }
-                if self.prefs.picker.is_some() || self.roster.is_some() => {}
+            WindowEvent::MouseWheel { .. } if self.prefs.picker.is_some() => {}
+            WindowEvent::MouseWheel { delta, .. } if self.roster.is_some() => {
+                let lines = match delta {
+                    MouseScrollDelta::LineDelta(_, v) => v,
+                    MouseScrollDelta::PixelDelta(v) => v.y as f32 / 80.,
+                };
+                if let Some(preview) = &mut self.roster {
+                    preview.showcase.zoom_by(lines * 0.14);
+                }
+            }
             WindowEvent::MouseInput {
                 state,
                 button: MouseButton::Left,

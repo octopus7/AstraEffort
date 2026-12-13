@@ -81,25 +81,6 @@ impl Hud {
                 half: vec2(177., 29.),
             });
         }
-        if g.hero.role == Role::Elf
-            && let Some(enemy) = g.spirit_target()
-            && let Some(q) = project(enemy.p + Vec3::Y * (enemy.kind.height() + 0.24))
-            && q.y > 108.
-            && enemy.wind <= 0.
-            && (boss.is_none() || q.y > 161. || (q.x - mid).abs() > 194.)
-        {
-            let p = q - Vec2::Y * (18. + 1.8 * (g.time * 4.).sin());
-            for s in [-1., 1.] {
-                let end = p + vec2(s * 9., -5.);
-                self.line(p, end, 5., INK, 0.87);
-                self.line(p, end, 2.6, 0x86ffd6, 1.);
-            }
-            self.diamond(p - vec2(0., 9.), 3.6, GOLD, 1.);
-            avoid.push(Area {
-                center: p,
-                half: vec2(15., 15.),
-            });
-        }
         let face = project(g.hero.p + Vec3::Y * 1.26);
         let head = (234. / g.distance).clamp(25., 86.);
         if let Some(p) = face {
@@ -107,6 +88,64 @@ impl Hud {
                 center: p,
                 half: vec2(head, head * 1.3),
             });
+        }
+        if g.hero.role == Role::Elf {
+            let drawing = g.hero.swing > 0. && !g.hero.dealt;
+            let volley = if drawing && g.hero.stage == 4 {
+                g.spirit_choices(4)
+            } else {
+                Vec::new()
+            };
+            // Reserve the primary marker first when distant targets overlap.
+            let target = volley
+                .first()
+                .map(|v| v.0)
+                .or_else(|| g.spirit_target().map(|e| e.id));
+            let ids = target.into_iter().chain(volley.iter().skip(1).map(|v| v.0));
+            for (index, id) in ids.enumerate() {
+                let primary = index == 0;
+                let Some(e) = g.enemies.iter().find(|e| e.id == id) else {
+                    continue;
+                };
+                let Some(q) = project(e.p + Vec3::Y * (e.kind.height() + 0.24)) else {
+                    continue;
+                };
+                let alert = e.wind > 0. && e.kind != Kind::Golem;
+                let rise = if alert { 45. } else { 17. };
+                let p = q - Vec2::Y * (rise + 1.8 * (g.time * 4.).sin());
+                let marker = Area {
+                    center: if primary { p - Vec2::Y * 8. } else { p },
+                    half: if primary {
+                        vec2(14., 12.)
+                    } else {
+                        Vec2::splat(9.)
+                    },
+                };
+                if p.y < 23.
+                    || (boss.is_some() && p.y < 155. && (p.x - mid).abs() < 194.)
+                    || avoid.iter().any(|area| marker.collision(*area) > 0.)
+                {
+                    continue;
+                }
+                if primary {
+                    for s in [-1., 1.] {
+                        let end = p + vec2(s * 10., -5.);
+                        self.line(p, end, 5., INK, 0.92);
+                        self.line(p, end, 2.6, 0x86ffd6, 1.);
+                    }
+                    let center = p - Vec2::Y * 12.;
+                    self.circle(center, 8., INK, 0.83);
+                    if drawing {
+                        self.arc(center, 8., 2., g.hero.draw_progress(), 0x86ffd6, 1.);
+                    }
+                    self.diamond(center, 4., GOLD, 1.);
+                } else {
+                    self.diamond(p, 8., INK, 0.9);
+                    self.diamond(p, 6., 0x89eaff, 1.);
+                    self.diamond(p, 3., INK, 1.);
+                }
+                avoid.push(marker);
+            }
         }
         for e in g
             .enemies

@@ -6,7 +6,18 @@
 
 Windows에서 `dist\Azureleaf.exe`를 더블 클릭한다. 처음 실행하면 Windows 표시 언어에 맞춰 English, 한국어, 日本語 중 하나에 포커스가 놓인다. 기본값과 미지원 언어의 대체 언어는 영어다. 방향키, 숫자 1~3 또는 클릭으로 선택하고 Enter나 확인 버튼을 누른다. 선택한 언어는 `%LOCALAPPDATA%\Azureleaf\language.txt`에 저장된다. 이후에는 언어 선택을 건너뛰며 F7을 누르면 다시 변경할 수 있다. 저장할 수 없으면 안내를 확인한 뒤 이번 실행에만 적용할 수 있다.
 
-캐릭터 선택 화면 아래의 초상을 클릭하거나 좌우 방향키, 숫자 1·2로 캐릭터를 고른다. **A·D**로 중앙의 3D 모델을 돌려 볼 수 있다. **Enter** 또는 시작하기 버튼으로 초원에 입장한다. 캐릭터는 게임을 실행할 때마다 고른다.
+캐릭터 선택 화면 아래의 초상을 클릭하거나 좌우 방향키, Tab, 숫자 1·2로 캐릭터를 고른다. **Enter** 또는 시작하기 버튼으로 초원에 입장한다. 캐릭터는 게임을 실행할 때마다 고른다.
+
+| 선택 화면에서 할 수 있는 일 | 조작 |
+| --- | --- |
+| 중앙의 캐릭터 돌려 보기 | 빈 곳이나 캐릭터를 좌우로 드래그 또는 A·D |
+| 얼굴 확대 또는 전신으로 축소 | 휠 또는 W·S |
+| 처음 시점으로 돌아가기 | 오른쪽 클릭, R, Home 또는 시점 초기화 버튼 |
+| 기사 4연타 또는 궁수 정령 화살 미리 보기 | J 또는 첫 번째 기술 클릭 |
+| 방어와 반격 효과 미리 보기 | K 또는 두 번째 기술 클릭 |
+| 바람 폭발 또는 별빛 일제 사격 미리 보기 | E 또는 세 번째 기술 클릭 |
+
+확대 중에 기술을 고르면 카메라가 전신을 담은 뒤 시연한다. 시연 중에도 모델을 돌리거나 다른 기술로 바꿀 수 있다. 시연은 실제 전투의 체력과 재사용 시간에 영향을 주지 않는다.
 
 **F8**로 선택 화면을 다시 열 수 있다. 이때 **새로 시작**을 누르면 첫 전투부터 다시 시작하며 날씨와 시각 설정은 유지된다. **Esc**로 취소하면 기존 일시 정지 또는 결과 화면으로 돌아간다.
 
@@ -55,7 +66,7 @@ Windows에서 `dist\Azureleaf.exe`를 더블 클릭한다. 처음 실행하면 W
 ## 전투 요령
 
 - **푸른 기사**는 세 번째 타격으로 작은 적을 띄우고 네 번째 회전 공격으로 주변을 쓸어낸다.
-- **엘프 궁수**는 시야 방향과 거리에 따라 24m 안의 적을 자동으로 고른다. 머리 위에 민트색 표식이 있는 적을 향해 이동하면서 정령 화살을 날릴 수 있다. E는 일곱 발의 별빛 화살을 여러 적에게 나눠 보내며 적이 하나라면 한곳에 모인다. 적중 직전 방어에 성공하면 세 발로 반격한다.
+- **엘프 궁수**는 시야 방향과 거리에 따라 24m 안의 적을 자동으로 고른다. 활을 당기면 민트색 표식의 원이 차오르고, 시점을 돌려도 발사할 때까지 해당 적을 추적한다. 적이 쓰러지거나 사거리에서 벗어나면 새 대상을 찾는다. E를 누르면 추가 대상 위에 하늘색 마름모가 나타난다. 일곱 발의 별빛 화살을 여러 적에게 나눠 보내며 적이 하나라면 한곳에 모인다. 적중 직전 방어에 성공하면 세 발로 반격한다.
 - 마지막 타격 후 2초 안에 다시 맞히면 연속 타격이 이어진다. 한 번 맞힐 때마다 피해 배율이 0.02씩 올라가고 25타부터는 1.50배가 유지된다.
 - 공격을 받기 직전 0.29초 안에 방어를 시작하면 피해 없이 반격한다. 방어를 계속 유지하면 받는 피해가 약 17%로 줄어든다. 바닥의 붉은 부채꼴은 적의 공격 범위다. 거인이 던지는 바위의 낙하 지점에는 붉은 원이 나타난다.
 - 쓰러진 적이 남긴 파란 결정은 자동으로 모이며 하나에 체력을 3 회복한다. 첫 두 전투를 마치면 용기, 생명, 바람 중 하나를 골라 공격력, 최대 체력, 동작 속도와 기술 재사용 시간을 강화한다.
@@ -87,7 +98,7 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 cargo run --locked -- --smoke
 cargo run --locked -- --capture target/captures
-cargo run --locked -- --capture target/heroes portrait_knight portrait_elf select_knight_en select_elf_ko select_elf_ja arrow_side volley_ko
+cargo run --locked -- --capture target/heroes portrait_knight portrait_elf select_knight_en select_elf_ko select_elf_ja zoom_elf_ko demo_knight_attack_32_ko demo_elf_skill_112_ko arrow_side volley_draw_ko volley_ko
 cargo run --release --locked -- --elf-film target/elf-film-01 1600
 cargo run --locked -- --capture target/sky settings midday_sky sunset_sky night_sky rain_sky snow_sky mist_sky
 cargo run --locked -- --record target/recording-01 1920
@@ -99,9 +110,9 @@ cargo test --release --locked capture::weather_cost -- --ignored --nocapture
 cargo test --locked capture::natural_day -- --ignored --nocapture
 ```
 
-- `--smoke`는 숨겨진 창에서 80프레임 동안 별도 프로필을 이용한 언어 저장·다시 읽기, 캐릭터 선택과 취소, 두 캐릭터의 전투, 일시 정지, 하늘 설정과 재시작을 검사한다.
+- `--smoke`는 숨겨진 창에서 125프레임 동안 별도 프로필을 이용한 언어 저장·다시 읽기, 캐릭터 선택과 취소, 드래그 회전, 확대 후 버튼을 눌러 기술 시연, 두 캐릭터의 전투, 일시 정지, 하늘 설정과 재시작을 검사한다.
 - `--capture`는 실제 장면을 1600×900 PNG로 기록한다. 폴더명 뒤에 [캡처 장면 이름](src/capture.rs)을 나열하면 해당 장면만 저장한다. 언어별 화면은 장면 이름에 `_en`, `_ko`, `_ja`를 붙인다. 두 초상은 전용 카메라로 384×384 크기로 직접 캡처한다. 재생성 방법은 [캐릭터 모델 문서](tools/hero/README.md)를 참고한다.
-- `--record`는 자동 전투를 `playthrough.mp4`에 녹화한다. `--weather-film`은 전투 전 하늘의 하루를 60초짜리 `weather.mp4`로, `--weather-battle`은 F5를 적용한 전투를 `weather-battle.mp4`로 녹화한다. `--elf-film`은 캐릭터 선택과 엘프 궁수의 세 전투를 `elf.mp4`에 녹화한다. 네 명령에는 PATH에서 찾을 수 있는 FFmpeg와 새 출력 폴더가 필요하다. 60fps, 16대 9 비율이며 가로 크기는 640~3840 사이의 32의 배수다. 생략하면 1280×720을 사용한다.
+- `--record`는 자동 전투를 `playthrough.mp4`에 녹화한다. `--weather-film`은 전투 전 하늘의 하루를 60초짜리 `weather.mp4`로, `--weather-battle`은 F5를 적용한 전투를 `weather-battle.mp4`로 녹화한다. `--elf-film`은 기사의 4연타, 엘프의 확대·회전·방어·일제 사격 시연과 엘프 궁수의 세 전투를 `elf.mp4`에 녹화한다. 네 명령에는 PATH에서 찾을 수 있는 FFmpeg와 새 출력 폴더가 필요하다. 60fps, 16대 9 비율이며 가로 크기는 640~3840 사이의 32의 배수다. 생략하면 1280×720을 사용한다.
 - `--benchmark`는 창과 수직 동기화 없이 60프레임을 예열한 뒤 자동 전투를 실행한다. 30프레임마다 GPU 작업이 끝나기를 기다리고 프레임당 평균 처리 시간을 새 CSV에 쓴다. 화면에 표시되는 실제 FPS와는 다르다.
 - `capture::sky_resizes`는 최소화에 해당하는 크기를 거쳐 여섯 가지 해상도로 전환하고 `target/sky-resizes`에 하늘 설정과 전투 화면을 기록한다.
 - `capture::weather_cost`는 하늘 설정 상태에서 같은 카메라 경로를 돌며 12시와 22시의 다섯 날씨를 1080p와 4K에서 비교한다. 결과는 `target/weather-cost/weather.csv`에 남는다.

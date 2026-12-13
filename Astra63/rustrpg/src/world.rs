@@ -9,6 +9,7 @@ mod foliage;
 mod fort;
 mod hills;
 mod rubble;
+mod stage;
 mod swifts;
 mod visibility;
 pub use visibility::DrawList;
@@ -66,6 +67,7 @@ pub struct World {
     pub landscape: Model,
     pub actors: Vec<Model>,
     crystal: usize,
+    stage: usize,
     swifts: swifts::Flock,
     pub trees: Vec<(Vec3, f32)>,
 }
@@ -149,6 +151,7 @@ impl World {
             landscape: Model::new(),
             actors: vec![],
             crystal: 0,
+            stage: 0,
             swifts: swifts::Flock::default(),
             trees: vec![],
         };
@@ -165,6 +168,8 @@ impl World {
         w.landscape = w.load(include_bytes!("../assets/environment.mesh"));
         let (vertices, indices) = crystal::model();
         w.crystal = w.mesh(vertices, indices, true);
+        let (vertices, indices) = stage::model();
+        w.stage = w.mesh(vertices, indices, true);
         w.swifts = swifts::Flock::new(&mut w);
         w.terrain();
         w.decorate();
@@ -437,6 +442,11 @@ impl World {
     pub fn update(&mut self, g: &Game) -> crate::pose::HeroPose {
         for batch in &mut self.batches {
             batch.instances.truncate(batch.fixed)
+        }
+        if g.mode == Mode::Select {
+            let mut stage = Transform::new(Mat4::from_translation(g.hero.p), 15., 1., 0.);
+            stage.info[3] = if g.hero.role == Role::Elf { 1. } else { 0. };
+            self.batches[self.stage].instances.push(stage);
         }
         let model = match g.hero.role {
             Role::Knight => &self.actors[0],

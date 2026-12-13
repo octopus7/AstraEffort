@@ -161,7 +161,7 @@ pub fn record(dir: &std::path::Path, scene: Recording, width: u32) {
     let mut synth = crate::sound::Synth::new();
     let mut renderer = Renderer::new(None, width, height);
     let mut g = Game::new(renderer.obstacles());
-    let intro = if scene == Recording::Elf { 6 * FPS } else { 0 };
+    let intro = if scene == Recording::Elf { 14 * FPS } else { 0 };
     if scene == Recording::Elf {
         g = Game::showcase(Role::Knight, false);
     }
@@ -200,19 +200,30 @@ pub fn record(dir: &std::path::Path, scene: Recording, width: u32) {
     let mut stream = encoder.stdin.take().unwrap();
     let mut hold = 0;
     for frame in 0..FPS * if weather_film { 60 } else { 160 } {
-        if scene == Recording::Elf {
-            if frame == 2 * FPS {
-                g.hero.role = Role::Elf;
-                synth.cue(crate::sound::Cue::Gem);
-            }
-            if frame == intro {
+        if scene == Recording::Elf && frame <= intro {
+            // Use the same selection controls as the live window. Let the
+            // camera settle before starting each new demonstration.
+            if frame == FPS {
+                g.demonstrate(Demo::Attack);
+            } else if frame == 4 * FPS {
+                g.select_role(Role::Elf);
+            } else if frame == 5 * FPS {
+                g.showcase.zoom_by(1.);
+            } else if frame == 13 * FPS / 2 {
+                g.showcase.reset_view();
+            } else if (7 * FPS..10 * FPS).contains(&frame) {
+                let turn = |i: usize| {
+                    let t = (i - 7 * FPS) as f32 / (3 * FPS) as f32;
+                    std::f32::consts::TAU * t * t * (3. - 2. * t)
+                };
+                g.showcase.rotate(turn(frame + 1) - turn(frame));
+            } else if frame == 10 * FPS + FPS / 5 {
+                g.demonstrate(Demo::Guard);
+            } else if frame == 12 * FPS {
+                g.demonstrate(Demo::Skill);
+            } else if frame == intro {
                 g = Game::new(renderer.obstacles());
                 g.hero.role = Role::Elf;
-            } else if frame < intro {
-                let turn = ((frame as f32 / FPS as f32 - 2.2) / 3.6).clamp(0., 1.);
-                g.hero.yaw = std::f32::consts::PI
-                    + 0.18
-                    + std::f32::consts::TAU * turn * turn * (3. - 2. * turn);
             }
         }
         if weather_film {

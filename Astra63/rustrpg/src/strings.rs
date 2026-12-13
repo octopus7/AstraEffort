@@ -33,7 +33,10 @@ messages! {
     burst: "Wind Burst", "바람 폭발", "突風";
     volley: "Starlight Volley", "별빛 일제 사격", "星の一斉射撃";
     begin: "Begin", "시작하기", "冒険開始";
-    pick_hint: "← →  Choose    ·    A D  Rotate", "← →  선택    ·    A D  회전", "← →  選択    ·    A D  回転";
+    pick_hint: "← →  Choose    ·    Drag to rotate", "← →  선택    ·    드래그로 회전", "← →  選択    ·    ドラッグで回転";
+    zoom_hint: "Scroll to zoom", "휠로 확대", "ホイールで拡大";
+    reset_view: "R  Reset view", "R  시점 초기화", "R  視点リセット";
+    try_action: "Try a move", "기술 미리보기", "アクション体験";
     new_run: "Start over", "새로 시작", "最初から";
     back: "Esc  Back", "Esc  돌아가기", "Esc  戻る";
     quit: "Esc  Quit", "Esc  종료", "Esc  終了";

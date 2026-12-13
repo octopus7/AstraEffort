@@ -179,6 +179,28 @@ fn sky_resizes() {
             Some(render::Capture::Image(&file)),
         );
         assert_eq!(image::image_dimensions(file).unwrap(), (w, h));
+        for (role, action, suffix) in [
+            (Role::Elf, None, "closeup"),
+            (Role::Knight, Some(Demo::Skill), "sweep"),
+        ] {
+            let mut demo = Game::showcase(role, false);
+            if let Some(action) = action {
+                demo.demonstrate(action);
+                demo.tick(Input::default(), 32. * STEP);
+            } else {
+                demo.showcase.zoom_by(1.);
+                demo.tick(Input::default(), 1.);
+            }
+            let path = dir.join(format!("{w}x{h}-{suffix}.png"));
+            renderer.draw(
+                &demo,
+                false,
+                false,
+                false,
+                Some(render::Capture::Image(&path)),
+            );
+            assert_eq!(image::image_dimensions(path).unwrap(), (w, h));
+        }
         renderer.set_language(
             crate::language::Language::default(),
             None,
@@ -325,6 +347,26 @@ pub fn capture(dir: &Path, shots: &[String]) {
     snap(&Game::showcase(Role::Elf, false), "preview_elf", true);
     snap(&Game::showcase(Role::Knight, false), "select_knight", false);
     snap(&Game::showcase(Role::Elf, false), "select_elf", false);
+    for (role, key) in [(Role::Knight, "knight"), (Role::Elf, "elf")] {
+        let mut preview = Game::showcase(role, false);
+        preview.showcase.zoom_by(1.);
+        preview.tick(Input::default(), 1.);
+        snap(&preview, &format!("zoom_{key}"), false);
+        for (action, label) in [
+            (Demo::Attack, "attack"),
+            (Demo::Skill, "skill"),
+            (Demo::Guard, "guard"),
+        ] {
+            preview = Game::showcase(role, false);
+            preview.demonstrate(action);
+            for i in 1..=144 {
+                preview.tick(Input::default(), STEP);
+                if [32, 68, 97, 112, 135].contains(&i) {
+                    snap(&preview, &format!("demo_{key}_{label}_{i}"), false);
+                }
+            }
+        }
+    }
     let mut elf = Game::new(g.obstacles.clone());
     elf.hero.role = Role::Elf;
     snap(&elf, "elf", false);

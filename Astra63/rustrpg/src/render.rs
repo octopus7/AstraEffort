@@ -134,7 +134,12 @@ fn contacts(game: &Game, feet: [Vec3; 2]) -> ([[f32; 4]; 16], usize) {
     let mut slots = [[0.; 4]; 16];
     let mut count = 0;
     let mut add = |p: Vec3, radius: f32, amount: f32| {
-        let lift = (p.y - crate::game::ground(p.x, p.z)).max(0.);
+        let surface = if game.mode == crate::game::Mode::Select {
+            game.hero.p.y
+        } else {
+            crate::game::ground(p.x, p.z)
+        };
+        let lift = (p.y - surface).max(0.);
         let scale = radius + 0.09 * lift;
         if let Some(item) = slots.get_mut(count) {
             *item = [p.x, p.z, 1. / (scale * scale), amount / (1. + 2.7 * lift)];
@@ -708,8 +713,12 @@ impl Renderer {
                 } else {
                     0.
                 },
-                0.,
-                0.,
+                if g.mode == crate::game::Mode::Select {
+                    1.
+                } else {
+                    0.
+                },
+                g.showcase.reveal,
                 0.,
             ],
             view: view.to_cols_array(),

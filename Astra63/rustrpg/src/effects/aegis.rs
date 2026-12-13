@@ -22,9 +22,10 @@ pub(super) fn guard(v: &mut Vec<Ink>, h: &Hero) {
 pub(super) fn parry(v: &mut Vec<Ink>, f: &Effect, t: f32, eye: Vec3) {
     let face = forward(f.yaw);
     let x = face.cross(Vec3::Y);
-    let root = f.p + face * (0.54 + 0.34 * t) - Vec3::Y * 0.12;
+    let scale = (f.size / 1.7).min(1.);
+    let root = f.p + face * (0.54 + 0.34 * t) * scale - Vec3::Y * 0.12;
     let power = 1. - (1. - t).powi(3);
-    let radius = 0.92 + power * 0.62;
+    let radius = (0.92 + power * 0.62) * scale;
     let life = 1. - t * t;
     stamp(
         v,
@@ -42,9 +43,9 @@ pub(super) fn parry(v: &mut Vec<Ink>, f: &Effect, t: f32, eye: Vec3) {
         if p.y < floor(p).y {
             continue;
         }
-        star(v, point(p, MINT, life), eye, 0.128 * life, a * 0.27);
+        star(v, point(p, MINT, life), eye, 0.128 * life * scale, a * 0.27);
         if i % 2 == 0 {
-            let outer = p + dir * (power * 0.75);
+            let outer = p + dir * (power * 0.75 * scale);
             band(
                 v,
                 p,

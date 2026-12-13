@@ -1,3 +1,5 @@
+mod showcase;
+pub use showcase::{Demo, Showcase};
 mod spirit;
 use crate::sound::Cue;
 use glam::{Mat4, Vec3, vec3};
@@ -251,6 +253,11 @@ impl Hero {
     pub fn progress(&self) -> f32 {
         1. - self.swing / self.swing_time
     }
+    pub fn draw_progress(&self) -> f32 {
+        (self.progress() / Self::ELF_RELEASE).clamp(0., 1.)
+    }
+    const ELF_RELEASE: f32 = 0.51;
+
     pub fn power_cd(&self) -> f32 {
         5.5 / self.haste
     }
@@ -314,6 +321,7 @@ pub struct Footfall {
 }
 pub struct Game {
     pub hero: Hero,
+    pub showcase: Showcase,
     pub climate: crate::climate::Climate,
     pub enemies: Vec<Enemy>,
     pub fx: Vec<Effect>,
@@ -321,6 +329,7 @@ pub struct Game {
     next_popup: u32,
     pub rocks: Vec<Boulder>,
     pub arrows: Vec<SpiritArrow>,
+    draw_target: Option<u32>,
     pub gems: Vec<Gem>,
     pub steps: Vec<Footfall>,
     pub swing_path: Vec<(f32, Hero)>,
@@ -366,6 +375,7 @@ impl Game {
     pub fn new(obstacles: Vec<(Vec3, f32)>) -> Self {
         let mut g = Self {
             hero: Hero::new(),
+            showcase: Showcase::default(),
             climate: crate::climate::Climate::default(),
             enemies: vec![],
             fx: vec![],
@@ -373,6 +383,7 @@ impl Game {
             next_popup: 0,
             rocks: vec![],
             arrows: Vec::with_capacity(8),
+            draw_target: None,
             gems: vec![],
             steps: Vec::with_capacity(32),
             swing_path: Vec::with_capacity(20),
@@ -413,6 +424,7 @@ impl Game {
     }
     fn spawn(&mut self) {
         self.enemies.clear();
+        self.draw_target = None;
         self.arrows.clear();
         let mut points = Vec::new();
         if self.wave == 1 {
@@ -476,32 +488,15 @@ impl Game {
         self.spawn();
         self.cues.push(Cue::Level);
     }
-    pub fn showcase(role: Role, portrait: bool) -> Self {
-        let mut preview = Self::new(Vec::new());
-        preview.mode = if portrait {
-            Mode::Portrait
-        } else {
-            Mode::Select
-        };
-        preview.enemies.clear();
-        preview.hero.role = role;
-        preview.hero.yaw = PI + 0.18;
-        preview.climate = crate::climate::Climate::preset(crate::climate::Weather::Clear, 10.2);
-        preview.climate.set_minute(612);
-        preview.time = 0.7;
-        preview
-    }
-
     pub fn camera(&self, aspect: f32) -> (Mat4, Vec3) {
         let p = self.hero.p;
         if matches!(self.mode, Mode::Select | Mode::Portrait) {
-            let (y, distance, fov) = if self.mode == Mode::Portrait {
-                (1.322, 1.21, 22_f32)
+            let (offset, distance, fov) = if self.mode == Mode::Portrait {
+                (Vec3::Y * 1.322, 1.21, 22_f32)
             } else {
-                // Keep the full silhouette between the title and the portraits.
-                (0.639, 5.24 * (1.245 / aspect).max(1.), 27_f32)
+                self.showcase.lens(aspect)
             };
-            let focus = p + Vec3::Y * y;
+            let focus = p + offset;
             let eye = focus + vec3(0., 0.062 * distance, distance);
             let vp =
                 glam::camera::rh::proj::directx::perspective(fov.to_radians(), aspect, 0.055, 230.)
@@ -583,7 +578,7 @@ impl Game {
         self.swing_path.clear();
         let archer = self.hero.role == Role::Elf;
         let aim = if archer {
-            self.aim_direction().unwrap_or(forward(self.yaw))
+            self.capture_target().unwrap_or(forward(self.yaw))
         } else {
             let dir = if desired.length_squared() > 0.1 {
                 desired
@@ -639,7 +634,11 @@ impl Game {
         }
         let p = h.p;
         let yaw = h.yaw;
-        let reach = [2.15, 2.4, 2.26, 2.85, 5.8, 4.3][stage];
+        let reach = if self.mode == Mode::Select {
+            if stage == 4 { 1.48 } else { 1.16 }
+        } else {
+            [2.15, 2.4, 2.26, 2.85, 5.8, 4.3][stage]
+        };
         let tint = if stage >= 4 {
             vec3(0.2, 0.96, 1.)
         } else {
@@ -913,10 +912,28 @@ impl Game {
                 }
             }
         }
-        let release = if h.role == Role::Elf { 0.51 } else { 0.31 };
+        if self.hero.role == Role::Elf {
+            if self.hero.swing > 0. && !self.hero.dealt {
+                let aim = self.capture_target().unwrap_or(forward(self.yaw));
+                self.hero.yaw = angle(aim);
+            } else {
+                self.draw_target = None;
+            }
+        }
+        self.release_attack();
+    }
+
+    fn release_attack(&mut self) {
+        let h = &mut self.hero;
+        let release = if h.role == Role::Elf {
+            Hero::ELF_RELEASE
+        } else {
+            0.31
+        };
         if h.swing > 0. && !h.dealt && h.progress() >= release {
             h.dealt = true;
             self.strike(false);
+            self.draw_target = None;
         }
     }
     fn enemies_step(&mut self, dt: f32) {
@@ -1080,10 +1097,29 @@ impl Game {
             }
         }
     }
+    fn track_swing(&mut self) {
+        // Retain the actual simulated pose inputs for a short, frame-rate
+        // independent sweep, including lifts, turns and hit stops.
+        if self.hero.role == Role::Knight && self.hero.swing > 0. {
+            self.swing_path.retain(|(time, _)| self.time - time < 0.145);
+            self.swing_path.push((self.time, self.hero.clone()));
+        } else {
+            self.swing_path.clear();
+        }
+    }
+
+    fn update_effects(&mut self, dt: f32) {
+        for e in &mut self.fx {
+            e.time += dt;
+            e.p += e.v * dt;
+            e.v.y -= dt * if e.kind == FxKind::Shard { 7. } else { 0. };
+        }
+        self.fx.retain(|e| e.time < e.life);
+    }
+
     pub fn tick(&mut self, input: Input, dt: f32) {
         if self.mode == Mode::Select {
-            self.time += dt;
-            self.climate.tick(dt);
+            self.animate_showcase(dt);
             return;
         }
         if self.mode == Mode::Sky {
@@ -1122,12 +1158,7 @@ impl Game {
         if self.combo == 0. {
             self.hits = 0
         }
-        for e in &mut self.fx {
-            e.time += dt;
-            e.p += e.v * dt;
-            e.v.y -= dt * if e.kind == FxKind::Shard { 7. } else { 0. };
-        }
-        self.fx.retain(|e| e.time < e.life);
+        self.update_effects(dt);
         self.steps.retain(|s| self.time - s.born < 5.8);
         for p in &mut self.popups {
             p.time += dt;
@@ -1139,14 +1170,7 @@ impl Game {
             self.advance_spirits(dt);
         }
         self.enemies_step(dt);
-        // Retain the actual simulated pose inputs for a short, frame-rate
-        // independent sweep, including lifts, turns and hit stops.
-        if self.hero.role == Role::Knight && self.hero.swing > 0. {
-            self.swing_path.retain(|(time, _)| self.time - time < 0.145);
-            self.swing_path.push((self.time, self.hero.clone()));
-        } else {
-            self.swing_path.clear();
-        }
+        self.track_swing();
         if self.hero.hp <= 0. {
             self.mode = Mode::Defeat;
             self.cues.push(Cue::Lose);

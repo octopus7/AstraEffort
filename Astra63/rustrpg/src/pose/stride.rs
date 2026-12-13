@@ -8,6 +8,7 @@ use std::f32::consts::{PI, TAU};
 
 pub(super) struct Stride<'a> {
     pub hero: &'a Hero,
+    pub on_stage: bool,
     pub root: Mat4,
     pub guard: f32,
     pub action: f32,
@@ -40,7 +41,12 @@ impl Stride<'_> {
             ahead * slide + side * (0.175 * self.action + 0.27 * self.dash - 0.076 * self.guard);
         let roll = side * (0.026 + 0.127 * self.guard + 0.167 * self.action);
         let target = self.root.transform_point3(vec3(ankle.x, 0., -reach));
-        let height = ground(target.x, target.z) + lift * slide + ankle.y;
+        let floor = if self.on_stage {
+            h.p.y
+        } else {
+            ground(target.x, target.z)
+        };
+        let height = floor + lift * slide + ankle.y;
         let altitude = self.root.transform_point3(hip).y - height;
         let down = (altitude + (ankle.x - hip.x) * roll.sin()) / roll.cos();
         // Solve using the exported joint centers, including the small default
