@@ -164,6 +164,26 @@ fn sky_resizes() {
         renderer.resize(0, 0);
         assert!(renderer.width != 0 && renderer.height != 0);
         renderer.resize(w, h);
+        let preview = Game::showcase(Role::Elf, false);
+        renderer.set_language(
+            crate::language::Language::Japanese,
+            None,
+            glam::Vec2::splat(-1.),
+        );
+        let file = dir.join(format!("{w}x{h}-roster.png"));
+        renderer.draw(
+            &preview,
+            false,
+            false,
+            false,
+            Some(render::Capture::Image(&file)),
+        );
+        assert_eq!(image::image_dimensions(file).unwrap(), (w, h));
+        renderer.set_language(
+            crate::language::Language::default(),
+            None,
+            glam::Vec2::splat(-1.),
+        );
         game.climate = Climate::preset(weather, minute as f64 / 60.);
         game.climate.set_minute(minute);
         for (suffix, mode) in [("settings", Mode::Sky), ("hud", Mode::Play)] {
@@ -254,6 +274,24 @@ fn weather_cost() {
 pub fn capture(dir: &Path, shots: &[String]) {
     std::fs::create_dir_all(dir).unwrap();
     let mut renderer = Renderer::new(None, 1600, 900);
+    // The shipped portrait PNGs are unedited square captures of this scene.
+    for (role, name) in [
+        (Role::Knight, "portrait_knight"),
+        (Role::Elf, "portrait_elf"),
+    ] {
+        if shots.is_empty() || shots.iter().any(|s| s == name) {
+            renderer.resize(384, 384);
+            let file = dir.join(format!("{name}.png"));
+            renderer.draw(
+                &Game::showcase(role, true),
+                false,
+                false,
+                true,
+                Some(render::Capture::Image(&file)),
+            );
+            renderer.resize(1600, 900);
+        }
+    }
     let mut g = Game::new(renderer.obstacles());
     use crate::language::{Language, Picker};
     let mut snap = |game: &Game, name: &str, hide: bool| {
@@ -283,6 +321,50 @@ pub fn capture(dir: &Path, shots: &[String]) {
             eprintln!("Rendered {}", file.display());
         }
     };
+    snap(&Game::showcase(Role::Knight, false), "preview_knight", true);
+    snap(&Game::showcase(Role::Elf, false), "preview_elf", true);
+    snap(&Game::showcase(Role::Knight, false), "select_knight", false);
+    snap(&Game::showcase(Role::Elf, false), "select_elf", false);
+    let mut elf = Game::new(g.obstacles.clone());
+    elf.hero.role = Role::Elf;
+    snap(&elf, "elf", false);
+    for (name, special) in [("arrow", false), ("volley", true)] {
+        elf.restart();
+        elf.tick(
+            Input {
+                attack: !special,
+                special,
+                ..Input::default()
+            },
+            STEP,
+        );
+        for tick in 1..=120 {
+            elf.tick(Input::default(), STEP);
+            if tick == if special { 34 } else { 23 } {
+                snap(&elf, &format!("{name}_draw"), false);
+                let camera = (elf.yaw, elf.pitch, elf.distance);
+                elf.distance = 3.2;
+                elf.yaw = 1.36;
+                elf.pitch = 0.08;
+                snap(&elf, &format!("{name}_side"), true);
+                (elf.yaw, elf.pitch, elf.distance) = camera;
+            }
+            if tick == if special { 70 } else { 39 } {
+                snap(&elf, name, false);
+                let camera = (elf.yaw, elf.pitch, elf.distance);
+                elf.distance = 4.42;
+                elf.yaw = -0.72;
+                elf.pitch = 0.085;
+                snap(&elf, &format!("{name}_view"), true);
+                (elf.yaw, elf.pitch, elf.distance) = camera;
+            }
+            if tick == if special { 98 } else { 52 } {
+                snap(&elf, &format!("{name}_hit"), false);
+            }
+        }
+    }
+    elf.mode = Mode::Pause;
+    snap(&elf, "elf_pause", false);
     snap(&g, "language", false);
     snap(&g, "meadow", false);
     snap(&g, "help", false);

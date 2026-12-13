@@ -2,6 +2,7 @@
 @group(1) @binding(1) var depthSampler: sampler_comparison;
 @group(1) @binding(2) var atlas: texture_2d<f32>;
 @group(1) @binding(3) var letterSampler: sampler;
+@group(1) @binding(6) var portraits: texture_2d<f32>;
 fn hash(p:vec2f)->f32{
     var r=fract(vec3f(p.xyx)*vec3f(.1031,.103,.0973));
     r+=dot(r,r.yzx+33.33);
@@ -333,6 +334,11 @@ struct Decal { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1) c
     return Decal(vec4f(xy,0.,1.),in.uv,in.color,1.);
 }
 @fragment fn ui_fs(in:Decal)->@location(0) vec4f{
+    if in.uv.x>3.5 {
+        let uv=in.uv-vec2f(4.,0.);
+        let photo=textureSampleLevel(portraits,letterSampler,uv,0.).rgb;
+        return vec4f(display(photo * in.color.rgb),in.color.a);
+    }
     let outlined=in.uv.x>1.5;
     let uv=in.uv-select(vec2f(0.),vec2f(2.,0.),outlined);
     let mask=textureSampleLevel(atlas,letterSampler,uv,0.).r;

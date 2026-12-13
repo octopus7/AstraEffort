@@ -11,7 +11,8 @@ import numpy as np
 from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT/'target'/'hero'
+MODEL = 'elf' if '--elf' in sys.argv else 'hero'
+OUT = ROOT/'target'/MODEL
 OUT.mkdir(parents=True, exist_ok=True)
 scene = bpy.context.scene
 if not bpy.app.background:
@@ -41,7 +42,7 @@ def read_mesh():
     header = Struct('<4sI')
     part = Struct('<24s3fII')
     parts = {}
-    with (ROOT/'assets'/'hero.mesh').open('rb') as f:
+    with (ROOT/'assets'/f'{MODEL}.mesh').open('rb') as f:
         magic, count = header.unpack(f.read(header.size))
         assert magic == b'RMG1' and count == 19
         for _ in range(count):
@@ -66,7 +67,14 @@ def read_mesh():
             obj.location = pivot
             parts[name] = obj
         assert not f.read()
-    parent = {'hair': 'head', 'head': 'body', 'shield': 'fore_l'}
+    parent = {'hair': 'head', 'head': 'body'}
+    if MODEL == 'elf':
+        # Local-space attachment. The game supplies the animated grip.
+        parent['crescent'] = 'hand_l'
+        parts['crescent'].location = (-.313, .049, .60)
+        parts['crescent'].rotation_euler.z = .96
+    else:
+        parent['shield'] = 'fore_l'
     for side in ('_l', '_r'):
         for child, par in [('hand', 'fore'), ('fore', 'arm'), ('shin', 'thigh'), ('foot', 'shin')]:
             parent[child+side] = par+side
@@ -138,6 +146,6 @@ if '--save' in sys.argv:
                 space.region_3d.view_perspective = 'ORTHO'
     bpy.context.preferences.filepaths.save_version = 0
     bpy.context.preferences.filepaths.file_preview_type = 'NONE'
-    bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'assets'/'hero.blend'), compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'assets'/f'{MODEL}.blend'), compress=True)
 if '--skip-render' not in sys.argv:
     render(parts)

@@ -10,6 +10,7 @@ use std::sync::Arc;
 use wgpu::{util::DeviceExt, *};
 use winit::window::Window;
 mod clouds;
+mod portraits;
 mod post;
 
 #[repr(C)]
@@ -33,6 +34,7 @@ struct Camera {
     gust: [f32; 4],
     sparks: [LocalLight; 4],
     warnings: [Warning; 4],
+    preview: [f32; 4],
 }
 
 #[repr(C)]
@@ -46,7 +48,11 @@ fn local_lights(g: &Game, pose: &crate::pose::HeroPose) -> [LocalLight; 4] {
     use glam::vec3;
     let mut lights = [LocalLight::default(); 4];
     let mut add = lights.iter_mut();
-    let crystal = pose.crystal.transform_point3(Vec3::Z * 0.56);
+    let crystal = pose.crystal.transform_point3(if pose.chord.is_some() {
+        Vec3::ZERO
+    } else {
+        Vec3::Z * 0.56
+    });
     let pulse = pose.path.last().map_or(0., |p| p.1);
     let blue = vec3(0.014, 0.099, 0.191);
     let gold = vec3(0.202, 0.11, 0.023);
@@ -482,6 +488,7 @@ impl Renderer {
                 binding(3, BindingType::Sampler(SamplerBindingType::Filtering)),
                 binding(4, tex(TextureSampleType::Float { filterable: true })),
                 binding(5, BindingType::Sampler(SamplerBindingType::Filtering)),
+                binding(6, tex(TextureSampleType::Float { filterable: true })),
             ],
         });
         let shadow = texture(
@@ -513,6 +520,7 @@ impl Renderer {
         let depth_sampler = smp(Some(CompareFunction::LessEqual));
         let glyph_sampler = smp(None);
         let cloud_view = clouds::create(d, &queue);
+        let portraits = portraits::create(d, &queue);
         let wrap = d.create_sampler(&SamplerDescriptor {
             label: Some("Horizon repeat"),
             address_mode_u: AddressMode::Repeat,
@@ -547,6 +555,10 @@ impl Renderer {
                 BindGroupEntry {
                     binding: 5,
                     resource: BindingResource::Sampler(&wrap),
+                },
+                BindGroupEntry {
+                    binding: 6,
+                    resource: BindingResource::TextureView(&portraits),
                 },
             ],
         });
@@ -597,6 +609,10 @@ impl Renderer {
             picker.and_then(|_| Hud::language_at(cursor, self.width, self.height));
     }
 
+    pub fn roster_input(&mut self, cursor: glam::Vec2, returning: bool) {
+        self.hud.returning = returning;
+        self.hud.roster_hover = Hud::roster_at(cursor, self.width, self.height);
+    }
     pub fn sky_hover(&mut self, cursor: glam::Vec2) {
         self.hud.sky_hover = Hud::sky_at(cursor, self.width, self.height, false);
     }
@@ -683,6 +699,19 @@ impl Renderer {
         let (warnings, warning_count) = warnings(g);
         let cam = Camera {
             warnings,
+            preview: [
+                if matches!(
+                    g.mode,
+                    crate::game::Mode::Select | crate::game::Mode::Portrait
+                ) {
+                    eye.distance(g.hero.p + Vec3::Y * 0.9)
+                } else {
+                    0.
+                },
+                0.,
+                0.,
+                0.,
+            ],
             view: view.to_cols_array(),
             inv: view.inverse().to_cols_array(),
             light: light.to_cols_array(),

@@ -35,6 +35,7 @@ struct App {
     audio: Option<Audio>,
     game: Game,
     prefs: Preferences,
+    roster: Option<Game>,
     keys: HashSet<KeyCode>,
     pending: Input,
     mouse_attack: bool,
@@ -60,6 +61,7 @@ impl App {
             audio: None,
             game: Game::new(vec![]),
             prefs: Preferences::load(smoke),
+            roster: Some(Game::showcase(Role::Knight, false)),
             keys: HashSet::new(),
             pending: Input::default(),
             mouse_attack: false,
@@ -162,6 +164,47 @@ impl App {
             self.lock(self.resume_lock && self.focused && self.game.mode == Mode::Play);
         }
     }
+    fn select_hero(&mut self, k: KeyCode, el: &ActiveEventLoop) {
+        let Some(preview) = self.roster.as_mut() else {
+            return;
+        };
+        let role = preview.hero.role;
+        let next = match k {
+            Digit1 => Role::Knight,
+            Digit2 => Role::Elf,
+            ArrowLeft | ArrowRight | Tab => role.other(),
+            Enter | NumpadEnter | Space => {
+                let sky = self.game.climate;
+                self.game.restart();
+                self.game.climate = sky;
+                self.game.hero.role = role;
+                self.roster = None;
+                self.clear_input();
+                self.accumulator = 0.;
+                self.prev = Instant::now();
+                self.hide = false;
+                self.help = false;
+                return;
+            }
+            Escape => {
+                if self.game.mode == Mode::Play {
+                    el.exit()
+                } else {
+                    self.roster = None;
+                    self.clear_input();
+                }
+                return;
+            }
+            _ => return,
+        };
+        if next != role {
+            preview.hero.role = next;
+            preview.hero.yaw = std::f32::consts::PI + 0.18;
+            if let Some(audio) = &self.audio {
+                audio.push(sound::Cue::Gem);
+            }
+        }
+    }
     fn pressed(&mut self, k: KeyCode, el: &ActiveEventLoop) {
         if self.prefs.picker.is_some() {
             self.language_input(k, el);
@@ -179,6 +222,24 @@ impl App {
             if let Some(a) = &self.audio {
                 a.mute(self.muted)
             }
+            return;
+        }
+        if self.roster.is_some() {
+            self.select_hero(k, el);
+            return;
+        }
+        if k == F8
+            && matches!(
+                self.game.mode,
+                Mode::Play | Mode::Pause | Mode::Victory | Mode::Defeat
+            )
+        {
+            if self.game.mode == Mode::Play {
+                self.toggle_pause();
+            }
+            self.clear_input();
+            self.lock(false);
+            self.roster = Some(Game::showcase(self.game.hero.role, false));
             return;
         }
         if self.game.mode == Mode::Sky {
@@ -276,12 +337,20 @@ impl App {
                 self.pressed(F7, el);
                 self.pressed(ArrowDown, el);
                 assert_eq!(self.prefs.picker.unwrap().focus, Language::English);
+            } else if self.frames == 2 {
+                self.pressed(Escape, el);
+                assert_eq!(self.prefs.current, Language::Japanese);
+                assert!(self.prefs.picker.is_none() && self.keys.is_empty());
+                self.pressed(ArrowRight, el);
+                assert_eq!(self.roster.as_ref().unwrap().hero.role, Role::Elf);
+                self.pressed(KeyJ, el);
             } else {
-                match self.frames - 2 {
+                match self.frames - 3 {
                     0 => {
-                        self.pressed(Escape, el);
-                        assert_eq!(self.prefs.current, Language::Japanese);
-                        assert!(self.prefs.picker.is_none() && self.keys.is_empty());
+                        assert!(!self.game.started);
+                        self.pressed(Digit1, el);
+                        self.pressed(Enter, el);
+                        assert!(self.roster.is_none() && self.keys.is_empty());
                         self.keys.insert(KeyW);
                         self.pressed(KeyW, el);
                     }
@@ -346,29 +415,71 @@ impl App {
                     39 => {
                         assert!(self.game.hero.dash_cd > 0. && self.game.mode == Mode::Play);
                         assert!(self.game.climate.fast && self.game.climate.fixed.is_none());
+                        self.pressed(F8, el);
+                        self.pressed(Digit2, el);
+                    }
+                    40 => {
+                        self.pressed(Escape, el);
+                        assert_eq!(self.game.mode, Mode::Pause);
+                        assert!(self.game.started && self.game.hero.role == Role::Knight);
+                        self.pressed(F8, el);
+                        self.pressed(Digit2, el);
+                        self.pressed(Enter, el);
+                        assert!(self.roster.is_none() && !self.game.started);
+                        assert_eq!(self.game.hero.role, Role::Elf);
+                        self.pressed(KeyE, el);
+                    }
+                    53 => {
+                        assert_eq!(self.game.arrows.len(), 7);
+                        assert_eq!(self.game.mode, Mode::Play);
+                    }
+                    76 => {
+                        assert!(self.game.kills > 0);
+                        self.pressed(Escape, el);
+                        self.pressed(KeyR, el);
+                        assert_eq!(self.game.hero.role, Role::Elf);
+                        assert!(!self.game.started && self.game.arrows.is_empty());
                     }
                     _ => {}
                 }
             }
         }
         if self.prefs.picker.is_none() {
-            self.simulate(dt);
+            if let Some(preview) = &mut self.roster {
+                let turn =
+                    i32::from(self.keys.contains(&KeyD)) - i32::from(self.keys.contains(&KeyA));
+                preview.hero.yaw += turn as f32 * dt * 2.35;
+                preview.tick(Input::default(), dt);
+            } else {
+                self.simulate(dt);
+            }
         }
         if let Some(r) = &mut self.renderer {
             r.set_language(self.prefs.current, self.prefs.picker, self.cursor);
             if self.game.mode == Mode::Sky {
                 r.sky_hover(self.cursor);
             }
+            if self.roster.is_some() {
+                r.roster_input(self.cursor, self.game.mode != Mode::Play);
+            }
+            let scene = if self.prefs.picker.is_some() {
+                &self.game
+            } else {
+                self.roster.as_ref().unwrap_or(&self.game)
+            };
             r.draw(
-                &self.game,
+                scene,
                 self.help,
                 self.muted,
-                self.hide && self.game.mode == Mode::Play && self.prefs.picker.is_none(),
+                self.hide
+                    && self.game.mode == Mode::Play
+                    && self.prefs.picker.is_none()
+                    && self.roster.is_none(),
                 None,
             )
         }
         self.frames += 1;
-        if self.smoke && self.frames >= 42 {
+        if self.smoke && self.frames >= 80 {
             let presented = self.renderer.as_ref().unwrap().presented;
             eprintln!(
                 "Window check: {} frames, {} presentations, {} hits",
@@ -493,7 +604,23 @@ impl ApplicationHandler for App {
                     }
                 }
             }
-            WindowEvent::MouseWheel { .. } if self.prefs.picker.is_some() => {}
+            WindowEvent::MouseInput { state, button, .. } if self.roster.is_some() => {
+                if button == MouseButton::Left && state.is_pressed() {
+                    let r = self.renderer.as_ref().unwrap();
+                    use hud::RosterAction::*;
+                    let key = match hud::Hud::roster_at(self.cursor, r.width, r.height) {
+                        Some(Select(Role::Knight)) => Digit1,
+                        Some(Select(Role::Elf)) => Digit2,
+                        Some(Begin) => Enter,
+                        Some(Language) => F7,
+                        Some(Back) => Escape,
+                        None => return,
+                    };
+                    self.pressed(key, el);
+                }
+            }
+            WindowEvent::MouseWheel { .. }
+                if self.prefs.picker.is_some() || self.roster.is_some() => {}
             WindowEvent::MouseInput {
                 state,
                 button: MouseButton::Left,
@@ -577,7 +704,7 @@ impl ApplicationHandler for App {
 fn usage() -> ! {
     eprintln!(
         "Usage: rustrpg [--smoke | --capture DIR [SHOT ...] | --benchmark FILE.csv [WIDTH] | \
-         --record DIR [WIDTH] | --weather-film DIR [WIDTH] | --weather-battle DIR [WIDTH]]\n\
+         --record DIR [WIDTH] | --elf-film DIR [WIDTH] | --weather-film DIR [WIDTH] | --weather-battle DIR [WIDTH]]\n\
          Width must be between 640 and 3840. Video widths must be divisible by 32."
     );
     std::process::exit(2);
@@ -598,7 +725,7 @@ fn main() {
     let path = || Path::new(args.get(1).unwrap_or_else(|| usage()));
     match command {
         Some("--capture") => return capture::capture(path(), &args[2..]),
-        Some("--record" | "--weather-film" | "--weather-battle" | "--benchmark")
+        Some("--record" | "--elf-film" | "--weather-film" | "--weather-battle" | "--benchmark")
             if args.len() <= 3 =>
         {
             let video = command != Some("--benchmark");
@@ -606,6 +733,7 @@ fn main() {
                 output_width(args.get(2).map(String::as_str), video).unwrap_or_else(|| usage());
             let scene = match command {
                 Some("--record") => Recording::Battle,
+                Some("--elf-film") => Recording::Elf,
                 Some("--weather-film") => Recording::Sky,
                 Some("--weather-battle") => Recording::WeatherBattle,
                 _ => return replay::benchmark(path(), width),

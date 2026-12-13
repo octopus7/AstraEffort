@@ -1,5 +1,7 @@
 mod aegis;
+mod archery;
 mod impact;
+mod roster;
 mod steps;
 mod sweep;
 mod wind;
@@ -109,9 +111,16 @@ fn glow(v: &mut Vec<Ink>, p: Vec3, eye: Vec3, size: f32, c: Vec3, a: f32) {
 }
 pub fn paint(g: &Game, pose: &crate::pose::HeroPose, eye: Vec3) -> Vec<Ink> {
     let mut v = Vec::with_capacity(10000);
+    if g.mode == Mode::Select {
+        roster::paint(&mut v, g, eye);
+    }
     steps::paint(&mut v, g, eye);
     let red = vec3(1., 0.34, 0.14);
-    sweep::crystal(&mut v, pose, g, eye);
+    if let Some(chord) = pose.chord {
+        archery::paint(&mut v, g, pose.crystal, chord, eye);
+    } else {
+        sweep::crystal(&mut v, pose, g, eye);
+    }
     if g.hero.dodge > 0. {
         wind::dash(&mut v, &g.hero, eye);
     }

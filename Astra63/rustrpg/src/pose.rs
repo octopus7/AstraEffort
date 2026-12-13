@@ -1,3 +1,4 @@
+mod archery;
 mod gesture;
 mod guardian;
 use gesture::Gesture;
@@ -51,6 +52,7 @@ fn blink(time: f32) -> f32 {
 }
 pub struct HeroPose {
     pub crystal: Mat4,
+    pub chord: Option<Vec3>,
     pub path: Vec<(Mat4, f32)>,
     pub feet: [Vec3; 2],
 }
@@ -132,6 +134,15 @@ pub fn hero(batches: &mut [Batch], model: &Model, g: &Game) -> HeroPose {
         );
         feet[usize::from(s > 0.)] = legs.leg(&mut rig, s, thigh, shin, foot);
     }
+    if h.role == Role::Elf {
+        let (crescent, chord) = archery::pose(&mut rig, h, root, body, gait, breath);
+        return HeroPose {
+            crystal: crescent,
+            feet,
+            path: Vec::new(),
+            chord: Some(chord),
+        };
+    }
     let shoulder = -0.14 + 0.61 * gait + 0.07 * breath + guard * 1.13 - action * 0.38;
     let elbow = 0.60 + 0.73 * run + 0.57 * guard;
     let out = 0.23 + leap * 0.39 + 0.35 * action;
@@ -156,6 +167,7 @@ pub fn hero(batches: &mut [Batch], model: &Model, g: &Game) -> HeroPose {
         .collect();
     HeroPose {
         crystal,
+        chord: None,
         feet,
         path,
     }

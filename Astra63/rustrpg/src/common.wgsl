@@ -10,6 +10,7 @@ struct Camera {
     gust:vec4f,
     sparks:array<LocalLight,4>,
     warnings:array<Warning,4>,
+    preview:vec4f,
 }
 @group(0) @binding(0) var<uniform> cam: Camera;
 fn display(rgb:vec3f)->vec3f {

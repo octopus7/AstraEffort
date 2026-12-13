@@ -1,7 +1,7 @@
 //! Evaluate the same upper-body transforms for the current mesh and for the
 //! recent fixed-step samples used to draw its trail. No render-frame history.
 use super::{move_to, rot, smooth};
-use crate::game::{Hero, forward};
+use crate::game::{Hero, Role, forward};
 use crate::world::Model;
 use glam::{Mat4, Quat, Vec3, vec3};
 use std::f32::consts::{PI, TAU};
@@ -34,12 +34,15 @@ impl Gesture {
         let phase = if swing { h.progress() } else { 0. };
         let action = (phase * PI).sin();
         let side = if h.stage == 1 { -1. } else { 1. };
-        let spin = if swing && h.stage >= 3 {
+        let archer = h.role == Role::Elf;
+        let spin = if swing && h.stage >= 3 && !archer {
             smooth(phase * 1.3) * TAU * if h.stage == 4 { 2. } else { 1. }
         } else {
             0.
         };
-        let slash = if swing && h.stage < 3 {
+        let slash = if archer {
+            -0.48 * action
+        } else if swing && h.stage < 3 {
             side * (smooth(phase * 2.4 - 0.18) * 2. - 1.) * action
         } else {
             0.
@@ -71,7 +74,7 @@ impl Gesture {
         let lower = joint("fore_r", upper, rot(elbow, 0., 0.));
         let rest = lower.transform_vector3(vec3(0.44, 0.02, -1.)).normalize();
         let mut wrist = Quat::IDENTITY;
-        if swing {
+        if swing && !archer {
             let cut = smooth((phase - 0.115) / 0.385);
             let windup = smooth(phase / 0.165) * (1. - smooth((phase - 0.59) / 0.39));
             let sweep = match h.stage {

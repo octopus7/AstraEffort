@@ -114,6 +114,25 @@ fn occlusion(p:vec2i,z:f32,actor:f32)->f32 {
         let ink=vec3f(.014,.026,.060)+vec3f(.003,.033,.091)*cam.zenith.w;
         color=mix(color,ink,edge*actor*.47*detail);
     }
+    // Defocus distant scenery on the roster. Reject samples from the hero
+    // to keep hair, ears and equipment clean against the blurred backdrop.
+    if cam.preview.x>0. && z>cam.preview.x+.32 {
+        let coc=smoothstep(.32,3.9,z-cam.preview.x);
+        let dim=vec2f(textureDimensions(image));
+        let span=dim.y*.008*coc;
+        var sum=color;
+        var count=1.;
+        for (var i=0; i<18; i++){
+            let fi=f32(i)+.5;
+            let a=fi*2.399963;
+            let offset=vec2f(cos(a),sin(a))*span*sqrt(fi/18.);
+            if depth_at(p+vec2i(offset))>cam.preview.x+.27 {
+                sum+=sample_image(input.uv+offset/dim);
+                count+=1.;
+            }
+        }
+        color=mix(color,(sum/count)*vec3f(.62,.73,.85)+vec3f(.015,.028,.044),coc);
+    }
     color+=light*.235;
     let taps=1.12/vec2f(textureDimensions(bloom));
     let flip=taps*vec2f(1.,-1.);

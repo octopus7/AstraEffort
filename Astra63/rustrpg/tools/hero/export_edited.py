@@ -9,8 +9,9 @@ import struct
 import bpy
 
 ROOT = Path(__file__).resolve().parents[2]
-OUTPUT = ROOT / 'target' / 'hero' / 'edited.mesh'
-NAMES = ['body', 'head', 'hair', 'skirt', 'shield'] + [
+ELF = 'crescent' in bpy.context.scene.objects
+OUTPUT = ROOT / 'target' / ('elf' if ELF else 'hero') / 'edited.mesh'
+NAMES = ['body', 'head', 'hair', 'skirt', 'crescent' if ELF else 'shield'] + [
     f'{bone}_{side}' for bone in ['tail', 'thigh', 'shin', 'foot', 'arm', 'fore', 'hand']
     for side in 'lr'
 ]
@@ -26,7 +27,9 @@ def mesh_data(obj):
     colors = mesh.color_attributes['Color']
     if colors.domain not in {'POINT', 'CORNER'}:
         raise ValueError(f'{obj.name} needs point or face-corner colors')
-    world = obj.matrix_world
+    world = obj.matrix_world.copy()
+    if obj.name == 'crescent':
+        world.identity()
     transform = world.to_3x3().inverted().transposed()
     reverse = world.to_3x3().determinant() < 0
     mesh.calc_loop_triangles()

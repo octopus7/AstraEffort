@@ -11,7 +11,12 @@ pub fn follow(g: &mut Game) -> Input {
     });
     let Some(e) = closest else { return input };
     let dir = planar(e.p - g.hero.p);
-    let near = dir.length() < 1.86 + e.kind.radius();
+    let near = dir.length()
+        < if g.hero.role == Role::Elf {
+            18.
+        } else {
+            1.86 + e.kind.radius()
+        };
     g.yaw = turn(g.yaw, angle(dir), STEP * 5.5);
     let danger = g.enemies.iter().any(|m| {
         m.alive()
@@ -113,6 +118,7 @@ pub fn benchmark(csv: &std::path::Path, width: u32) {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Recording {
     Battle,
+    Elf,
     Sky,
     WeatherBattle,
 }
@@ -122,6 +128,7 @@ impl Recording {
         match self {
             Self::Battle => "playthrough.mp4",
             Self::Sky => "weather.mp4",
+            Self::Elf => "elf.mp4",
             Self::WeatherBattle => "weather-battle.mp4",
         }
     }
@@ -154,7 +161,11 @@ pub fn record(dir: &std::path::Path, scene: Recording, width: u32) {
     let mut synth = crate::sound::Synth::new();
     let mut renderer = Renderer::new(None, width, height);
     let mut g = Game::new(renderer.obstacles());
-    if scene != Recording::Battle {
+    let intro = if scene == Recording::Elf { 6 * FPS } else { 0 };
+    if scene == Recording::Elf {
+        g = Game::showcase(Role::Knight, false);
+    }
+    if matches!(scene, Recording::Sky | Recording::WeatherBattle) {
         g.climate.toggle_speed();
     }
     let mut encoder = ffmpeg()
@@ -189,15 +200,30 @@ pub fn record(dir: &std::path::Path, scene: Recording, width: u32) {
     let mut stream = encoder.stdin.take().unwrap();
     let mut hold = 0;
     for frame in 0..FPS * if weather_film { 60 } else { 160 } {
+        if scene == Recording::Elf {
+            if frame == 2 * FPS {
+                g.hero.role = Role::Elf;
+                synth.cue(crate::sound::Cue::Gem);
+            }
+            if frame == intro {
+                g = Game::new(renderer.obstacles());
+                g.hero.role = Role::Elf;
+            } else if frame < intro {
+                let turn = ((frame as f32 / FPS as f32 - 2.2) / 3.6).clamp(0., 1.);
+                g.hero.yaw = std::f32::consts::PI
+                    + 0.18
+                    + std::f32::consts::TAU * turn * turn * (3. - 2. * turn);
+            }
+        }
         if weather_film {
             let phase = std::f32::consts::TAU * frame as f32 / (60 * FPS) as f32;
             g.yaw = 0.30 + 0.26 * phase.sin();
             g.pitch = -0.054 - 0.062 * (phase - 2.42).cos();
             g.distance = 5.24 + 0.46 * phase.sin();
         }
-        if g.mode == Mode::Play {
+        if matches!(g.mode, Mode::Play | Mode::Select) {
             for _ in 0..120 / FPS {
-                let input = if weather_film || frame < FPS {
+                let input = if weather_film || frame < intro + FPS {
                     Input::default()
                 } else {
                     follow(&mut g)

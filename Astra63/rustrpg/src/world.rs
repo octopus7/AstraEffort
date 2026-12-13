@@ -157,6 +157,7 @@ impl World {
             include_bytes!("../assets/goblin.mesh").as_slice(),
             include_bytes!("../assets/ogre.mesh").as_slice(),
             include_bytes!("../assets/golem.mesh").as_slice(),
+            include_bytes!("../assets/elf.mesh").as_slice(),
         ] {
             let model = w.load(bytes);
             w.actors.push(model);
@@ -437,10 +438,16 @@ impl World {
         for batch in &mut self.batches {
             batch.instances.truncate(batch.fixed)
         }
-        let pose = crate::pose::hero(&mut self.batches, &self.actors[0], g);
-        self.batches[self.crystal]
-            .instances
-            .push(Transform::new(pose.crystal, 12., 1., 0.));
+        let model = match g.hero.role {
+            Role::Knight => &self.actors[0],
+            Role::Elf => &self.actors[4],
+        };
+        let pose = crate::pose::hero(&mut self.batches, model, g);
+        if g.hero.role == Role::Knight {
+            self.batches[self.crystal]
+                .instances
+                .push(Transform::new(pose.crystal, 12., 1., 0.));
+        }
         for e in &g.enemies {
             let id = match e.kind {
                 Kind::Goblin => 1,

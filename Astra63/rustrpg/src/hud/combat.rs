@@ -81,6 +81,25 @@ impl Hud {
                 half: vec2(177., 29.),
             });
         }
+        if g.hero.role == Role::Elf
+            && let Some(enemy) = g.spirit_target()
+            && let Some(q) = project(enemy.p + Vec3::Y * (enemy.kind.height() + 0.24))
+            && q.y > 108.
+            && enemy.wind <= 0.
+            && (boss.is_none() || q.y > 161. || (q.x - mid).abs() > 194.)
+        {
+            let p = q - Vec2::Y * (18. + 1.8 * (g.time * 4.).sin());
+            for s in [-1., 1.] {
+                let end = p + vec2(s * 9., -5.);
+                self.line(p, end, 5., INK, 0.87);
+                self.line(p, end, 2.6, 0x86ffd6, 1.);
+            }
+            self.diamond(p - vec2(0., 9.), 3.6, GOLD, 1.);
+            avoid.push(Area {
+                center: p,
+                half: vec2(15., 15.),
+            });
+        }
         let face = project(g.hero.p + Vec3::Y * 1.26);
         let head = (234. / g.distance).clamp(25., 86.);
         if let Some(p) = face {

@@ -1,7 +1,9 @@
 mod combat;
 mod language_menu;
+mod roster;
 use crate::language::{Language, Picker};
 pub use language_menu::LanguageAction;
+pub use roster::RosterAction;
 mod sky;
 use crate::{game::*, render::Ink};
 use fontdue::Font;
@@ -48,6 +50,8 @@ pub struct Hud {
     pub dirty: bool,
     pub ink: Vec<Ink>,
     pub sky_hover: Option<SkyChoice>,
+    pub returning: bool,
+    pub roster_hover: Option<RosterAction>,
     pub language: Language,
     pub picker: Option<Picker>,
     pub language_hover: Option<LanguageAction>,
@@ -99,6 +103,8 @@ impl Hud {
             dirty: true,
             ink: vec![],
             sky_hover: None,
+            returning: false,
+            roster_hover: None,
             language: Language::default(),
             picker: None,
             language_hover: None,
@@ -519,10 +525,22 @@ impl Hud {
             );
             if g.mode == Mode::Pause {
                 self.label(t.movement, mid, 480., 17., SNOW);
-                self.label(t.combat, mid, 514., 17., SNOW);
+                self.label(
+                    if g.hero.role == Role::Elf {
+                        t.elf_combat
+                    } else {
+                        t.combat
+                    },
+                    mid,
+                    514.,
+                    17.,
+                    SNOW,
+                );
+                self.label(t.change, mid, 548., 16., GOLD);
                 self.label(t.resume, mid, 583., 19., SKY);
             } else {
-                self.label(t.restart, mid, 551., 22., SKY)
+                self.label(t.change, mid, 508., 19., SNOW);
+                self.label(t.restart, mid, 563., 22., SKY)
             }
         }
         self.offset_y(panel, (height - 900.) * 0.5);
@@ -538,6 +556,10 @@ impl Hud {
         self.ink.clear();
         if let Some(picker) = self.picker {
             self.language_menu(picker, size);
+            return;
+        }
+        if g.mode == Mode::Select {
+            self.roster(g, size);
             return;
         }
         let t = self.language.strings();
@@ -669,7 +691,17 @@ impl Hud {
         let hints = self.ink.len();
         if !g.started || help {
             self.pill(vec2(mid, 730.), 650., 48., INK, 0.75);
-            self.label(t.controls, mid, 729., 16., SNOW);
+            self.label(
+                if g.hero.role == Role::Elf {
+                    t.elf_controls
+                } else {
+                    t.controls
+                },
+                mid,
+                729.,
+                16.,
+                SNOW,
+            );
         }
         if !g.started && !help {
             self.pill(vec2(mid, 681.), 552., 36., INK, 0.63);

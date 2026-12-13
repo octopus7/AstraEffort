@@ -261,10 +261,9 @@ def skirt():
                       embroidery(1.38, .2)], GOLD, (s, 0, 0))
 
 
-def limbs(s):
+def limbs(s, leg='afcaf7'):
     side = 'l' if s > 0 else 'r'
     part('thigh_'+side, (s*55, 453, 0))
-    leg = 'afcaf7'
     loft([(432, 24, 31, 0, s*53), (460, 40, 46, 0, s*55), (498, 43, 46, 0, s*56),
           (542, 40, 42, -1, s*57), (603, 31, 35, -5, s*59), (649, 27, 30, -7, s*60),
           (667, 24, 26, -6, s*60), (678, 10, 12, -6, s*60)], leg, 16)
@@ -373,7 +372,7 @@ def shield():
              GOLD, normal)
 
 
-def face():
+def face(iris=('263c79', '284997', '6cdfff', '223768')):
     part('head', (0, 221, 0))
     material(FACE)
     # Width and depth of the face, including the offset chin and forehead.
@@ -435,10 +434,10 @@ def face():
         cpath([(13, 132, .25), (22, 126, .95), (31, 125, 1.25), (42, 129, .25)], RUSSET, 2.3)
         cpath([(15, 139, .15), (25, 134, .55), (35, 134, .2)], 'ed9c8b', 2.1, 4)
         material(IRIS)
-        disc(25, 148.5, 9.1, 11.2, 2.8, '263c79')
+        disc(25, 148.5, 9.1, 11.2, 2.8, iris[0])
         disc(25, 148.5, 8.1, 10.6, 3.6, lambda u, i, p:
-             blend('284997', '6cdfff', min(1, max(0, (p[1]-144)/14))))
-        disc(25, 146.6, 4.3, 7.1, 4.5, '223768')
+             blend(iris[1], iris[2], min(1, max(0, (p[1]-144)/14))))
+        disc(25, 146.6, 4.3, 7.1, 4.5, iris[3])
         disc(25-s*3.2, 143.2, 2.1, 2.5, 5.5, 'ffffff')
         disc(25+s*4.3, 151.6, 1.35, 1.45, 5.3, 'c4fbff')
         disc(25-s*2.5, 154.7, 1.5, 1, 5.4, '8beaff')
@@ -654,9 +653,7 @@ def compile_model():
         yield name, game(pivot), V, F
 
 
-def build():
-    model()
-    output = ROOT/'assets'/'hero.mesh'
+def write_model(output):
     output.parent.mkdir(exist_ok=True)
     vcount = tcount = 0
     data = bytearray(struct.pack('<4sI', b'RMG1', len(parts)))
@@ -668,6 +665,11 @@ def build():
         data += V.tobytes()+F.tobytes()
     output.write_bytes(data)
     print(output, len(parts), 'parts', vcount, 'vertices', tcount, 'triangles', len(data), 'bytes')
+
+
+def build():
+    model()
+    write_model(ROOT/'assets'/'hero.mesh')
 
 
 if __name__ == '__main__':

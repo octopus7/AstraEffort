@@ -1,6 +1,7 @@
 #[derive(Debug, Clone, Copy)]
 pub enum Cue {
     Swing,
+    Spirit,
     Hit,
     Magic,
     Parry,
@@ -91,6 +92,12 @@ mod output {
                 let sin = |f: f32| (TAU * f * s).sin();
                 let bell = |f: f32| sin(f) + 0.35 * sin(f * 2.01) + 0.12 * sin(f * 3.03);
                 let a = match cue {
+                    Cue::Spirit => {
+                        (0.21 * sin(860. - 420. * s)
+                            + 0.11 * bell(1320. + 250. * s)
+                            + 0.29 * self.filtered)
+                            * (-15. * s).exp()
+                    }
                     Cue::Swing => self.filtered * 0.73 * vol(s, 17., 0.056),
                     Cue::Dash => self.filtered * 0.43 * vol(s, 13., 0.09),
                     Cue::Hit => {
