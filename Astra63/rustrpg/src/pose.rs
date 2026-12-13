@@ -1,7 +1,9 @@
 mod archery;
+mod combat;
 mod gesture;
 mod guardian;
 use gesture::Gesture;
+mod spine;
 mod stride;
 use crate::game::*;
 use crate::world::{Batch, Model, Transform};
@@ -30,6 +32,18 @@ impl Rig<'_> {
     fn emit(&mut self, name: &str, m: Mat4) {
         let part = self.model[name];
         let mut instance = Transform::new(m, self.material, self.height, self.flash);
+        if self.material == 5. {
+            // The player does not use the monster height slot. Negative
+            // values select the corresponding skin group in actors.wgsl.
+            instance.info[1] = match name {
+                "body" => -1.,
+                "hair" => -2.,
+                "skirt" => -3.,
+                "tail_l" => -4.,
+                "tail_r" => -5.,
+                _ => self.height,
+            };
+        }
         instance.info[3] = self.state;
         self.batches[part.id].instances.push(instance);
     }
@@ -51,6 +65,9 @@ fn blink(time: f32) -> f32 {
         .sum()
 }
 pub struct HeroPose {
+    pub skin: [Mat4; 6],
+    pub ends: [Mat4; 4],
+    pub legs: [Vec3; 4],
     pub crystal: Mat4,
     pub chord: Option<Vec3>,
     pub path: Vec<(Mat4, f32)>,
@@ -69,7 +86,8 @@ pub fn hero(batches: &mut [Batch], model: &Model, g: &Game) -> HeroPose {
     };
     let Gesture {
         root,
-        body,
+        steps,
+        spine,
         upper,
         lower,
         hand,
@@ -83,7 +101,8 @@ pub fn hero(batches: &mut [Batch], model: &Model, g: &Game) -> HeroPose {
         guard,
     } = Gesture::sample(model, h, g.time);
     let run = h.run;
-    rig.emit("body", body);
+    let skin = spine.palette();
+    rig.emit("body", spine.chest);
     let look = if g.mode == Mode::Select && g.showcase.action.is_none() {
         // Look towards the player while turning, but never twist to face
         // the camera when the back of the outfit is being inspected.
@@ -94,69 +113,106 @@ pub fn hero(batches: &mut [Batch], model: &Model, g: &Game) -> HeroPose {
     };
     let head = rig.joint(
         "head",
-        body,
+        spine.neck,
         rot(
-            0.09 * run - 0.035 * breath,
-            -slash * 0.8 - 0.07 * gait + guard * 0.3 + look,
+            0.10 * run - 0.035 * breath + 0.16 * h.motion.compression,
+            -slash * 0.48 + 0.055 * gait + guard * 0.3 + look + 0.105 * h.motion.bank,
             0.03 * breath,
         ),
     );
-    rig.joint(
+    let bend = |a: Vec3| rot(a.x, a.y, a.z);
+    let distal = |base: Mat4, pivot: Vec3, angle: Vec3| {
+        base * move_to(pivot) * bend(angle) * move_to(-pivot)
+    };
+    let mut ends = [Mat4::IDENTITY; 4];
+    let motion = &h.motion;
+    let hair = rig.joint(
         "hair",
         head,
-        rot(
-            -0.15 - 0.44 * run - 0.29 * leap - 0.11 * action + 0.06 * (g.time * 5.).sin(),
-            -slash * 0.3,
-            0.10 * gait + 0.04 * (g.time * 2.2).sin(),
+        bend(
+            motion.hair.base.angle
+                + vec3(
+                    -0.15 - 0.21 * run - 0.125 * leap - 0.072 * action
+                        + 0.054 * (g.time * 5.).sin(),
+                    -slash * 0.185,
+                    0.065 * gait + 0.03 * (g.time * 2.2).sin(),
+                ),
         ),
     );
-    let hips = root * Mat4::from_rotation_y(h.pose_yaw() - h.hip_yaw());
-    let flare = 1. + (run * 0.70).max(0.82 * leap) + 0.15 * action;
-    rig.joint(
-        "skirt",
-        hips,
-        rot(0.04 * breath - 0.06 * run, 0.12 * slash, 0.)
-            * Mat4::from_scale(vec3(1. + 0.09 * action, 1., flare)),
-    );
+    ends[0] = distal(hair, vec3(0., 1.246, 0.16), motion.hair.tip.angle);
+    let hips = spine.pelvis;
+    let flare = 1. + (run * 0.45).max(0.48 * leap) + 0.12 * action;
+    // Keep the belt attached to the pelvis. Only the free hem can flare.
+    rig.emit("skirt", hips);
+    let pivot = model["skirt"].pivot;
+    let skirt = hips
+        * move_to(pivot)
+        * bend(
+            motion.hem.base.angle * 0.32 + vec3(0.025 * breath - 0.035 * run, 0.074 * slash, 0.),
+        )
+        * Mat4::from_scale(vec3(1. + 0.09 * action, 1., flare))
+        * move_to(-pivot);
+    ends[1] = distal(skirt, vec3(0., 0.835, 0.), motion.hem.tip.angle);
     let legs = stride::Stride {
         hero: h,
         on_stage: g.mode == Mode::Select,
-        root: hips,
+        root: steps,
+        pelvis: hips,
         guard,
         action,
         dash,
         leap,
     };
     let mut feet = [Vec3::ZERO; 2];
+    let mut contacts = [Vec3::ZERO; 4];
+    let to_hips = hips.inverse();
     for (s, thigh, shin, foot, tail) in [
         (-1., "thigh_l", "shin_l", "foot_l", "tail_l"),
         (1., "thigh_r", "shin_r", "foot_r", "tail_r"),
     ] {
         let stride = gait * s;
-        rig.joint(
+        let index = usize::from(s > 0.);
+        let panel = &motion.tails[index];
+        let base = rig.joint(
             tail,
             hips,
-            rot(
-                -0.17 - 0.67 * run - 0.38 * leap + 0.1 * (g.time * 4. + s).sin() - 0.35 * action,
-                0.15 * stride,
-                s * (0.10 + 0.12 * action + 0.09 * run) + 0.07 * breath,
+            bend(
+                panel.base.angle
+                    + vec3(
+                        -0.17 - 0.22 * run - 0.15 * leap + 0.058 * (g.time * 4. + s).sin()
+                            - 0.20 * action,
+                        0.09 * stride,
+                        s * (0.10 + 0.10 * action + 0.07 * run) + 0.035 * breath,
+                    ),
             ),
         );
-        feet[usize::from(s > 0.)] = legs.leg(&mut rig, s, thigh, shin, foot);
+        ends[2 + index] = distal(base, vec3(s * 0.15, 0.69, 0.18), panel.tip.angle);
+        let (sole, knee) = legs.leg(&mut rig, s, thigh, shin, foot);
+        feet[index] = sole;
+        contacts[2 * index] = model[thigh].pivot;
+        contacts[2 * index + 1] = to_hips.transform_point3(knee);
     }
     if h.role == Role::Elf {
-        let (crescent, chord) = archery::pose(&mut rig, h, root, body, gait, breath);
+        let (crescent, chord) = archery::pose(&mut rig, h, root, spine.shoulders, gait, breath);
         return HeroPose {
+            skin,
+            ends,
+            legs: contacts,
             crystal: crescent,
             feet,
             path: Vec::new(),
             chord: Some(chord),
         };
     }
-    let shoulder = -0.14 + 0.61 * gait + 0.07 * breath + guard * 1.13 - action * 0.38;
+    let shoulder =
+        -0.14 + 0.71 * gait + 0.07 * breath + guard * 1.26 - action * 0.38 + 0.24 * slash;
     let elbow = 0.60 + 0.73 * run + 0.57 * guard;
     let out = 0.23 + leap * 0.39 + 0.35 * action;
-    let left = rig.joint("arm_l", body, rot(shoulder, -guard * 0.36, -out));
+    let left = rig.joint(
+        "arm_l",
+        spine.shoulders[0],
+        rot(shoulder, -guard * 0.36, -out),
+    );
     let fore = rig.joint("fore_l", left, rot(elbow, 0., 0.));
     rig.joint("hand_l", fore, Mat4::IDENTITY);
     rig.joint("shield", fore, rot(0., 1.22 - guard * 2., 0.));
@@ -176,6 +232,9 @@ pub fn hero(batches: &mut [Batch], model: &Model, g: &Game) -> HeroPose {
         })
         .collect();
     HeroPose {
+        skin,
+        ends,
+        legs: contacts,
         crystal,
         chord: None,
         feet,

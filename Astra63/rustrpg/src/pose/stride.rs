@@ -10,6 +10,7 @@ pub(super) struct Stride<'a> {
     pub hero: &'a Hero,
     pub on_stage: bool,
     pub root: Mat4,
+    pub pelvis: Mat4,
     pub guard: f32,
     pub action: f32,
     pub dash: f32,
@@ -22,13 +23,20 @@ fn trajectory(phase: f32, speed: f32, rate: f32) -> (f32, f32, f32) {
     let t = ((arc - 0.55) / (TAU - 1.1)).clamp(0., 1.);
     let (sin, cos) = (PI * t).sin_cos();
     let ahead = travel * (smooth(t) * TAU - arc);
-    let lift = speed * sin.max(0.).powf(1.35) * (0.29 + 0.126 * cos);
+    let lift = speed * sin.max(0.).powf(1.35) * (0.213 + 0.132 * cos);
     let toe = -sin * speed * (0.37 + 0.74 * cos);
     (ahead, lift, toe)
 }
 
 impl Stride<'_> {
-    pub fn leg(&self, rig: &mut Rig<'_>, side: f32, thigh: &str, shin: &str, foot: &str) -> Vec3 {
+    pub fn leg(
+        &self,
+        rig: &mut Rig<'_>,
+        side: f32,
+        thigh: &str,
+        shin: &str,
+        foot: &str,
+    ) -> (Vec3, Vec3) {
         let hip = rig.model[thigh].pivot;
         let knee = rig.model[shin].pivot;
         let ankle = rig.model[foot].pivot;
@@ -41,7 +49,10 @@ impl Stride<'_> {
         } else {
             self.action
         };
-        let slide = (1. - stance) * (1. - self.dash);
+        // Let the returning foot land with the torso instead of swinging
+        // a full running stride through the compression of a landing.
+        let impact = (1.58 * h.motion.compression + 0.50 * h.motion.rise).min(0.94);
+        let slide = (1. - stance) * (1. - self.dash) * (1. - impact);
         let pitch = toe * slide * gait.forward;
         let reach = ahead * slide * gait.forward
             + side * (0.175 * stance + 0.27 * self.dash - 0.076 * self.guard);
@@ -56,27 +67,26 @@ impl Stride<'_> {
         let excess = (across.abs() - limit * 0.85).max(0.);
         let eased = across.abs() - excess + excess / (1. + excess / (0.15 * limit));
         let strafe = side * (gait.spread + across.signum() * eased);
-        let roll = side * (0.026 + 0.127 * self.guard + 0.167 * stance);
-        let target = self
-            .root
-            .transform_point3(vec3(ankle.x + strafe, 0., -reach));
+        // The foot target belongs to the ground frame. Move the start of
+        // the IK chain with the pelvis without dragging the boot along.
+        let width = side * (0.019 + 0.090 * self.guard + 0.105 * stance);
+        let goal = vec3(ankle.x + strafe + width, 0., -reach);
+        let target = self.root.transform_point3(goal);
         let floor = if self.on_stage {
             h.p.y
         } else {
             ground(target.x, target.z)
         };
         let height = floor + lift * slide * (1. - gait.sideways.abs() * 0.24) + ankle.y;
-        let altitude = self.root.transform_point3(hip).y - height;
+        let socket = self.pelvis.transform_point3(hip);
+        let origin = self.root.inverse().transform_point3(socket);
+        let reach = origin.z - goal.z;
+        let altitude = socket.y - height;
         let offset = ankle.x - hip.x;
-        let down = (altitude + offset * roll.sin()) / roll.cos();
-        let (roll, down) = if strafe.abs() > 1e-5 {
-            let across = offset * roll.cos() + down * roll.sin() + strafe;
-            let length = altitude.hypot(across).max(0.001);
-            let lean = across.atan2(altitude) - (offset / length).clamp(-1., 1.).asin();
-            (lean, (length * length - offset * offset).max(0.).sqrt())
-        } else {
-            (roll, down)
-        };
+        let across = goal.x - origin.x;
+        let length = altitude.hypot(across).max(0.001);
+        let roll = across.atan2(altitude) - (offset / length).clamp(-1., 1.).asin();
+        let down = (length * length - offset * offset).max(0.).sqrt();
         // Solve using the exported joint centers, including the small default
         // knee bend. Clamp at full extension instead of stretching either limb.
         let segment = |v: Vec3| (v.y.hypot(v.z), (-v.z).atan2(-v.y));
@@ -90,9 +100,11 @@ impl Stride<'_> {
             reach.atan2(down) + (lower * bend.sin()).atan2(upper + lower * bend.cos()) - u0;
         let knee_rot = u0 - l0 - bend;
         let blend = |a: f32, b: f32| a + self.leap * (b - a);
-        let a = blend(hip_rot, 0.22 + side * 0.49);
-        let b = blend(knee_rot, -0.93);
-        let upper_leg = rig.joint(thigh, self.root, rot(a, 0., roll));
+        let tuck = (1. - h.vel.y.abs() / 8.).clamp(0., 1.);
+        let a = blend(hip_rot, 0.32 + side * (0.46 + 0.32 * tuck));
+        let b = blend(knee_rot, -0.84 - 0.49 * tuck);
+        let socket_frame = self.root * Mat4::from_translation(origin - hip);
+        let upper_leg = rig.joint(thigh, socket_frame, rot(a, 0., roll));
         let lower_leg = rig.joint(shin, upper_leg, rot(b, 0., 0.));
         let boot = rig.joint(
             foot,
@@ -101,7 +113,10 @@ impl Stride<'_> {
                 * Mat4::from_rotation_z(-roll)
                 * Mat4::from_rotation_x(blend(pitch, -0.36 + side * 0.16)),
         );
-        boot.transform_point3(vec3(ankle.x, 0., -0.045))
+        (
+            boot.transform_point3(vec3(ankle.x, 0., -0.045)),
+            upper_leg.transform_point3(knee),
+        )
     }
 }
 

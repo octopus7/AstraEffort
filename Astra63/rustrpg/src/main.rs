@@ -785,7 +785,7 @@ impl ApplicationHandler for App {
 fn usage() -> ! {
     eprintln!(
         "Usage: rustrpg [--smoke | --capture DIR [SHOT ...] | --benchmark FILE.csv [WIDTH] | \
-         --record DIR [WIDTH] | --combat-film DIR [WIDTH] | --elf-film DIR [WIDTH] | --weather-film DIR [WIDTH] | --weather-battle DIR [WIDTH]]\n\
+         --record DIR [WIDTH] | --motion-film DIR [WIDTH] | --combat-film DIR [WIDTH] | --elf-film DIR [WIDTH] | --weather-film DIR [WIDTH] | --weather-battle DIR [WIDTH]]\n\
          Width must be between 640 and 3840. Video widths must be divisible by 32."
     );
     std::process::exit(2);
@@ -807,8 +807,8 @@ fn main() {
     match command {
         Some("--capture") => return capture::capture(path(), &args[2..]),
         Some(
-            "--record" | "--combat-film" | "--elf-film" | "--weather-film" | "--weather-battle"
-            | "--benchmark",
+            "--record" | "--motion-film" | "--combat-film" | "--elf-film" | "--weather-film"
+            | "--weather-battle" | "--benchmark",
         ) if args.len() <= 3 => {
             let video = command != Some("--benchmark");
             let width =
@@ -816,6 +816,7 @@ fn main() {
             let scene = match command {
                 Some("--record") => Recording::Battle,
                 Some("--combat-film") => Recording::Combat,
+                Some("--motion-film") => Recording::Motion,
                 Some("--elf-film") => Recording::Elf,
                 Some("--weather-film") => Recording::Sky,
                 Some("--weather-battle") => Recording::WeatherBattle,

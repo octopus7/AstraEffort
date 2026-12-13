@@ -13,6 +13,12 @@ $blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
 & $blender --background --factory-startup -t 4 assets/elf.blend --python-exit-code 1 -P tools/hero/export_edited.py
 ```
 
+## 두 캐릭터의 동작
+
+[척추와 어깨](../../src/pose/spine.rs)는 메시의 기존 관절 중심을 사용한다. 게임에서 골반, 허리, 가슴, 목, 왼쪽과 오른쪽 어깨의 변환을 계산하고 [정점 셰이더](../../src/actors.wgsl)가 원래 정점 위치를 기준으로 부위별 가중치를 구한다. 메시의 키, 허리 높이, 어깨 너비를 바꿀 때는 `skin_pose`의 범위와 관절 중심을 같이 점검한다. 색상과 그림자에 같은 변형을 적용한다.
+
+[동작 상태](../../src/game/motion.rs)는 이동 속도와 방향, 착지 충격과 바람을 반영한다. 머리카락과 옷자락은 뿌리와 끝을 감쇠 스프링으로 잇고, 치맛자락은 골반 기준으로 계산한 허벅지와 무릎 위치에 맞춰 밀어낸다. 천끼리의 충돌을 모두 계산하지는 않는다. [공격 자세](../../src/pose/combat.rs)는 기사와 궁수의 기존 공격 진행도에 따라 달라진다.
+
 ## 초상 새로 캡처하기
 
 아래 명령은 두 캐릭터를 게임에서 직접 렌더링하고 384×384 PNG를 그대로 복사한다. 캐릭터 선택 화면 중앙에는 현재 캐릭터의 3D 모델이 실시간으로 그려진다. 하단 초상은 빌드에 포함한 캡처 파일을 사용한다.

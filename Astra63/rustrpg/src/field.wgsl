@@ -35,11 +35,12 @@ fn warning_limit(d:vec2f,w:Warning,r:f32)->f32 {
     return min(circle,sector);
 }
 
-fn position(m:Mesh)->vec3f{
+fn position(m:Mesh, pose:mat4x4f)->vec3f{
     let k=m.info.x;
     var local=m.pos;
     if k==5. {local=apprentice_vertex(m);}
-    var p=(mat4x4f(m.c0,m.c1,m.c2,m.c3)*vec4f(local,1.)).xyz;
+    var p=(pose*vec4f(local,1.)).xyz;
+    if k==5. && m.info.y == -3. { p=drape(p,m.pos,m.normal); }
     if k==11. {
         let v=m.color.g;
         let phase=cam.motion.x*2.72+m.c3.x-m.c3.z*.6;
@@ -101,7 +102,7 @@ struct ShadowVertex {
     @location(1) @interpolate(flat) info:vec4f,
 }
 @vertex fn shadow_vs(in:Mesh)->ShadowVertex {
-    return ShadowVertex(cam.light*vec4f(position(in),1.),in.pos,in.info);
+    return ShadowVertex(cam.light*vec4f(position(in,skin_pose(in)),1.),in.pos,in.info);
 }
 @fragment fn shadow_fs(in:ShadowVertex) {
     if in.info.x==6. && in.info.w<0. {
@@ -109,8 +110,9 @@ struct ShadowVertex {
     }
 }
 @vertex fn model_vs(in:Mesh)->Vary {
-    let wp=position(in);
-    let a=in.c0.xyz; let b=in.c1.xyz; let c=in.c2.xyz;
+    let pose=skin_pose(in);
+    let wp=position(in,pose);
+    let a=pose[0].xyz; let b=pose[1].xyz; let c=pose[2].xyz;
     let normal=normalize(mat3x3f(cross(b,c),cross(c,a),cross(a,b))*in.normal)
         *select(1.,-1.,dot(a,cross(b,c))<0.);
     var info=in.info;

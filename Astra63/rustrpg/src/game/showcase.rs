@@ -178,6 +178,7 @@ impl Game {
         s.sweep += (u8::from(sweep) as f32 - s.sweep) * (1. - (-speed * dt).exp());
         self.hero.yaw = turn(self.hero.yaw, s.rotation, 1. - (-15. * dt).exp());
         s.zoom += (s.target_zoom - s.zoom) * (1. - (-10. * dt).exp());
+        self.hero.animate(dt, &self.climate);
         self.update_effects(dt);
         if !self.arrows.is_empty() {
             self.advance_spirits(dt);

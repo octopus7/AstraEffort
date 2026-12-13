@@ -10,6 +10,69 @@ const TAIL = 128.;
 const HEM = 160.;
 const BOW = 192.;
 
+// Continuous weights in the exported bind space (metres). All torso
+// decorations share them, including independent rings of the collar and belt.
+fn skin_pose(m:Mesh)->mat4x4f {
+    if m.info.x != 5. || m.info.y >= 0. {
+        return mat4x4f(m.c0,m.c1,m.c2,m.c3);
+    }
+    let p=m.pos;
+    if m.info.y < -1.5 {
+        let index=u32(-m.info.y - 2.);
+        let top=vec4f(1.30,.88,.80,.80)[index];
+        let bottom=vec4f(1.07,.66,.44,.44)[index];
+        let flex=1.-smoothstep(bottom,top,p.y);
+        return mat4x4f(m.c0,m.c1,m.c2,m.c3)*(1.-flex) + cam.ends[index]*flex;
+    }
+    let lumbar=smoothstep(.87,.991,p.y);
+    let chest=smoothstep(.989,1.11,p.y);
+    let neck=smoothstep(1.158,1.216,p.y)*(1.-smoothstep(.043,.082,abs(p.x)));
+    let arm=smoothstep(.057,.159,abs(p.x))*smoothstep(1.035,1.125,p.y);
+    let base=cam.skin[0]*(1.-lumbar)+cam.skin[1]*(lumbar-chest)+cam.skin[2]*chest;
+    let upper=base*(1.-neck)+cam.skin[3]*neck;
+    let side=select(4u,5u,p.x>0.);
+    let blended=upper*(1.-arm)+cam.skin[side]*arm;
+    // Preserve the volume of each cross section as the waist twists.
+    let axis=vec3f(0.,p.y,0.);
+    let center=(blended*vec4f(axis,1.)).xyz;
+    let y=normalize(blended[1].xyz);
+    let x=normalize(cross(y,blended[2].xyz));
+    let z=cross(x,y);
+    return mat4x4f(vec4f(x,0.),vec4f(y,0.),vec4f(z,0.),vec4f(center-y*p.y,1.));
+}
+
+// Work in the moving pelvis frame. The support of each thigh capsule
+// at this height pushes only the fabric facing that leg out of its path.
+fn drape(world:vec3f, rest:vec3f, normal:vec3f)->vec3f {
+    let hips=cam.skin[0];
+    let basis=mat3x3f(hips[0].xyz,hips[1].xyz,hips[2].xyz);
+    let q=transpose(basis)*(world-hips[3].xyz);
+    let r=max(.001,length(q.xz));
+    let axis=q.xz/r;
+    // Offset every pleat and lining by the same amount from a smooth
+    // reference surface. Clamping each radius separately fuses both layers.
+    let width=.099 + clamp(.925-rest.y,0.,.34)*.257;
+    let reference=width*clamp(r/max(.05,length(rest.xz)),.85,1.65);
+    var push=0.;
+    for(var i=0u;i<4u;i+=2u) {
+        let hip=cam.legs[i].xyz;
+        let knee=cam.legs[i+1u].xyz;
+        let fall=max(.065,hip.y-knee.y);
+        let delta=dot(axis,knee.xz-hip.xz);
+        let t=clamp((hip.y+.077-q.y)/fall,0.,1.);
+        // Ease the cloth over the knee and let it open below the contact.
+        let drape_below=smoothstep(.0,.21,knee.y+.06-q.y);
+        let edge=dot(axis,hip.xz)+max(delta,0.)*(t+.11*drape_below)+.079;
+        push=max(push,edge-reference);
+    }
+    let hem=1.-smoothstep(.841,.936,rest.y);
+    // The inner lining has fewer rings than the outer pleats. Allow it
+    // less lift over a bent thigh, tapering to zero separation at the seam.
+    let lining=smoothstep(.02,.085,-dot(rest.xz,normal.xz))*smoothstep(.612,.749,rest.y);
+    let offset=push*hem*(1.-.46*lining);
+    return world + basis*vec3f(axis.x*offset,.43*offset,axis.y*offset);
+}
+
 fn apprentice_vertex(m:Mesh)->vec3f {
     var p=m.pos;
     let tag=round(m.color.a*255.);
@@ -42,7 +105,7 @@ fn apprentice_vertex(m:Mesh)->vec3f {
     if tag==HEM || tag==TAIL {
         let weight=smoothstep(0.,select(.34,.62,tag==TAIL),.94-p.y);
         let fold=sin(t*4.6+p.x*24.+p.z*13.);
-        let pull=weight*select(.014,.083,tag==TAIL)*breeze;
+        let pull=weight*select(.012,.037,tag==TAIL)*breeze;
         p.x+=pull*(side+.17*fold);
         p.z+=pull*(max(-.28,depth)+.21*fold);
         p.y+=weight*.009*fold+.15*pull;

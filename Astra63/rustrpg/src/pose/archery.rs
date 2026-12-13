@@ -1,6 +1,6 @@
 //! Two-bone arm solve against the exported joint lengths. Both wrists drive the
 //! same crescent and energy strand used by the preview and the playing hero.
-use super::{Hero, Mat4, Rig, Vec3, move_to, rot, smooth, vec3};
+use super::{Hero, Mat4, Rig, Vec3, move_to, rot, vec3};
 use glam::Quat;
 
 fn arm(rig: &mut Rig<'_>, body: Mat4, names: [&str; 3], target: Vec3, pole: Vec3) -> Vec3 {
@@ -37,14 +37,13 @@ pub(super) fn pose(
     rig: &mut Rig<'_>,
     h: &Hero,
     root: Mat4,
-    body: Mat4,
+    shoulders: [Mat4; 2],
     gait: f32,
     breath: f32,
 ) -> (Mat4, Vec3) {
     let t = if h.swing > 0. { h.progress() } else { 0. };
-    let lift = smooth(t / 0.32) * (1. - smooth((t - 0.67) / 0.33));
-    let pull = smooth((t - 0.18) / 0.32) * (1. - smooth((t - 0.50) / 0.10));
-    let guard = if h.guard || h.counter > 0. { 1. } else { 0. };
+    let super::combat::Draw { lift, pull, follow } = super::combat::Draw::sample(t);
+    let guard = h.motion.guard;
     let hand = |idle: Vec3, draw: Vec3| root.transform_point3(idle.lerp(draw, lift));
     let left = hand(
         vec3(
@@ -52,11 +51,15 @@ pub(super) fn pose(
             0.758 + 0.022 * breath + guard * 0.26,
             -0.18 - 0.21 * gait - guard * 0.23,
         ),
-        vec3(-0.059, 1.143, -0.56),
+        vec3(
+            -0.059 - 0.034 * follow,
+            1.163 - 0.055 * follow,
+            -0.56 + 0.038 * follow,
+        ),
     );
     let grip = arm(
         rig,
-        body,
+        shoulders[0],
         ["arm_l", "fore_l", "hand_l"],
         left,
         root.transform_vector3(vec3(-1., -0.38, 0.)),
@@ -67,11 +70,15 @@ pub(super) fn pose(
             0.724 + 0.024 * breath + 0.19 * guard,
             -0.10 + 0.23 * gait - 0.23 * guard,
         ),
-        vec3(0.112, 1.184, -0.256 + 0.206 * pull),
+        vec3(
+            0.112 + 0.087 * follow,
+            1.192 - 0.045 * follow,
+            -0.256 + 0.206 * pull + 0.35 * follow,
+        ),
     );
     let fingers = arm(
         rig,
-        body,
+        shoulders[1],
         ["arm_r", "fore_r", "hand_r"],
         right,
         root.transform_vector3(vec3(0.95, -0.43, 0.56)),
@@ -81,7 +88,7 @@ pub(super) fn pose(
         * rot(
             0.07 * (1. - lift),
             0.96 * (1. - lift),
-            0.08 + 0.045 * breath,
+            0.08 + 0.045 * breath + 0.14 * follow,
         );
     rig.emit("crescent", crescent);
     let center = crescent.transform_point3(Vec3::Z * 0.14);

@@ -35,6 +35,9 @@ struct Camera {
     sparks: [LocalLight; 4],
     warnings: [Warning; 4],
     preview: [f32; 4],
+    skin: [[f32; 16]; 6],
+    ends: [[f32; 16]; 4],
+    legs: [[f32; 4]; 4],
 }
 
 #[repr(C)]
@@ -366,6 +369,7 @@ fn make_pipelines(
 pub enum Capture<'a> {
     Image(&'a std::path::Path),
     Video(&'a mut dyn std::io::Write),
+    Motion(&'a mut dyn std::io::Write, f32, f32),
 }
 pub struct Renderer {
     device: Device,
@@ -674,7 +678,21 @@ impl Renderer {
         } else {
             Hud::canvas(self.width, self.height)
         };
-        let (view, eye) = g.camera(aspect);
+        // Recording-only camera, independent of gameplay movement and aim.
+        let (view, eye) = if let Some(Capture::Motion(_, yaw, distance)) = &capture {
+            let focus = g.hero.p + Vec3::Y * (0.81 - 0.105 * g.hero.air);
+            let eye = focus - crate::game::forward(*yaw) * (*distance + 0.24 * g.hero.air)
+                + Vec3::Y * 0.36;
+            let vp = glam::camera::rh::proj::directx::perspective(
+                32_f32.to_radians(),
+                aspect,
+                0.055,
+                230.,
+            ) * glam::camera::rh::view::look_at_mat4(eye, focus, Vec3::Y);
+            (vp, eye)
+        } else {
+            g.camera(aspect)
+        };
         let sky = crate::light::Light::new(&g.climate);
         let sun = Vec3::from_slice(&sky.key);
         // Snap the shadow projection to its own texel grid instead of moving it
@@ -703,6 +721,9 @@ impl Renderer {
                 });
         let (warnings, warning_count) = warnings(g);
         let cam = Camera {
+            skin: pose.skin.map(|matrix| matrix.to_cols_array()),
+            ends: pose.ends.map(|matrix| matrix.to_cols_array()),
+            legs: pose.legs.map(|p| p.extend(0.).to_array()),
             warnings,
             preview: [
                 if matches!(
@@ -914,7 +935,9 @@ impl Renderer {
                     image::ColorType::Rgba8,
                 )
                 .unwrap(),
-                Capture::Video(out) => out.write_all(pixels).expect("ffmpeg input closed"),
+                Capture::Video(out) | Capture::Motion(out, ..) => {
+                    out.write_all(pixels).expect("ffmpeg input closed")
+                }
             }
             drop(bytes);
             buffer.unmap();

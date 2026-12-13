@@ -1,3 +1,4 @@
+mod motion;
 mod showcase;
 pub use showcase::{Demo, Showcase};
 mod spirit;
@@ -196,6 +197,7 @@ impl Enemy {
 #[derive(Clone)]
 pub struct Hero {
     pub role: Role,
+    pub motion: motion::Motion,
     pub p: Vec3,
     pub vel: Vec3,
     pub yaw: f32,
@@ -228,6 +230,7 @@ impl Hero {
     fn new() -> Self {
         Self {
             role: Role::Knight,
+            motion: motion::Motion::default(),
             p: at(0., 9.),
             vel: Vec3::ZERO,
             yaw: 0.,
@@ -257,6 +260,15 @@ impl Hero {
             air: 0.,
         }
     }
+    pub fn spin(&self) -> f32 {
+        if self.role == Role::Knight && self.swing > 0. && self.stage >= 3 {
+            let t = (self.progress() * 1.3).clamp(0., 1.);
+            t * t * (3. - 2. * t) * TAU * if self.stage == 4 { 2. } else { 1. }
+        } else {
+            0.
+        }
+    }
+
     pub fn pose_yaw(&self) -> f32 {
         self.yaw + self.draw_turn
     }
@@ -1218,6 +1230,7 @@ impl Game {
             if input.movement == Vec3::ZERO
                 && !(input.attack || input.guard || input.jump || input.special || input.dash)
             {
+                self.hero.animate(dt, &self.climate);
                 return;
             }
             self.started = true;
@@ -1242,6 +1255,7 @@ impl Game {
             self.advance_spirits(dt);
         }
         self.enemies_step(dt);
+        self.hero.animate(dt, &self.climate);
         self.track_swing();
         if self.hero.hp <= 0. {
             self.mode = Mode::Defeat;

@@ -11,6 +11,9 @@ struct Camera {
     sparks:array<LocalLight,4>,
     warnings:array<Warning,4>,
     preview:vec4f,
+    skin:array<mat4x4f,6>,
+    ends:array<mat4x4f,4>,
+    legs:array<vec4f,4>,
 }
 @group(0) @binding(0) var<uniform> cam: Camera;
 fn display(rgb:vec3f)->vec3f {

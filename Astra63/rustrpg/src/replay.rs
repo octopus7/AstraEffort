@@ -118,6 +118,7 @@ pub fn benchmark(csv: &std::path::Path, width: u32) {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Recording {
     Battle,
+    Motion,
     Combat,
     Elf,
     Sky,
@@ -129,6 +130,7 @@ impl Recording {
         match self {
             Self::Battle => "playthrough.mp4",
             Self::Combat => "combat.mp4",
+            Self::Motion => "motion.mp4",
             Self::Sky => "weather.mp4",
             Self::Elf => "elf.mp4",
             Self::WeatherBattle => "weather-battle.mp4",
@@ -177,6 +179,98 @@ fn combat_take(g: &mut Game, tick: usize) -> Input {
         special: t == 762,
         ..Input::default()
     }
+}
+
+// Eight four-second shots. Camera and controller both use integer ticks
+// so two builds can be compared frame-for-frame without a saved run.
+const MOTION_TAKE: usize = 4 * 120;
+const MOTION_VIEWS: [(f32, f32); 8] = [
+    (2.42, 3.74),
+    (1.57, 4.18),
+    (0.53, 3.90),
+    (2.30, 4.55),
+    (-0.17, 3.84),
+    (-1.56, 4.12),
+    (2.22, 4.18),
+    (-2.77, 3.65),
+];
+
+fn motion_take(g: &mut Game, tick: usize) -> Input {
+    let take = tick / MOTION_TAKE;
+    let t = tick % MOTION_TAKE;
+    if t == 0 {
+        *g = Game::new(Vec::new());
+        g.hero.role = if take < 4 { Role::Knight } else { Role::Elf };
+        g.hero.p = at(0., 8.);
+        g.enemies.clear();
+        if take == 7 {
+            g.climate = crate::climate::Climate::preset(crate::climate::Weather::Cloudy, 15.3);
+        }
+    }
+    // Rehearsal without enemies, rewards or target-dependent hit stops.
+    g.clear_time = 0.;
+    let mut input = Input::default();
+    match take {
+        0 => {
+            input.movement = match t {
+                100..240 => Vec3::NEG_Z * 0.4,
+                240..385 => Vec3::NEG_Z,
+                _ => Vec3::ZERO,
+            }
+        }
+        1 => {
+            if (30..373).contains(&t) {
+                input.movement = Vec3::NEG_Z;
+            }
+            input.jump = t == 153;
+        }
+        2 => {
+            input.movement = match t {
+                25..128 => Vec3::NEG_Z,
+                128..246 => Vec3::X,
+                246..362 => Vec3::NEG_X,
+                _ => Vec3::ZERO,
+            };
+            input.dash = t == 298;
+        }
+        3 => {
+            input.guard = (15..76).contains(&t);
+            input.attack = (89..275).contains(&t);
+            input.special = t == 338;
+        }
+        4 => {
+            input.movement = match t {
+                26..143 => Vec3::X,
+                143..324 => Vec3::NEG_X,
+                324..414 => Vec3::X,
+                _ => Vec3::ZERO,
+            };
+            input.attack = (57..377).contains(&t);
+        }
+        5 => {
+            if (20..367).contains(&t) {
+                input.movement = Vec3::NEG_Z;
+            }
+            input.jump = t == 134;
+            input.attack = (135..317).contains(&t);
+        }
+        6 => {
+            input.guard = (20..85).contains(&t);
+            input.attack = (98..210).contains(&t);
+            input.special = t == 271;
+            if (110..324).contains(&t) {
+                input.movement = Vec3::Z;
+            }
+        }
+        _ => {
+            input.movement = match t {
+                144..220 => Vec3::X,
+                220..315 => Vec3::NEG_Z,
+                _ => Vec3::ZERO,
+            };
+        }
+    }
+    input
 }
 
 fn ffmpeg() -> std::process::Command {
@@ -247,6 +341,7 @@ pub fn record(dir: &std::path::Path, scene: Recording, width: u32) {
     let seconds = match scene {
         Recording::Sky => 60,
         Recording::Combat => 14,
+        Recording::Motion => MOTION_TAKE * MOTION_VIEWS.len() / 120,
         _ => 160,
     };
     for frame in 0..FPS * seconds {
@@ -284,8 +379,11 @@ pub fn record(dir: &std::path::Path, scene: Recording, width: u32) {
         }
         if matches!(g.mode, Mode::Play | Mode::Select) {
             for substep in 0..120 / FPS {
-                let input = if scene == Recording::Combat {
-                    combat_take(&mut g, frame * (120 / FPS) + substep)
+                let tick = frame * (120 / FPS) + substep;
+                let input = if scene == Recording::Motion {
+                    motion_take(&mut g, tick)
+                } else if scene == Recording::Combat {
+                    combat_take(&mut g, tick)
                 } else if weather_film || frame < intro + FPS {
                     Input::default()
                 } else {
@@ -308,13 +406,14 @@ pub fn record(dir: &std::path::Path, scene: Recording, width: u32) {
         synth.rain(g.climate.sky.y);
         let samples: [i16; 44100 / FPS] = std::array::from_fn(|_| synth.sample());
         audio_out.write_all(bytemuck::cast_slice(&samples)).unwrap();
-        renderer.draw(
-            &g,
-            false,
-            false,
-            weather_film,
-            Some(Capture::Video(&mut stream)),
-        );
+        let motion = scene == Recording::Motion;
+        let shot = if motion {
+            let (yaw, distance) = MOTION_VIEWS[frame * (120 / FPS) / MOTION_TAKE];
+            Capture::Motion(&mut stream, yaw, distance)
+        } else {
+            Capture::Video(&mut stream)
+        };
+        renderer.draw(&g, false, false, weather_film || motion, Some(shot));
     }
     drop(stream);
     drop(audio_out);
@@ -326,6 +425,8 @@ pub fn record(dir: &std::path::Path, scene: Recording, width: u32) {
     if scene == Recording::Combat {
         assert_eq!(g.hero.role, Role::Elf);
         assert!(g.kills > 0);
+    } else if scene == Recording::Motion {
+        assert!(g.mode == Mode::Play && g.hero.role == Role::Elf);
     } else if !weather_film {
         assert_eq!(g.mode, Mode::Victory);
         assert_eq!(g.kills, 28);
@@ -357,6 +458,60 @@ pub fn record(dir: &std::path::Path, scene: Recording, width: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn motion_reel_keeps_bones_connected_through_jumps_turns_and_attacks() {
+        let mut world = crate::world::World::new();
+        let mut g = Game::new(Vec::new());
+        let mut weight = 0_f32;
+        let mut bend = 0_f32;
+        let mut lag = 0_f32;
+        let mut jump_height = 0_f32;
+        let mut land = 0_f32;
+        let mut knee = f32::MAX;
+        for tick in 0..MOTION_TAKE * MOTION_VIEWS.len() {
+            let input = motion_take(&mut g, tick);
+            g.tick(input, STEP);
+            let pose = world.update(&g);
+            let model = &world.actors[if g.hero.role == Role::Elf { 4 } else { 0 }];
+            let belt = model["body"].pivot;
+            let head = model["head"].pivot;
+            let hips = (model["thigh_l"].pivot + model["thigh_r"].pivot) * 0.5;
+            for m in pose.skin {
+                assert!(m.is_finite() && (m.determinant() - 1.).abs() < 0.0001);
+            }
+            assert!(pose.ends.iter().all(|m| m.is_finite()));
+            assert!(pose.crystal.is_finite() && pose.feet.iter().all(|p| p.is_finite()));
+            let waist = pose.skin[0].transform_point3(hips);
+            let neck = pose.skin[3].transform_point3(head);
+            assert!(
+                (0.29..0.43).contains(&neck.distance(waist)),
+                "tick {tick} {:?}",
+                neck - waist
+            );
+            for &[hip, joint] in pose.legs.as_chunks::<2>().0 {
+                let d = hip.distance(joint);
+                assert!((0.33..0.37).contains(&d));
+                let depth = hip.y - joint.y;
+                knee = knee.min(depth);
+            }
+            let m = &g.hero.motion;
+            if !g.started {
+                weight = weight.max(planar(waist - g.hero.p).length());
+            }
+            jump_height = jump_height.max(g.hero.air);
+            land = land.max(m.compression);
+            lag = lag.max(m.tails[0].tip.angle.length());
+            let top = pose.skin[2].transform_point3(belt);
+            bend = bend.max(top.distance(pose.skin[0].transform_point3(belt)));
+        }
+        eprintln!(
+            "Idle transfer {weight:.3} m, spine {bend:.3} m, jump {jump_height:.2} m, landing {land:.2}, cloth {lag:.3} rad, minimum knee drop {knee:.3} m"
+        );
+        assert!(weight > 0.025 && bend > 0.01 && jump_height > 1.);
+        assert!(land > 0.3 && lag > 0.1 && lag <= 0.65);
+        assert!(knee > 0.05, "raised knee passed the belt during recovery");
+    }
+
     #[test]
     fn combat_take_includes_finishers_and_moving_shots() {
         let mut g = Game::new(crate::world::World::new().trees);

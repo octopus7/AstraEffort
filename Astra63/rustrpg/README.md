@@ -71,6 +71,7 @@ Windows에서 `dist\Azureleaf.exe`를 더블 클릭한다. 처음 실행하면 W
 - 공격을 받기 직전 0.29초 안에 방어를 시작하면 피해 없이 반격한다. 방어를 계속 유지하면 받는 피해가 약 17%로 줄어든다. 바닥의 붉은 부채꼴은 적의 공격 범위다. 거인이 던지는 바위의 낙하 지점에는 붉은 원이 나타난다.
 - 쓰러진 적이 남긴 파란 결정은 자동으로 모이며 하나에 체력을 3 회복한다. 첫 두 전투를 마치면 용기, 생명, 바람 중 하나를 골라 공격력, 최대 체력, 동작 속도와 기술 재사용 시간을 강화한다.
 - 한 판 안에서만 레벨과 축복을 유지한다. 언어 선택만 저장하며 진행 상황은 게임을 종료할 때 초기화된다. 캐릭터의 눈 깜박임과 달릴 때의 발 디딤, 옷자락의 바람 반응은 게임 안에서 계산한다.
+- 두 캐릭터 모두 골반과 허리, 가슴, 목, 양쪽 어깨가 따로 움직인다. 가속과 정지, 방향 전환, 착지 때 체중이 이동하고 머리카락과 옷자락이 뒤따라 흔들린다. 선택 화면의 기술 시연과 전투에 같은 관절 계산을 사용한다.
 
 ## 소스에서 실행하기
 
@@ -101,6 +102,7 @@ cargo run --locked -- --capture target/captures
 cargo run --locked -- --capture target/heroes portrait_knight portrait_elf select_knight_en select_elf_ko select_elf_ja zoom_elf_ko demo_knight_attack_32_ko demo_elf_skill_112_ko arrow_side volley_draw_ko volley_ko
 cargo run --release --locked -- --elf-film target/elf-film-01 1600
 cargo run --release --locked -- --combat-film target/combat-film-01 1600
+cargo run --release --locked -- --motion-film target/motion-film-01 1600
 cargo run --locked -- --capture target/sky settings midday_sky sunset_sky night_sky rain_sky snow_sky mist_sky
 cargo run --locked -- --record target/recording-01 1920
 cargo run --locked -- --weather-film target/recording-02 1920
@@ -115,6 +117,7 @@ cargo test --locked capture::natural_day -- --ignored --nocapture
 - `--capture`는 실제 장면을 1600×900 PNG로 기록한다. 폴더명 뒤에 [캡처 장면 이름](src/capture.rs)을 나열하면 해당 장면만 저장한다. 언어별 화면은 장면 이름에 `_en`, `_ko`, `_ja`를 붙인다. 두 초상은 전용 카메라로 384×384 크기로 직접 캡처한다. 재생성 방법은 [캐릭터 모델 문서](tools/hero/README.md)를 참고한다.
 - `--record`는 자동 전투를 `playthrough.mp4`에 녹화한다. `--weather-film`은 전투 전 하늘의 하루를 60초짜리 `weather.mp4`로, `--weather-battle`은 F5를 적용한 전투를 `weather-battle.mp4`로 녹화한다. `--elf-film`은 기사의 4연타, 엘프의 확대·회전·방어·일제 사격 시연과 엘프 궁수의 세 전투를 `elf.mp4`에 녹화한다.
 - `--combat-film`은 기사 연타 6초와 궁수 이동 사격 8초를 같은 시작 지점에서 녹화해 `combat.mp4`로 저장한다. 반복 실행하면 같은 조작을 재현할 수 있다.
+- `--motion-film`은 기사와 궁수의 동작을 4초씩 8장면으로 나눠 `motion.mp4`에 녹화한다. 이동과 급정지, 점프와 착지, 급회전, 방어와 공격을 정면 사선, 측면, 뒤쪽에서 확인할 수 있다. 적과 화면 표시를 숨기고 [장면별 입력과 카메라](src/replay.rs)를 고정해 두 빌드의 같은 프레임을 비교할 수 있다.
 - 모든 녹화에는 PATH에서 찾을 수 있는 FFmpeg와 새 출력 폴더가 필요하다. 60fps, 16대 9 비율이며 가로 크기는 640~3840 사이의 32의 배수다. 생략하면 1280×720을 사용한다.
 - `--benchmark`는 창과 수직 동기화 없이 60프레임을 예열한 뒤 자동 전투를 실행한다. 30프레임마다 GPU 작업이 끝나기를 기다리고 프레임당 평균 처리 시간을 새 CSV에 쓴다. 화면에 표시되는 실제 FPS와는 다르다.
 - `capture::sky_resizes`는 최소화에 해당하는 크기를 거쳐 여섯 가지 해상도로 전환하고 `target/sky-resizes`에 하늘 설정과 전투 화면을 기록한다.
