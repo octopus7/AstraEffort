@@ -247,7 +247,7 @@ pub fn build(m: &mut Mesh) {
         }
         values
     }
-    let xs = ticks(&[
+    let mut xs = ticks(&[
         (-94., 0),
         (-25., 34),
         (-12., 42),
@@ -255,7 +255,7 @@ pub fn build(m: &mut Mesh) {
         (24., 42),
         (94., 34),
     ]);
-    let zs = ticks(&[
+    let mut zs = ticks(&[
         (-98., 0),
         (-28., 42),
         (-6., 81),
@@ -263,6 +263,12 @@ pub fn build(m: &mut Mesh) {
         (14., 27),
         (90., 46),
     ]);
+    xs.retain(|x| *x < 3.28 || *x > 7.38);
+    xs.extend((0..=164).map(|i| 3.28 + 0.025 * i as f32));
+    xs.sort_by(f32::total_cmp);
+    zs.retain(|z| *z < -11.46 || *z > -9.45);
+    zs.extend((0..=87).map(|i| -11.46 + 0.023 * i as f32));
+    zs.sort_by(f32::total_cmp);
     let row = |z: f32| {
         xs.iter()
             .map(|&x| {

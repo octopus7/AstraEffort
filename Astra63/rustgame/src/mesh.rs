@@ -30,6 +30,8 @@ pub enum Mat {
     Cloth,
     Hair,
     Puddle,
+    Apple,
+    Gingham,
 }
 
 pub fn rgb(hex: u32) -> Vec3 {

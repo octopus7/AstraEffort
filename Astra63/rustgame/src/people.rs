@@ -4,6 +4,8 @@ use crate::{mesh::*, terrain};
 use glam::*;
 use std::f32::consts::{PI, TAU};
 
+mod avatar;
+pub use avatar::Avatar;
 mod clothes;
 mod footing;
 mod heads;
@@ -24,6 +26,13 @@ pub const ROLES: [Role; 3] = [Role::Herbalist, Role::Carrier, Role::Farmer];
 impl Role {
     pub fn name(self) -> &'static str {
         ["herbalist", "carrier", "farmer"][self as usize]
+    }
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Herbalist => "Herbalist",
+            Self::Carrier => "Water Carrier",
+            Self::Farmer => "Farmer",
+        }
     }
     fn size(self) -> f32 {
         [0.961, 1.047, 0.994][self as usize]
@@ -91,12 +100,16 @@ pub fn model(role: Role, offset: usize) -> Mesh {
 
 pub struct Village {
     routes: [walk::Route; 3],
+    ground: footing::Surface,
+    map: avatar::Map,
 }
 impl Village {
     pub fn new(land: &Mesh) -> Self {
         let ground = footing::Surface::new(land);
         Self {
             routes: ROLES.map(|role| walk::Route::plan(role, &ground)),
+            map: avatar::Map::new(land, &ground),
+            ground,
         }
     }
     pub fn offset(first: usize, role: Role) -> usize {

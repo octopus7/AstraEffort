@@ -1,4 +1,9 @@
-use crate::{camera::Camera, mesh::*, palette, people, trees::Forest};
+use crate::{
+    cinema::{Cast, Shot},
+    mesh::*,
+    palette, people,
+    trees::Forest,
+};
 use glam::*;
 use wgpu::{util::DeviceExt, *};
 mod skylight;
@@ -20,6 +25,7 @@ struct Params {
     viewport: Vec4,
     flues: [Vec4; 4],
     steps: [Vec4; crate::street::IMPACTS],
+    orchard: Vec4,
 }
 struct Layer {
     tex: Texture,
@@ -128,7 +134,15 @@ fn pipeline(
     });
     Pass { pipe, group }
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Group {
+    Land,
+    Villager,
+    Birds,
+    Fruit,
+}
 struct Batch {
+    group: Group,
     buffer: Buffer,
     count: u32,
     center: Vec3,
@@ -174,6 +188,7 @@ fn batches(device: &Device, mesh: Mesh) -> Vec<Batch> {
                 center: (hi + lo) * 0.5,
                 extent: (hi - lo) * 0.5 + pad,
                 actor: None,
+                group: Group::Land,
             });
         }
     }
@@ -360,6 +375,7 @@ impl Renderer {
                     center: Vec3::Y * 0.88,
                     extent: vec3(1.08, 1.24, 1.08),
                     actor: Some(offset),
+                    group: Group::Villager,
                 });
             }
             let mut birds = Mesh::default();
@@ -377,6 +393,24 @@ impl Renderer {
                 center: Vec3::ZERO,
                 extent: Vec3::splat(18.),
                 actor: Some(first_bird),
+                group: Group::Birds,
+            });
+            let apple_index = first_bird + crate::swallows::JOINTS;
+            let mut fruit = Mesh::default();
+            crate::orchard::hero(&mut fruit, apple_index);
+            crate::orchard::crate_and_fruit(&mut fruit);
+            fruit.finish_range(0);
+            solid.push(Batch {
+                buffer: d.create_buffer_init(&util::BufferInitDescriptor {
+                    label: Some("Apple and harvest crate"),
+                    contents: bytemuck::cast_slice(&fruit.vertices),
+                    usage: BufferUsages::VERTEX,
+                }),
+                count: fruit.vertices.len() as u32,
+                center: Vec3::ZERO,
+                extent: Vec3::splat(3.5),
+                actor: Some(apple_index),
+                group: Group::Fruit,
             });
         }
         let water = batches(&d, surface);
@@ -413,17 +447,36 @@ impl Renderer {
         &self,
         encoder: &mut CommandEncoder,
         view: &TextureView,
-        camera: Camera,
-        time: f32,
+        shot: Shot<'_>,
         mode: u32,
         aspect: f32,
     ) -> u32 {
+        let Shot {
+            camera,
+            time: animation,
+            cast,
+        } = shot;
+        let orchard = matches!(cast, Cast::Orchard);
+        let time = if orchard && animation < 0. {
+            animation + 30.
+        } else {
+            animation
+        };
+        let close = orchard && (2.5..17.5).contains(&animation);
+        let plane = if close { crate::orchard::level() } else { 0. };
         let vp = camera.vp(aspect);
         let sun = vec3(0.255, 0.957, 0.796).normalize();
-        let origin = vec3(0., 1.9, -7.3);
-        let light = glam::camera::rh::proj::directx::orthographic(-21., 21., -21., 21., 1., 93.)
-            * glam::camera::rh::view::look_at_mat4(origin + sun * 43., origin, Vec3::Y);
-        let mirror = vp * Mat4::from_scale(vec3(1., -1., 1.));
+        let origin = if close {
+            vec3(5.4, 1.75, -10.59)
+        } else {
+            vec3(0., 1.9, -7.3)
+        };
+        let width = if close { 7.25 } else { 21. };
+        let light =
+            glam::camera::rh::proj::directx::orthographic(-width, width, -width, width, 1., 93.)
+                * glam::camera::rh::view::look_at_mat4(origin + sun * 43., origin, Vec3::Y);
+        let mirror =
+            vp * Mat4::from_translation(Vec3::Y * 2. * plane) * Mat4::from_scale(vec3(1., -1., 1.));
         let p = Params {
             vp,
             inv: vp.inverse(),
@@ -438,17 +491,37 @@ impl Renderer {
                 if self.srgb { 1. } else { 0. },
             ),
             flues: crate::street::chimneys(),
-            steps: self
-                .people
-                .as_ref()
-                .map_or([Vec4::ZERO; crate::street::IMPACTS], |v| v.impacts(time)),
+            steps: match cast {
+                Cast::Landscape => [Vec4::ZERO; crate::street::IMPACTS],
+                Cast::Orchard => crate::orchard::impacts(animation),
+                Cast::Playing(hero) => hero.impacts(time),
+                Cast::Residents => self
+                    .people
+                    .as_ref()
+                    .map_or([Vec4::ZERO; crate::street::IMPACTS], |v| v.impacts(time)),
+            },
+            orchard: vec4(orchard as u8 as f32, plane, 0., 0.),
             viewport: vec4(self.size.width as f32, self.size.height as f32, 0.075, 180.),
         };
         self.q.write_buffer(&self.params, 0, bytemuck::bytes_of(&p));
         let mut pose = self.forest.pose(time);
         if let Some(people) = &self.people {
-            people.animate(time, &mut pose);
-            crate::swallows::animate(time, &mut pose);
+            match cast {
+                Cast::Orchard => {
+                    pose.resize(pose.len() + people::JOINTS, Mat4::IDENTITY);
+                    crate::swallows::apple_pose(animation, &mut pose);
+                    pose.push(crate::orchard::transform(animation));
+                }
+                Cast::Landscape => {}
+                Cast::Residents | Cast::Playing(_) => {
+                    if let Cast::Playing(hero) = cast {
+                        hero.animate(people, time, &mut pose);
+                    } else {
+                        people.animate(time, &mut pose);
+                    }
+                    crate::swallows::animate(time, &mut pose);
+                }
+            }
         }
         assert!(pose.len() <= 4096);
         self.q
@@ -492,6 +565,11 @@ impl Renderer {
             out.set_pipeline(&pass.pipe);
             out.set_bind_group(0, &pass.group, &[]);
             if depth.is_none() {
+                let w = view.texture().width() as f32;
+                let h = view.texture().height() as f32;
+                let width = w.min(h * aspect);
+                let height = h.min(w / aspect);
+                out.set_viewport((w - width) * 0.5, (h - height) * 0.5, width, height, 0., 1.);
                 out.draw(0..3, 0..1);
                 return 1;
             }
@@ -501,6 +579,15 @@ impl Renderer {
             }
             let mut count = 0;
             for b in meshes {
+                let visible = match b.group {
+                    Group::Land => true,
+                    Group::Fruit => orchard,
+                    Group::Villager => matches!(cast, Cast::Residents | Cast::Playing(_)),
+                    Group::Birds => !matches!(cast, Cast::Landscape),
+                };
+                if !visible {
+                    continue;
+                }
                 let center = b
                     .actor
                     .map_or(b.center, |i| pose[i].transform_point3(b.center));

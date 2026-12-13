@@ -34,6 +34,9 @@ pub(super) struct State {
     pub ahead: f32,
     pub hip_limit: f32,
     pub step: f32,
+    // Half the stance interval in steps, plus real time between footfalls.
+    pub half_stance: f32,
+    pub step_seconds: f32,
     pub pace: f32,
     pub moving: f32,
     pub task: f32,
@@ -320,6 +323,7 @@ impl Route {
         path
     }
     const SAMPLES: usize = 30;
+    const HALF_STANCE: f32 = 0.57;
     // Sweep the shoe across the actual triangulated surface during its swing.
     // Approach a raised stone over several samples instead of popping on impact.
     fn anticipate_obstacles(&self, field: &Surface) -> Vec<Vec2> {
@@ -361,19 +365,27 @@ impl Route {
             let j = i % n;
             cap[j] = cap[j].min(cap[(j + 1) % n] + dt * 0.84);
         }
-        (0..n)
-            .map(|j| {
-                let average: f32 = (0..9)
-                    .map(|a| cap[(j + n + a - 4) % n] * (5. - (a as f32 - 4.).abs()))
-                    .sum();
-                (average / 25.).min(cap[j] + 0.001)
-            })
-            .collect()
+        // Spread the lowering over the approach to contact. Clipping an
+        // average back to every local minimum would keep the sharpest dips.
+        for _ in 0..2 {
+            let smooth: Vec<_> = (0..n)
+                .map(|j| {
+                    let avg = (0..11)
+                        .map(|a| cap[(j + n + a - 5) % n] * (6. - (a as f32 - 5.).abs()))
+                        .sum::<f32>()
+                        / 36.;
+                    let d = avg - cap[j];
+                    cap[j] + 0.5 * (d - (d * d + 0.000064).sqrt())
+                })
+                .collect();
+            cap = smooth;
+        }
+        cap
     }
     // Heel contact is exactly 0.57 beats before mid stance. Encode age with
     // a sign for dry soil (-), shallow water (+), or no emission (0).
     pub fn impacts(&self, t: f32, out: &mut [Vec4]) {
-        let beat = t / self.seconds + self.start + 0.57;
+        let beat = t / self.seconds + self.start + Self::HALF_STANCE;
         let get = |i: i32| self.contacts[i.rem_euclid(self.contacts.len() as i32) as usize];
         for (j, slot) in out.iter_mut().enumerate() {
             let age = (beat - beat.floor() + j as f32) * self.seconds;
@@ -414,18 +426,18 @@ impl Route {
         let movement = pace.max((wrap(yaw - yaw_at(-1)).abs() + ahead.abs()) * 0.4);
         let mut feet = [b.foot, c.foot];
         // A short double-support interval spans the transfer of body weight.
-        if r > 0.57 {
-            feet[0] = b.foot.stride(d.foot, (r - 0.57) / 0.86, self.scale);
+        let h = Self::HALF_STANCE;
+        let swing = 2. * (1. - h);
+        if r > h {
+            feet[0] = b.foot.stride(d.foot, (r - h) / swing, self.scale, 0.);
         }
-        if r < 0.43 {
-            feet[1] = a.foot.stride(c.foot, (r + 0.43) / 0.86, self.scale);
+        if r < 1. - h {
+            feet[1] = a
+                .foot
+                .stride(c.foot, (r + (1. - h)) / swing, self.scale, 0.);
         }
-        // A trailing heel lifts around the ball of the foot before toe-off.
-        let lift = smooth(0.22, 0.58, r) * smooth(0.91, 0.58, r) * pace.min(1.) * 0.29;
-        let toe = vec3(0., -0.09, 0.151) * self.scale;
-        let pivot = feet[0].at + feet[0].rot * toe;
-        feet[0].rot *= Quat::from_rotation_x(lift);
-        feet[0].at = pivot - feet[0].rot * toe;
+        feet[0].roll(r, pace.min(1.), self.scale);
+        feet[1].roll(r - 1., pace.min(1.), self.scale);
         if i % 2 == 1 {
             feet.swap(0, 1);
         }
@@ -453,6 +465,8 @@ impl Route {
             yaw,
             ahead,
             step: u * PI,
+            half_stance: h,
+            step_seconds: self.seconds,
             pace,
             moving: movement,
             task: b.mark.task.lerp(c.mark.task, smooth(0., 1., r)),

@@ -348,7 +348,20 @@ fn angle(a: f32, b: f32, t: f32) -> f32 {
     a + ((b - a + PI).rem_euclid(TAU) - PI) * t
 }
 
-fn pose(time: f32, i: usize) -> [Mat4; COUNT] {
+struct Flight {
+    dt: f32,
+    left: f32,
+    u: f32,
+    p: Vec3,
+    dir: Vec3,
+    in_air: f32,
+    spread: f32,
+    yaw: f32,
+    bank: f32,
+    peck: f32,
+    slope: Vec2,
+}
+fn routine(time: f32, i: usize) -> Flight {
     let clock = (time - 0.48 * i as f32).rem_euclid(27.);
     let leg = if clock < 11. {
         0
@@ -375,18 +388,134 @@ fn pose(time: f32, i: usize) -> [Mat4; COUNT] {
         .normalize_or_zero()
         .cross((after - p).normalize_or_zero());
     let bank = -in_air * (curve.y * 3.6).clamp(-0.62, 0.62);
+    let stop = if t < 0.5 { leg } else { (leg + 1) % 3 };
+    let slope = SLOPES[stop][i] * (1. - in_air);
+
+    Flight {
+        dt,
+        left,
+        u,
+        p,
+        dir,
+        in_air,
+        spread,
+        yaw,
+        bank,
+        peck: 0.,
+        slope,
+    }
+}
+pub fn incoming(t: f32) -> Vec3 {
+    let r = ((t + 0.98) / 4.24).clamp(0., 1.);
+    let u = r + 0.75 * r.powi(4) * (1. - r);
+    let a = vec3(-8., 5.51, 5.61);
+    let b = vec3(-3.8, 5.12, -5.55);
+    let c = vec3(3.75, 4.77, -8.47);
+    let d = crate::orchard::world(2.055, crate::orchard::RAIL, 0.112);
+    let v = 1. - u;
+    a * v * v * v + 3. * b * u * v * v + 3. * c * u * u * v + d * u * u * u
+}
+
+fn apple_flight(time: f32) -> Flight {
+    use crate::orchard::{RAIL, bell, road, world};
+    let approach = time < 4.46;
+    let (dt, left, u) = if approach {
+        (time + 1., 3.26 - time, (time / 3.26).clamp(0., 1.))
+    } else {
+        (
+            time - 12.78,
+            14.67 - time,
+            ((time - 12.78) / 1.89).clamp(0., 1.),
+        )
+    };
+    let t = 0.36 * u + 0.64 * smooth(0., 1., u);
+    let flight = |x: f32| {
+        let x = x.clamp(0., 1.);
+        let a = world(2.055, RAIL, 0.112);
+        let b = world(0.594, road(0.594, -0.447), -0.447);
+        a.lerp(b, x) + vec3(-0.05, 0.46, -0.38) * (PI * x).sin()
+    };
+    let p = if approach { incoming(time) } else { flight(t) };
+    let dir = if approach {
+        (incoming((time + 0.01).min(3.26)) - incoming(time.min(3.26) - 0.011)).normalize()
+    } else {
+        (flight(t + 0.02) - flight(t - 0.02)).normalize()
+    };
+    let in_air = smooth(0., 0.18, dt) * smooth(0., 0.17, left);
+    let spread = smooth(-0.074, 0.106, dt) * smooth(-0.09, 0.16, left);
+    let curvature = dir.x.atan2(dir.z);
+    let yaw = angle(
+        -1.095 - 0.267 * smooth(4.93, 5.26, time),
+        curvature,
+        smooth(-0.24, 0.14, dt),
+    );
+    let yaw = if approach {
+        angle(-1.095, curvature, smooth(-0.09, 0.42, left))
+    } else {
+        angle(-0.757, yaw, smooth(-0.16, 0.22, left))
+    };
+    let bank = in_air
+        * (if approach {
+            -0.28 * (time * 2.09).cos()
+        } else {
+            0.18 * (PI * t).sin()
+        });
+    let peck = bell(time, 5.34, 0.095) + 1.13 * bell(time, 6.25, 0.084);
+
+    Flight {
+        dt,
+        left,
+        u,
+        p,
+        dir,
+        in_air,
+        spread,
+        yaw,
+        bank,
+        peck,
+        slope: Vec2::ZERO,
+    }
+}
+pub const JOINTS: usize = 2 * COUNT;
+pub fn apple_pose(time: f32, palette: &mut Vec<Mat4>) {
+    let hidden = Mat4::from_translation(Vec3::NEG_Y * 60.);
+    if time >= 0. {
+        palette.extend_from_slice(&pose(time, 0, true));
+    } else {
+        palette.extend([hidden; COUNT]);
+    }
+    palette.extend([hidden; COUNT]);
+}
+fn pose(time: f32, i: usize, apple: bool) -> [Mat4; COUNT] {
+    let Flight {
+        dt,
+        left,
+        u,
+        p,
+        dir,
+        in_air,
+        spread,
+        yaw,
+        bank,
+        peck,
+        slope,
+    } = if apple {
+        apple_flight(time)
+    } else {
+        routine(time, i)
+    };
     let phase = time + 1.93 * i as f32;
-    let beat = TAU * 6.42 * phase + 0.37 * (phase * 8.3).sin();
+    let beat = TAU * if apple { 5.76 } else { 6.42 } * phase + 0.37 * (phase * 8.3).sin();
     let glide = smooth(0.26, 0.36, u) * smooth(0.63, 0.53, u);
     let flap = (1. - 0.94 * glide) * smooth(0.07, 0.26, dt) * smooth(0.08, 0.29, left);
     let breath = 0.0022 * (phase * 5.63).sin();
     let rise = breath * (1. - in_air) + 0.009 * flap * beat.cos()
         - 0.010 * (-((dt + 0.10) / 0.083).powi(2)).exp()
         - 0.005 * (-((left + 0.045) / 0.077).powi(2)).exp();
-    let pitch = (-0.29 + breath * 4.).lerp(-dir.y.asin() * 0.72, in_air)
+    let pitch = peck * 0.264 + (-0.29 + breath * 4.).lerp(-dir.y.asin() * 0.72, in_air)
         - 0.22 * smooth(0.38, 0.11, left) * smooth(-0.04, 0.1, left);
-    let size = SIZE[i];
-    let pivot = p + Vec3::Y * (size * (FEET + rise));
+    let size = if apple { 1.46 } else { SIZE[i] };
+    let pivot = p + Vec3::Y * (size * (FEET + rise)) + vec3(-0.022, -0.004, 0.003) * peck;
     let q = Quat::from_rotation_y(yaw) * Quat::from_rotation_x(pitch) * Quat::from_rotation_z(bank);
     let body = Mat4::from_scale_rotation_translation(Vec3::splat(size), q, pivot);
     let mut pose = [body; COUNT];
@@ -394,9 +523,28 @@ fn pose(time: f32, i: usize) -> [Mat4; COUNT] {
     // Quizzical head cocks, quick glances and a pair of tiny chirps.
     let idle = 1. - spread;
     let scan = idle * ((phase * PI).sin() + 0.4 * (phase * 6.75).cos());
-    let look = 0.73 * (scan * 2.6).tanh();
-    let chirp = idle * smooth(0.66, 0.94, (phase * 2.56).cos()) * (phase * 19.).sin().powi(4);
-    let nod = idle * (0.28 + 0.11 * (phase * 4.67).cos() - 0.21 * chirp) + in_air * 0.18 * dir.y;
+    let (look, chirp, nod) = if apple {
+        let look = (0.453 * (scan * 2.6).tanh() * (1. - smooth(4.77, 5.27, time)) + 0.087 * scan)
+            * (1. - peck)
+            + 0.37 * crate::orchard::bell(time, 16.11, 0.28);
+        let chirp = idle
+            * (crate::orchard::bell(time, 3.74, 0.08)
+                + crate::orchard::bell(time, 3.96, 0.08)
+                + crate::orchard::bell(time, 15.74, 0.09)
+                + crate::orchard::bell(time, 16.07, 0.12));
+        let nod = idle
+            * (0.22 + 0.077 * (phase * 4.67).cos() - 0.16 * chirp
+                + 0.272 * peck
+                + 0.45 * smooth(6.49, 7.4, time) * smooth(12.22, 11.8, time))
+            + in_air * 0.18 * dir.y;
+        (look, chirp, nod)
+    } else {
+        let look = 0.73 * (scan * 2.6).tanh();
+        let chirp = idle * smooth(0.66, 0.94, (phase * 2.56).cos()) * (phase * 19.).sin().powi(4);
+        let nod =
+            idle * (0.28 + 0.11 * (phase * 4.67).cos() - 0.21 * chirp) + in_air * 0.18 * dir.y;
+        (look, chirp, nod)
+    };
     let neck = vec3(0., 0.013, 0.028);
     let swivel = |p: Vec3, r: Quat| {
         Mat4::from_translation(p) * Mat4::from_quat(r) * Mat4::from_translation(-p)
@@ -407,8 +555,6 @@ fn pose(time: f32, i: usize) -> [Mat4; COUNT] {
     pose[Head as usize] = body * swivel(neck, gaze);
     pose[Bill as usize] =
         pose[Head as usize] * swivel(vec3(0., 0.020, 0.074), Quat::from_rotation_x(0.46 * chirp));
-    let stop = if t < 0.5 { leg } else { (leg + 1) % 3 };
-    let slope = SLOPES[stop][i] * (1. - in_air);
     let normal = vec3(-slope.x, 1., -slope.y).normalize();
     let legs = Quat::from_rotation_arc(Vec3::Y, normal)
         * Quat::from_rotation_y(yaw)
@@ -452,7 +598,7 @@ fn pose(time: f32, i: usize) -> [Mat4; COUNT] {
 
 pub fn animate(time: f32, palette: &mut Vec<Mat4>) {
     for i in 0..2 {
-        palette.extend_from_slice(&pose(time, i));
+        palette.extend_from_slice(&pose(time, i, false));
     }
 }
 

@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 bytemuck = { version = "1.25", features = ["derive"] }
+fontdue = { version = "0.9.5", default-features = false, features = ["std"] }
 glam = { version = "0.33", features = ["bytemuck"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 pollster = "1"

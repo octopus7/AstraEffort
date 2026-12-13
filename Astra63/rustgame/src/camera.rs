@@ -2,6 +2,7 @@ use crate::mesh::smooth;
 use glam::*;
 
 pub const DURATION: f32 = 45.0;
+#[cfg(test)]
 pub const FRAMES: u32 = 2700;
 pub const SHOTS: [f32; 8] = [0., 5., 11., 18., 24., 31., 38., DURATION];
 pub const NAMES: [&str; 19] = [

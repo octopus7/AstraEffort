@@ -1,5 +1,5 @@
 //! Project soles onto the same triangles that are sent to the renderer.
-//! This index exists only while planning the motions at load time.
+//! Interactive footsteps and the scripted routes use the same index.
 use super::*;
 use std::collections::HashMap;
 
@@ -163,16 +163,56 @@ pub(super) struct Foot {
     pub rot: Quat,
 }
 impl Foot {
-    pub fn stride(self, next: Self, u: f32, scale: f32) -> Self {
+    pub fn blend(self, next: Self, t: f32) -> Self {
+        Self {
+            at: self.at.lerp(next.at, t),
+            rot: self.rot.slerp(next.rot, t),
+        }
+    }
+    fn envelope(t: f32) -> f32 {
+        smooth(0., 0.38, t) * smooth(1., 0.78, t)
+    }
+    // Estimate clearance at toe-off, then spread it over the swing so an
+    // edge in the road cannot push the knee up at the last instant.
+    pub fn clearance(self, next: Self, field: &Surface, scale: f32) -> f32 {
+        let mut rise = 0f32;
+        for i in 1..20 {
+            let t = i as f32 / 20.;
+            let mut f = self.stride(next, t, scale, 0.);
+            f.roll(0.5 + t, 1., scale);
+            rise = rise.max((-field.gap(f, scale) - 0.001) / Self::envelope(t));
+        }
+        rise.min(0.055 * scale)
+    }
+    pub fn stride(self, next: Self, u: f32, scale: f32, extra: f32) -> Self {
         let t = smooth(0., 1., u);
-        let wave = (PI * u).sin().powi(2);
+        let wave = (PI * (u + 0.24 * u * (1. - u))).sin().powi(2);
         let effort =
             (self.at.distance(next.at) * 2.6 + self.rot.angle_between(next.rot) * 0.94).min(1.);
-        let height = (0.099 * scale + 0.25 * (next.at.y - self.at.y).abs()) * effort;
-        let pitch = (0.30 * (TAU * u).sin() + 0.045) * effort * wave.sqrt();
-        Self {
-            at: self.at.lerp(next.at, t) + Vec3::Y * height * wave,
-            rot: self.rot.slerp(next.rot, t) * Quat::from_rotation_x(pitch),
-        }
+        let height = (0.091 * scale + 0.22 * (next.at.y - self.at.y).abs()) * effort;
+        let mut foot = self.blend(next, t);
+        foot.at.y += height * wave + extra * Self::envelope(u);
+        foot.rot *= Quat::from_rotation_x(0.14 * (TAU * u).sin() * effort * wave);
+        foot
+    }
+    // Roll around the heel on arrival and the ball of the boot on departure.
+    // The pivot stays at its world contact even while the ankle rises.
+    pub fn roll(&mut self, phase: f32, amount: f32, scale: f32) {
+        let phase = (phase + 1.).rem_euclid(2.) - 1.;
+        let (pivot, pitch) = if phase > 0. {
+            (
+                vec3(0., -0.075, 0.169),
+                0.39 * smooth(0.15, 0.62, phase) * smooth(1., 0.62, phase),
+            )
+        } else {
+            (
+                vec3(0., -0.09, -0.059),
+                -0.13 * smooth(-0.98, -0.49, phase) * smooth(-0.22, -0.49, phase),
+            )
+        };
+        let offset = pivot * scale;
+        let contact = self.at + self.rot * offset;
+        self.rot *= Quat::from_rotation_x(pitch * amount);
+        self.at = contact - self.rot * offset;
     }
 }

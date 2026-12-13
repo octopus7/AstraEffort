@@ -76,13 +76,22 @@ fn grade(p: Vec2, y: f32) -> f32 {
 }
 pub fn surface(p: Vec2, altitude: f32) -> f32 {
     let altitude = grade(p, altitude);
+    let pt = crate::orchard::local(p);
+    let deck = smooth(1.22, 1.73, pt.x)
+        * smooth(2.99, 2.56, pt.x)
+        * smooth(0.81, 0.38, (pt.y + 0.11).abs());
+    let altitude = altitude.lerp(1.783, deck);
     for pond in pools() {
         if !pond.near(p) {
             continue;
         }
         let r = pond.radius(p);
         if r < 2.18 {
-            let basin = pond.y - 0.024 + 0.039 * smooth(0.52, 1.24, r);
+            let basin = if pond.center.x > 4. {
+                pond.y - 0.051 + 0.066 * smooth(0.53, 1.135, r)
+            } else {
+                pond.y - 0.024 + 0.039 * smooth(0.52, 1.24, r)
+            };
             return basin.lerp(altitude, smooth(1.15, 2.18, r));
         }
     }

@@ -252,6 +252,10 @@ pub fn paving(m: &mut Mesh, rng: &mut Rng, study: bool) {
         let x = rng.range(-10., 11.2);
         let z = rng.range(-17., 6.7);
         let q = vec2(x, z);
+        let lane = crate::orchard::local(q);
+        if lane.x > -0.05 && lane.x < 2.75 && (lane.y - 0.09).abs() < 0.235 {
+            continue;
+        }
         if q.distance(WELL) < 2.54 || clearance(x, z) < 0.23 {
             continue;
         }

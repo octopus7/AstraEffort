@@ -4,36 +4,87 @@
 
 [Morning Rounds · the residents](docs/media/morning-rounds.mp4) · [Original village film](docs/media/where-the-rill-bends.mp4) · [Compare the scenes](docs/compare.html) · [Inspect the models](docs/screens/overview/architecture.png)
 
-[English report](docs/REPORT.md) · [한국어 보고서](docs/REPORT_ko.md) · [日本語レポート](docs/REPORT_ja.md) · [Prompt history](docs/PROMPTS.md)
+[English report](docs/REPORT.md) · [Korean report](docs/REPORT_ko.md) · [Japanese report](docs/REPORT_ja.md) · [Prompt history](docs/PROMPTS.md)
 
-![Three residents passing the well in the Windows game](docs/screens/residents/well.png)
+![The opening menu over the live village](docs/screens/playable/title.jpg)
 
-Press **N** to watch the 45-second *Morning Rounds*. Follow the three residents with **R**, or press **W** to watch their paths meet at the well. [See the costume study](docs/design/villagers/README.md) and [the residents in motion](docs/REPORT.md#residents). The [south panorama](docs/screens/overview/village.png) and the original film preserve the earlier village.
+**Start** lets you explore the village as the Herbalist, Water Carrier or Farmer. **Cinematics** opens six films and their 56 individual shots. The film frames contain captures from the same renderer that plays each sequence.
 
 ## Run
 
-From the project directory on Windows, with the Rust MSVC toolchain installed, run the following commands in PowerShell. The game embeds its source paintings, shader and both WAV masters. The compiled player can run separately from the source directory.
+Build with the Rust MSVC toolchain from this directory on Windows.
 
 ```powershell
 cargo build --locked --release
 .\target\release\rustgame.exe
 ```
 
-The renderer selects a high-performance Vulkan or DirectX 12 adapter. The delivery was tested on an RTX 4060 with Vulkan. The game is a camera-controlled environment study. Its paths have no player collision or quest logic.
+The executable embeds the paintings, shaders, gallery stills and WAV masters. It uses installed Windows fonts and selects a high-performance Vulkan or DirectX 12 adapter. Playback runs in real time without the exported movies. The Windows build was tested with an RTX 4060 on Vulkan.
+
+Click a card or use the arrow keys and **Enter**. **Esc** goes back one level and quits from the opening menu. **M** toggles sound. **F11** toggles borderless fullscreen.
+
+## Explore
+
+| [Choose a villager](docs/screens/playable/cast.jpg) | [Walk into the village](docs/screens/playable/walk.jpg) |
+| --- | --- |
+| ![Three portrait cards](docs/screens/playable/cast.jpg) | ![The Herbalist on the bridge](docs/screens/playable/walk.jpg) |
+
+Each walk starts on the bridge facing the square. You take over one resident while the other two continue their errands. They pause if you stand in the way. Follow the dirt roads for dusty footsteps, try stepping into a puddle, or cross the bridge toward the ruined arch. This is free exploration with no quest or save system.
+
+| Input | Action |
+| --- | --- |
+| WASD or arrow keys | Move relative to the camera |
+| Hold Shift | Run |
+| Drag either mouse button · wheel | Orbit the player · zoom |
+| R | Center the camera behind the villager |
+| F1 · F2 | Toggle hints · open photo mode |
+| Esc or Space | [Pause](docs/screens/playable/pause.jpg), resume, change villager, use photo mode or go to the main menu |
+
+Changing villagers starts a new walk. Backing out of the selection screen keeps the current walk.
+
+## Cinematics
+
+![All six films in the gallery](docs/screens/playable/cinema.jpg)
+
+Select the main image for the whole film. Click **Shots** on a card or press **Tab** to open its shot list. The timestamp on each still marks its start in the edit. Use the arrows to browse or **Page Up** and **Page Down** to change pages. Selecting a shot plays just that interval. When playback ends or you press **Esc**, the gallery returns to the selected card.
+
+| Film | Command name | Length | Shots |
+| --- | --- | ---: | ---: |
+| Where the Rill Bends | `tour` | 45 s | 7 |
+| Morning Rounds | `morning` | 45 s | 13 |
+| Motion Studies | `details` | 12 s | 4 |
+| One Little Apple · Original Cut | `apple` | 20 s | 8 |
+| One Little Apple · Village Cut | `village-cut` | 20 s | 14 |
+| One Little Apple · Swallow Cut | `swallow-cut` | 20 s | 10 |
+
+![Individual shots from the Swallow Cut](docs/screens/playable/shots.jpg)
+
+The pointer and interface disappear during playback. The films retain their 16:9 framing. Press **Space** to pause, **Left** or **Right** to jump between shots, and **R** to restart the current selection. **C** and **N** are shortcuts to the tour and Morning Rounds from the title or film gallery. Motion Studies is silent, as in the original export. The three apple edits each have their own audio mix.
+
+Use a command name for direct playback or MP4 export. Shot numbers start at 1. These examples play the full Swallow Cut, play its seventh shot, and export that shot with its matching audio.
+
+```powershell
+$game = '.\target\release\rustgame.exe'
+& $game --cinematic swallow-cut
+& $game --cinematic swallow-cut --shot 7
+& $game --reel target/review/splash.mp4 --cut swallow-cut --shot 7 --width 1280 --height 720
+```
+
+## Photo mode
+
+Open photo mode from Pause or press **F2** on the title screen for the original free camera. The command-line shortcut is `--free`. Opening it during a walk starts with time frozen.
 
 | Input | Action |
 | --- | --- |
 | Left drag · right drag · wheel | Orbit · pan · zoom |
 | V or Home · P | South panorama · overhead plan |
 | 1–9 | Village, shallows, cottage, shed, arch, reverse arch, meadow, falls, brookside |
-| 0 · T | The relocated oak's roots · crown |
+| 0 · T | The oak's roots · crown |
 | W · L · G · H | Well · lane · farm · timber house |
-| N · C | Play the residents' film · play the original camera tour. Press the same key again to return. |
-| R | Follow the herbalist, water carrier or grower in turn. Pan or choose a preset to leave follow mode. |
-| Space | Freeze or resume the scene in manual and follow mode. Music keeps playing. |
-| M | Mute or resume music. Resuming during the film restarts the tour to align the soundtrack. |
+| R | Follow each resident in turn. Pan or choose a preset to leave follow mode. |
+| Space | Freeze or resume the scene while music continues |
 | F | Cycle through final, wireframe, clay, UV, surface colour, lighting, SSAO and sky visibility |
-| Esc | Return from the tour or close the window |
+| F1 · Esc | Toggle hints · return |
 
 ## Reproduce the evidence
 
@@ -44,6 +95,11 @@ cargo test --release --locked
 cargo clippy --release --all-targets --locked -- -D warnings
 $game = '.\target\release\rustgame.exe'
 New-Item -ItemType Directory -Force -Path target\review
+& $game --smoke
+& $game --menu-preview target/review/menus --width 1440 --height 810 --scale 2
+& $game --portraits target/review/portraits --scale 2
+& $game --gallery target/review/gallery --scale 2
+& $game --shot-sheets target/review/shots --scale 2
 & $game --design target/review/overview --scale 2
 & $game --models target/review/overview --scale 2
 & $game --views target/review/views --scale 2
@@ -60,9 +116,9 @@ New-Item -ItemType Directory -Force -Path target\review
 & $game --bench target/review --width 1920 --height 1080 --count 240
 ```
 
-The ten historical viewpoints are the first ten entries of [camera.rs](src/camera.rs), including the original bank camera in slot 10. Key 0 in the interactive player picks the extra close-up specifically framed around the current oak. `--scale 2` doubles each internal axis, then resolves four samples per output pixel. The camera sheet uses orthographic projection and uniform per-item scaling. The southern view is a long-lens perspective.
+The ten historical viewpoints are the first ten entries of [camera.rs](src/camera.rs), including the original bank camera in slot 10. Key 0 in photo mode picks the extra close-up specifically framed around the current oak. `--scale 2` doubles each internal axis, then resolves four samples per output pixel. The camera sheet uses orthographic projection and uniform per-item scaling. The southern view is a long-lens perspective.
 
-The earlier captures, tour and performance logs predate the residents. Running those cameras again includes the current village. For the residents, `--residents` accepts `--time` in seconds, and `--morning-preview` writes four stills per selected shot. Shot numbers start at 1. In the [new film](docs/media/morning-rounds.mp4), check the carrier's puddle at 5 s, the change from dust to stone at 24 s and the grower's reflection at 31 s.
+The earlier captures, tour and performance logs predate the residents. Free-camera captures include the current residents. The tour and motion study keep the original uninhabited framing. For the residents, `--residents` accepts `--time` in seconds, and `--morning-preview` writes four stills per selected shot. Shot numbers start at 1. In the [new film](docs/media/morning-rounds.mp4), check the carrier's puddle at 5 s, the change from dust to stone at 24 s and the grower's reflection at 31 s.
 
 ## Sources and review
 

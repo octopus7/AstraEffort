@@ -1,6 +1,8 @@
 mod buildings;
+mod cinema;
 mod mesh;
 mod morning;
+mod orchard;
 mod street;
 mod swallows;
 mod terrain;
@@ -76,11 +78,33 @@ mod checks;
 
 mod people;
 mod player;
+mod ui;
 fn main() {
-    match std::env::args().nth(1).as_deref() {
-        None => player::run(false, false),
-        Some("--play") => player::run(false, true),
-        Some("--smoke") => player::run(true, false),
+    use player::Screen::*;
+    let mut args = std::env::args().skip(1);
+    match args.next().as_deref() {
+        None => player::run(false, Menu(ui::Page::Title)),
+        Some("--free") => player::run(false, Photo),
+        Some("--play") => player::run(false, Movie(cinema::Reel::Tour, None)),
+        Some("--cinematic") => {
+            let Some(reel) = args.next().as_deref().and_then(cinema::Reel::find) else {
+                eprintln!(
+                    "Use --cinematic with one of {}",
+                    cinema::REELS.map(|r| r.slug()).join(", ")
+                );
+                std::process::exit(2);
+            };
+            let shot = match args.next().as_deref() {
+                None => None,
+                Some("--shot") => Some(reel.shot_index(args.next().as_deref().unwrap_or(""))),
+                _ => {
+                    eprintln!("Use --cinematic NAME [--shot NUMBER]");
+                    std::process::exit(2);
+                }
+            };
+            player::run(false, Movie(reel, shot))
+        }
+        Some("--smoke") => player::run(true, Menu(ui::Page::Title)),
         _ => export::run(),
     }
 }

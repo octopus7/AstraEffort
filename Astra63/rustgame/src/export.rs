@@ -1,3 +1,4 @@
+use crate::cinema::{REELS, Reel, Shot};
 use crate::{camera::*, render::*};
 use std::{
     io::Write,
@@ -49,15 +50,28 @@ impl Studio {
         }
     }
     fn capture(&self, c: Camera, time: f32, mode: u32) -> (Vec<u8>, u32) {
+        self.capture_shot(Shot::village(c, time), mode)
+    }
+    fn capture_shot(&self, shot: Shot<'_>, mode: u32) -> (Vec<u8>, u32) {
+        self.composite(shot, mode, None)
+    }
+    fn composite(
+        &self,
+        shot: Shot<'_>,
+        mode: u32,
+        overlay: Option<(&mut crate::ui::Overlay, crate::ui::Panel)>,
+    ) -> (Vec<u8>, u32) {
         let mut encoder = self.r.d.create_command_encoder(&Default::default());
         let calls = self.r.frame(
             &mut encoder,
             &self.view,
-            c,
-            time,
+            shot,
             mode,
             self.w as f32 / self.h as f32,
         );
+        if let Some((ui, panel)) = overlay {
+            ui.draw(&self.r.q, &mut encoder, &self.view, panel, 1.);
+        }
         encoder.copy_texture_to_buffer(
             self.tex.as_image_copy(),
             TexelCopyBufferInfo {
@@ -100,9 +114,19 @@ impl Studio {
         )
         .unwrap();
     }
-    fn movie(&self, out: &Path, proof: bool, morning: bool) {
+    fn movie(&self, out: &Path, reel: Reel, shot: Option<usize>) {
+        if let Some(parent) = out.parent() {
+            std::fs::create_dir_all(parent).unwrap();
+        }
         let mut cmd = Command::new("ffmpeg");
-        let fps = if proof { 24 } else { 60 };
+        let fps = reel.fps();
+        // Keep exactly the frames in the full film's half-open interval.
+        let frame_at = |t: f32| (t * fps as f32 - 0.0002).ceil() as u32;
+        let (first, end) = shot.map_or((0, reel.duration() * fps), |i| {
+            let cuts = reel.cuts();
+            (frame_at(cuts[i]), frame_at(cuts[i + 1]))
+        });
+        let count = end - first;
         cmd.args([
             "-hide_banner",
             "-loglevel",
@@ -119,18 +143,17 @@ impl Studio {
             "-i",
             "pipe:0",
         ]);
-        if !proof {
+        if let Some(audio) = reel.audio_file() {
+            if shot.is_some() {
+                cmd.args([
+                    "-ss",
+                    &format!("{:.9}", first as f64 / fps as f64),
+                    "-t",
+                    &format!("{:.9}", count as f64 / fps as f64),
+                ]);
+            }
             cmd.args([
-                "-i",
-                "assets/audio/film.wav",
-                "-map",
-                "0:v",
-                "-map",
-                "1:a",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "256k",
+                "-i", audio, "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "256k",
             ]);
         }
         let mut child = cmd
@@ -164,20 +187,12 @@ impl Studio {
             .unwrap();
         let mut stream = child.stdin.take().unwrap();
         let clock = Instant::now();
-        let count = if proof { 288 } else { FRAMES };
         for i in 0..count {
-            let (cam, t) = if proof {
-                (
-                    preset([8, 16, 7, 17][i as usize / 72]),
-                    (i % 72) as f32 / 24.,
-                )
-            } else if morning {
-                crate::morning::shot(self.r.people.as_ref().unwrap(), i as f32 / 60.)
-            } else {
-                let t = i as f32 / 60.;
-                (film(t), t)
-            };
-            let (frame, _) = self.capture(cam, t, 0);
+            let shot = reel.shot(
+                self.r.people.as_ref().unwrap(),
+                (first + i) as f32 / fps as f32,
+            );
+            let (frame, _) = self.capture_shot(shot, 0);
             stream.write_all(&frame).unwrap();
             if i % 120 == 0 {
                 println!(
@@ -212,23 +227,196 @@ pub fn run() {
     let dir = Path::new(arg);
     let (w, h) = match action {
         "--film" | "--morning" => (1920, 1080),
+        "--reel" | "--menu-preview" => (1280, 720),
+        "--gallery" => (640, 360),
+        "--shot-sheets" => (448, 252),
+        "--portraits" => (480, 550),
         "--preview" | "--morning-preview" => (800, 450),
         "--design" => (2880, 1440),
         "--models" => (2720, 1530),
         _ => (1200, 800),
     };
-    let studio = Studio::new(
-        number("--width", w),
-        number("--height", h),
-        number("--scale", 1),
-        action == "--models",
-    );
-    if matches!(action, "--film" | "--motion" | "--morning") {
-        studio.movie(dir, action == "--motion", action == "--morning");
+    let (w, h) = (number("--width", w), number("--height", h));
+    let studio = Studio::new(w, h, number("--scale", 1), action == "--models");
+    if matches!(action, "--film" | "--motion" | "--morning" | "--reel") {
+        let reel = match action {
+            "--film" => Reel::Tour,
+            "--motion" => Reel::Details,
+            "--morning" => Reel::Morning,
+            _ => Reel::find(option("--cut").expect("--reel requires --cut NAME"))
+                .expect("unknown film"),
+        };
+        let shot = option("--shot").map(|n| reel.shot_index(n));
+        studio.movie(dir, reel, shot);
         return;
     }
     std::fs::create_dir_all(dir).unwrap();
     match action {
+        "--shot-sheets" => {
+            let v = studio.r.people.as_ref().unwrap();
+            for reel in REELS {
+                let cuts = reel.cuts();
+                let mut pixels = Vec::new();
+                for pair in cuts.windows(2) {
+                    let t = pair[0] + (pair[1] - pair[0]) * 0.5;
+                    let (frame, _) = studio.capture_shot(reel.shot(v, t), 0);
+                    pixels.extend_from_slice(&frame);
+                }
+                image::save_buffer(
+                    dir.join(format!("{}.png", reel.slug())),
+                    &pixels,
+                    w,
+                    h * (cuts.len() - 1) as u32,
+                    image::ColorType::Rgba8,
+                )
+                .unwrap();
+            }
+        }
+        "--menu-preview" => {
+            use crate::{
+                cinema::Cast,
+                people::{Avatar, ROLES},
+                ui::{Overlay, Page, Panel, backdrop},
+            };
+            let mut ui = Overlay::new(&studio.r, TextureFormat::Rgba8Unorm);
+            let v = studio.r.people.as_ref().unwrap();
+            let save = |key: &str, shot: Shot<'_>, overlay: Option<(&mut Overlay, Panel)>| {
+                let (data, _) = studio.composite(shot, 0, overlay);
+                image::save_buffer(
+                    dir.join(format!("{key}.png")),
+                    &data,
+                    w,
+                    h,
+                    image::ColorType::Rgba8,
+                )
+                .unwrap();
+            };
+            for (key, page, focus) in [
+                ("title", Page::Title, 0),
+                ("cast", Page::Characters, 0),
+                ("cinema", Page::Films, 5),
+                ("shots", Page::Shots(Reel::Swallow), 4),
+                ("rounds", Page::Shots(Reel::Morning), 10),
+            ] {
+                let c = backdrop(page, 1.35, w as f32 / h as f32);
+                save(
+                    key,
+                    Shot::village(c, 1.35),
+                    Some((
+                        &mut ui,
+                        Panel {
+                            page,
+                            focus,
+                            mute: false,
+                        },
+                    )),
+                );
+            }
+            for role in ROLES {
+                let mut actor = Avatar::spawn(v, role);
+                let c = actor.camera();
+                for j in 0..=156 {
+                    let t = j as f32 / 60.;
+                    if j > 0 {
+                        actor.advance(
+                            v,
+                            1. / 60.,
+                            t,
+                            glam::vec2(-c.yaw.sin(), -c.yaw.cos()),
+                            false,
+                        );
+                    }
+                    let camera = actor.follow(v, c, 1. / 60.);
+                    if role == crate::people::Role::Herbalist && j == 156 {
+                        save(
+                            "pause",
+                            Shot {
+                                camera,
+                                time: t,
+                                cast: Cast::Playing(&actor),
+                            },
+                            Some((
+                                &mut ui,
+                                Panel {
+                                    page: Page::Pause,
+                                    focus: 0,
+                                    mute: false,
+                                },
+                            )),
+                        );
+                    }
+                    if matches!(j, 0 | 156) {
+                        let panel = Panel {
+                            page: Page::Guide,
+                            focus: 0,
+                            mute: false,
+                        };
+                        save(
+                            &format!("{}-{}", role.name(), j),
+                            Shot {
+                                camera,
+                                time: t,
+                                cast: Cast::Playing(&actor),
+                            },
+                            (j == 0).then_some((&mut ui, panel)),
+                        );
+                    }
+                }
+            }
+        }
+        "--portraits" => {
+            use crate::{
+                cinema::Cast,
+                people::{Avatar, ROLES},
+            };
+            let v = studio.r.people.as_ref().unwrap();
+            for (i, role) in ROLES.into_iter().enumerate() {
+                let (x, z, yaw, angle) = [
+                    (-2.2, -5.66, 0.05, -0.34),
+                    (-3.77, -2.37, 0.004, 0.28),
+                    (5.76, -9.56, -0.25, -0.59),
+                ][i];
+                let hero = Avatar::at(v, role, glam::vec2(x, z), yaw);
+                let mut c = hero.camera();
+                c.target.y += [0.215, 0.287, 0.247][i];
+                c.yaw = angle;
+                c.elevation = 0.057;
+                c.fov = 32.;
+                c.radius = [2.43, 2.66, 2.52][i];
+                c.focus = c.radius;
+                c.aperture = 2.36;
+                let (data, _) = studio.capture_shot(
+                    Shot {
+                        camera: c,
+                        time: 2.35,
+                        cast: Cast::Playing(&hero),
+                    },
+                    0,
+                );
+                image::save_buffer(
+                    dir.join(format!("{}.png", role.name())),
+                    &data,
+                    w,
+                    h,
+                    image::ColorType::Rgba8,
+                )
+                .unwrap();
+            }
+        }
+        "--gallery" => {
+            let v = studio.r.people.as_ref().unwrap();
+            for (r, t) in REELS.into_iter().zip([42.8, 3.42, 7.3, 5.1, 6.73, 16.37]) {
+                let (data, _) = studio.capture_shot(r.shot(v, t), 0);
+                image::save_buffer(
+                    dir.join(format!("{}.png", r.slug())),
+                    &data,
+                    w,
+                    h,
+                    image::ColorType::Rgba8,
+                )
+                .unwrap();
+            }
+        }
         "--morning-preview" => {
             let village = studio.r.people.as_ref().unwrap();
             for (i, cut) in crate::morning::CUTS.windows(2).enumerate() {

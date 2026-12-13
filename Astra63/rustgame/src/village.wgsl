@@ -3,6 +3,7 @@ struct Frame {
     vp:mat4x4f, inv:mat4x4f, light:mat4x4f, mirror:mat4x4f,
     eye_time:vec4f, sun_mode:vec4f, lens:vec4f, viewport:vec4f,
     flues:array<vec4f,4>,steps:array<vec4f,12>,
+    orchard:vec4f, // x = staged film, y = reflection plane height
 }
 @group(0) @binding(0) var<uniform> f:Frame;
 @group(0) @binding(1) var<storage,read> joints:array<mat4x4f>;
@@ -47,10 +48,10 @@ fn sky(d:vec3f)->vec3f{
     return mix(base,mix(vec3f(0.91,1.,1.08),vec3f(1.65,1.57,1.32),smoothstep(0.81,1.04,cloud)),fill);
 }
 fn shadow(p:vec3f,n:vec3f)->f32{
-    let q=f.light*vec4f(p+n*0.010,1.);
+    let q=f.light*vec4f(p+n*select(0.010,0.003,f.orchard.y>0.),1.);
     let uv=q.xy*vec2f(0.5,-0.5)+0.5;
     if (max(abs(uv.x-0.5),abs(uv.y-0.5))>=0.498){return 1.;}
-    let dd=q.z-0.000056;
+    let dd=q.z-select(0.000056,0.000019,f.orchard.y>0.);
     let r=1.35/4096.;
     var s=textureSampleCompareLevel(sun_map,pcf,uv,dd)*2.;
     for(var k=0u;k<8u;k++){
@@ -133,7 +134,18 @@ fn surface(h:Hit,n:vec3f,k:i32)->vec3f{
     var c=h.c.rgb;
     let q=p.xz+vec2f(0.44,0.93)*p.y;
     let rough=noise(q*7.26)+0.41*noise(q*26.52)-0.69;
-    if(k==0){
+    if(k==29){
+        let stria=noise(uv*vec2f(62.,6.)+1.3*noise(uv*8.))-0.5;
+        let pore=uv*vec2f(87.,53.);
+        let speck=length(fract(pore)-vec2f(hash(floor(pore)+2.),hash(floor(pore))));
+        let dots=(1.-smoothstep(0.061,0.139,speck))*smoothstep(0.915,0.99,hash(floor(pore)+1.6));
+        c+=vec3f(0.063,0.082,0.045)*stria+vec3f(0.063,0.074,0.032)*(noise(uv*vec2f(23.,12.))-.5);
+        c=mix(c,vec3f(1.,0.809,0.394),dots*.54);
+    }else if(k==30){
+        let checks=abs(fract(uv*vec2f(5.,10.))-.5);
+        let band=smoothstep(vec2f(.231),vec2f(.27),checks);
+        c=mix(c,vec3f(.767,.115,.073),.45*(band.x+band.y))*(1.+.04*sin(uv.x*531.));
+    }else if(k==0){
         let grass=grain(q*0.52,4);
         let soil_uv=vec2f(p.x+0.17*p.z, p.y-0.29*p.z);
         let soil=mix(grain(p.xz*0.816,5),grain(soil_uv*0.968,5),1.-smoothstep(0.63,0.93,n.y));
@@ -208,7 +220,7 @@ fn shade(h:Hit,is_reflection:bool)->vec4f{
     let k=i32(h.c.a*255.+0.5);
     let mode=i32(f.sun_mode.w);
     let p=h.p;
-    let eye=f.eye_time.xyz*vec3f(1,select(1.,-1.,is_reflection),1);
+    let eye=f.eye_time.xyz*vec3f(1,select(1.,-1.,is_reflection),1)+vec3f(0.,select(0.,2.*f.orchard.y,is_reflection),0.);
     let v=normalize(eye-p);
     let n=normalize(h.n);
     let sun=f.sun_mode.xyz;
@@ -247,6 +259,14 @@ fn shade(h:Hit,is_reflection:bool)->vec4f{
     let spec=pow(max(dot(normalize(sun+v),n),0.),select(19.,63.,k==10));
     var c=base*base*(ambient+sunlight*(0.88+0.173*sky_occ));
     c+=vis*spec*select(0.028,0.234,k==10)*vec3f(1.1,0.91,0.68);
+    if(k==29){
+        let glossy=max(dot(n,normalize(v+sun)),0.);
+        let d=length(p.xz-f.steps[10].xz);
+        let wet=(1.-smoothstep(0.069,0.09,d))*(1.-smoothstep(1.566,1.628,p.y));
+        c+=base*vec3f(0.154,0.058,0.021)*(0.52+0.72*rim);
+        c+=vis*vec3f(1.18,0.93,0.65)*(.108*pow(glossy,28.)+.52*smoothstep(.991,.999,glossy));
+        c+=rim*(.061+.22*wet)*vec3f(.97,.76,.65);
+    }
     if(k==25 && mode==0){
         c+=base*base*(vec3f(0.17,0.104,0.075)+vec3f(0.13,0.052,0.026)*rim);
     }
@@ -268,7 +288,7 @@ fn shade(h:Hit,is_reflection:bool)->vec4f{
 }
 @fragment fn paint(h:Hit)->@location(0) vec4f{return shade(h,false);}
 @fragment fn mirror_paint(h:Hit)->@location(0) vec4f{
-    if(h.p.y<0.008){discard;}
+    if(h.p.y<select(0.008,0.001+f.orchard.y,f.orchard.y>0.)){discard;}
     return shade(h,true);
 }
 fn unproject(uv:vec2f,z:f32)->vec3f{
@@ -318,12 +338,15 @@ fn stillwater(h:Hit,view:vec3f,uv:vec2f)->vec3f{
         if(age>=0. && abs(strike.y-p.y)<0.03){
             let delta=p.xz-strike.xz;
             let d=length(delta);
-            let x=d-0.94*age;
-            // The first three crests decelerate and dissipate towards the lip.
+            let fruit=f.orchard.x>0.;
+            let energy=select(1.,array<f32,12>(1.,.67,.535,.48,.39,.245,.212,0.,0.,0.,0.,0.)[i],fruit);
+            // An apple's repeated contacts give smaller, slower crests than a boot.
+            let x=select(d-0.94*age,d-.062-.76*age,fruit);
             let u=68.*x-16.*x*x;
-            let wake=exp(-58.*(x+0.066)*(x+0.066)-age*1.96)*smoothstep(0.,0.065,age);
+            let decay=select(58.,72.,fruit)*(x+0.066)*(x+0.066)+age*select(1.96,1.74,fruit);
+            let wake=energy*exp(-decay)*smoothstep(0.,select(0.065,0.082,fruit),age);
             slope+=delta/max(0.015,d)*(0.182*wake*sin(u));
-            glint+=pow(max(0.,cos(u)),5.)*wake;
+            glint+=pow(max(0.,cos(u)),select(5.,8.,fruit))*wake;
         }
     }
     let normal=normalize(vec3f(slope.x,1.,slope.y));
@@ -331,32 +354,50 @@ fn stillwater(h:Hit,view:vec3f,uv:vec2f)->vec3f{
     let base_sky=sky(r);
     let sky_blue=mix(vec3f(0.255,0.548,0.843),vec3f(1.34,1.35,1.26),smoothstep(0.50,0.961,base_sky.r));
     var mirror=mix(base_sky,sky_blue,0.61);
-    // Limited to nearby surfaces. Off-screen reflections return to open sky.
-    var last=-1.;
-    for(var j=1;j<=24;j++){
-        let d=0.023*f32(j)+0.009*f32(j*j);
-        let here=p+r*d;
-        let q=f.vp*vec4f(here,1.);
-        let s=q.xy/q.w*vec2f(0.5,-0.5)+0.5;
-        if(q.w<0.08 || any(abs(s-0.5)>vec2f(0.499))){break;}
-        let z=depth_at(s*f.viewport.xy);
-        let sample_p=unproject(s,z);
-        let gap=q.w-(f.vp*vec4f(sample_p,1.)).w;
-        if(gap>=0. && last<0. && gap<0.19+0.16*d && sample_p.y>p.y+0.022){
-            let alpha=1.-smoothstep(0.41,0.50,max(abs(s.x-0.5),abs(s.y-0.5)));
-            mirror=mix(mirror,color_at(s).rgb,0.92*alpha);
-            break;
+    if(f.orchard.x==0.){
+        // Limited to nearby surfaces. Off-screen reflections return to open sky.
+        var last=-1.;
+        for(var j=1;j<=24;j++){
+            let d=0.023*f32(j)+0.009*f32(j*j);
+            let here=p+r*d;
+            let q=f.vp*vec4f(here,1.);
+            let s=q.xy/q.w*vec2f(0.5,-0.5)+0.5;
+            if(q.w<0.08 || any(abs(s-0.5)>vec2f(0.499))){break;}
+            let z=depth_at(s*f.viewport.xy);
+            let sample_p=unproject(s,z);
+            let gap=q.w-(f.vp*vec4f(sample_p,1.)).w;
+            if(gap>=0. && last<0. && gap<0.19+0.16*d && sample_p.y>p.y+0.022){
+                let alpha=1.-smoothstep(0.41,0.50,max(abs(s.x-0.5),abs(s.y-0.5)));
+                mirror=mix(mirror,color_at(s).rgb,0.92*alpha);
+                break;
+            }
+            last=gap;
         }
-        last=gap;
+    }
+    let apple=f.steps[10].xyz;
+    let offset=p.xz-apple.xz;
+    let dist=length(offset);
+    let ringR=sqrt(max(0.,.00697-(apple.y-p.y)*(apple.y-p.y)));
+    let margin=0.0018*sin(p.x*79.+p.z*45.+f.eye_time.w*4.);
+    let meniscus=exp(-pow(abs(dist-ringR-margin)*149.,2.))*smoothstep(0.004,0.057,ringR);
+    let flicker=0.4+0.6*smoothstep(.19,.73,noise(37.*p.xz+f.eye_time.ww*.64));
+    if(abs(p.y-f.orchard.y)<0.003){
+        let travel=sin(86.*dist-f.eye_time.w*12.7)*smoothstep(0.06,0.12,dist)*(1.-smoothstep(.12,.37,dist))*smoothstep(12.,14.,f.eye_time.w);
+        let wave=slope+offset*(meniscus*.119+travel*.023)/max(.01,dist);
+        let reflected=textureSampleLevel(reflection,linear_filter,uv+vec2f(wave.x,-wave.y)*vec2f(.137,.204)*smoothstep(.0,.016,depth),0.);
+        mirror=mix(mirror,reflected.rgb*vec3f(.91,1.,1.03),clamp(reflected.a*0.94,0.,1.));
+        mirror+=vec3f(.012,.039,.071);
     }
     let bank=length(h.uv)+(noise(p.xz*12.5)-0.5)*0.115+0.049*sin(h.uv.x*6.73-h.uv.y);
     let coverage=1.-smoothstep(0.91,1.06,bank);
     let edge=smoothstep(0.0004,0.009,depth)*coverage;
-    let weight=(0.675+0.316*pow(1.-max(0.,dot(view,normal)),3.))*edge;
+    let weight=dot(select(vec2f(.675,.316),vec2f(.738,.24),f.orchard.x>0.),vec2f(1.,pow(1.-max(0.,dot(view,normal)),3.)))*edge;
     let mud=mix(low,low*vec3f(0.51,0.51,0.48),smoothstep(0.,0.004,depth)*(1.-smoothstep(0.96,1.11,bank)));
     mirror*=mix(vec3f(0.60,0.704,0.81),vec3f(0.96,0.97,0.98),shadow(p,vec3f(0,1,0)));
     let highlight=glint*vec3f(0.57,0.73,0.82)*smoothstep(0.,0.005,depth);
-    return mix(mud,mirror,weight)+highlight*coverage;
+    if(f.orchard.x==0.){return mix(mud,mirror,weight)+highlight*coverage;}
+    let earth=mix(mud,low*vec3f(.54,.462,.443),.79*(1.-smoothstep(.0,.009,depth))*(1.-smoothstep(.98,1.13,bank)));
+    return mix(earth,mirror,weight)+highlight*coverage+vec3f(.53,.69,.74)*meniscus*coverage*flicker;
 }
 @fragment fn water(h:Hit)->@location(0) vec4f{
     let p=h.p;
@@ -483,13 +524,21 @@ struct Fleck {
     var paint=vec4f(0.);
     var ratio=1.;
     if(age>=0.){
-        if(wet){
+        if(wet && f.orchard.x==0.){
             let lift=1.08+0.73*b;
             let q=turn*(0.073+age*(0.48+0.47*c));
             spot+=vec3f(q.x,0.009+age*(lift-5.4*age),q.y);
             radius=(0.006+0.0091*c)*(1.-smoothstep(0.18,0.39,age));
             ratio=1.4;
             paint=vec4f(1.48,1.71,1.77,0.90);
+        }else if(wet){
+            let energy=select(select(.31,.61,j<36u),1.,j<11u);
+            let lift=(.87+.92*b)*energy;
+            let q=turn*(0.053+age*(0.41+0.29*c))-vec2f(.55,-.110)*age;
+            spot+=vec3f(q.x,0.009+age*(lift-5.4*age),q.y);
+            radius=energy*(0.0031+0.0065*c)*(1.-smoothstep(0.18,0.39,age));
+            ratio=1.4;
+            paint=vec4f(.7,.98,1.28,0.89);
         }else{
             let u=clamp((age-0.046*c)/(0.51+0.39*b),0.,1.);
             let q=turn*(0.061+0.19*u*a);
@@ -503,6 +552,11 @@ struct Fleck {
             if(!soft){spot.y+=0.135*sin(3.14*u);}
         }
     }
+    if(!wet){
+        spot=mix(step.xyz,spot,.47);
+        radius*=.46;
+        paint.a*=.875;
+    }
     var q=f.vp*vec4f(spot,1.);
     let span=radius*length(vec3f(f.vp[0].y,f.vp[1].y,f.vp[2].y));
     q+=vec4f(corner*vec2f(f.viewport.y/f.viewport.x,ratio)*span,0.,0.);
@@ -515,6 +569,10 @@ struct Fleck {
         w+=0.4*(noise(h.local*3.4+h.seed.x*35.)-0.5);
     }
     let opacity=1.-smoothstep(0.0+0.53*h.seed.y,1.,w);
+    if(h.seed.y>0.5 && f.orchard.x>0.){
+        let gleam=1.-smoothstep(.097,.53,length(h.local-vec2f(.16,.34)));
+        return vec4f(h.tint.rgb*(.62+gleam+.25*w),h.tint.a*opacity*(.69+.26*w));
+    }
     return vec4f(h.tint.rgb,h.tint.a*opacity);
 }
 struct Fullscreen {
