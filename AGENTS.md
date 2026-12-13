@@ -11,8 +11,8 @@ A worker assigned THEME and EFFORT may write only its table row:
 
 | Theme | Assets | Level (only .umap in Maps) | Work | Ignored scratch |
 |---|---|---|---|---|
-| Forest | `ForestDemo/Content/Forest/EFFORT/**` | `ForestDemo/Content/Maps/EFFORT.umap` | `ForestDemo/Work/EFFORT/**` | `ForestDemo/Saved/Workers/EFFORT/**` |
-| MountainStation | `ForestDemo/Content/MountainStation/EFFORT/**` | `ForestDemo/Content/Maps/MountainStation_EFFORT.umap` | `ForestDemo/Work/MountainStation/EFFORT/**` | `ForestDemo/Saved/Workers/MountainStation/EFFORT/**` |
+| Forest | `Astra6/ForestDemo/Content/Forest/EFFORT/**` | `Astra6/ForestDemo/Content/Maps/EFFORT.umap` | `Astra6/ForestDemo/Work/EFFORT/**` | `Astra6/ForestDemo/Saved/Workers/EFFORT/**` |
+| MountainStation | `Astra6/ForestDemo/Content/MountainStation/EFFORT/**` | `Astra6/ForestDemo/Content/Maps/MountainStation_EFFORT.umap` | `Astra6/ForestDemo/Work/MountainStation/EFFORT/**` | `Astra6/ForestDemo/Saved/Workers/MountainStation/EFFORT/**` |
 
 Do not inspect, copy, reference, overwrite, or delete another effort's assets,
 scripts, reports, or scratch project. `/Engine` built-in assets and baseline
@@ -44,7 +44,7 @@ before publishing the validated owned asset directory and named .umap.
 ## Machine resource coordination
 
 Eight jobs share one machine. Use the supervisor-owned read-only utility
-`ForestDemo/Work/Tools/Run-UnrealIsolated.ps1` for future private Unreal processes.
+`Astra6/ForestDemo/Work/Tools/Run-UnrealIsolated.ps1` for future private Unreal processes.
 It serializes UE execution using a named mutex, without sharing creative assets.
 Already running editor jobs may finish. Do not kill another worker's processes.
 Use your own scratch project, abslog and timing output paths. CPU-side source-art
@@ -79,10 +79,10 @@ known limitations, and any external references. Write `STATUS.json` with effort,
 status, started_at_utc, finished_at_utc, elapsed_seconds, map, validation summary,
 and blockers. Use status `working`, `needs_attention`, or `ready_for_review`.
 No invented durations or claims of rendering/validation that did not occur.
-Supervisor-owned coordination documents live directly under `ForestDemo/Work/`.
+Supervisor-owned coordination documents live directly under `Astra6/ForestDemo/Work/`.
 
 The user also requires one final comparison report with screenshots in
-`ForestDemo/Work/SUPERVISION.md`, with separate sections for both themes.
+`Astra6/ForestDemo/Work/SUPERVISION.md`, with separate sections for both themes.
 Workers provide actual UE rendered `Screenshots/` under their Work path:
 Forest: `{overview,top_down,lake,beach}.png`;
 MountainStation: `{overview,top_down,platform,tracks}.png`, plus a
@@ -165,7 +165,7 @@ SUPERVISION.md or its token_usage.json again. Record its commit and evidence has
 in coordination.json. Final comparison integration uses preserved comparison
 commits in supervisor scratch, without overwriting either active ultra result.
 
-The separate supervisor report is ForestDemo/Work/ULTRA_IMPROVEMENT.md, with one
+The separate supervisor report is Astra6/ForestDemo/Work/ULTRA_IMPROVEMENT.md, with one
 section per theme. Each ultra worker writes new scripts, source, STATUS/RESULT,
 logs, validation and actual before/after renders under its own Work/SelfImprovement.
 Keep the same owned Content root, map and scratch scope. No cross-effort or
