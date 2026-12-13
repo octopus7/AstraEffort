@@ -2,7 +2,7 @@
 
 A collection of 3D games and modeling studies made with **Astra 6.2** and **Astra 6.3**.
 
-**Interactive** · [Creek village](#creek-village) · [Port Azure](#port-azure) · [Rust Nature](#rust-nature) · [RustCraft](#rustcraft) · [Astra Arcade](#astra-arcade) · [Princess](#princess)
+**Interactive** · [Creek village](#creek-village) · [Port Azure](#port-azure) · [Rust Nature](#rust-nature) · [RustCraft](#rustcraft) · [Azureleaf](#azureleaf) · [Astra Arcade](#astra-arcade) · [Princess](#princess)
 
 **Modeling studies** · [Character modeling](#character-modeling) · [Character busts](#character-busts) · [Green Payphone](#green-payphone)
 
@@ -40,6 +40,16 @@ Explore [Tideglass Islands](Astra63/rustcraft/), a first-person voxel sandbox fo
 ![Sunset over a wooden pier, a sailboat, and a striped lighthouse in Tideglass Islands](Astra63/rustcraft/docs/screenshots/23/sunset.png)
 
 [Island tour · 49 s](Astra63/rustcraft/docs/media/tideglass.mp4) · [Gameplay · 42 s](Astra63/rustcraft/docs/media/fieldwork.mp4) · [Lighting and water studies](Astra63/rustcraft/docs/IMPROVEMENTS.md)
+
+### Azureleaf
+
+Defend Windward Meadow in [Azureleaf](Astra63/rustrpg/), a third-person action RPG. Choose a blessing after each of the first two waves, then face the Stone Giant in the final wave.
+
+| Azure Knight · Wind Burst | Elf Archer · Starlight Volley |
+| :---: | :---: |
+| ![The Azure Knight wears blue ribbons and white armor with gold trim](Astra63/rustrpg/assets/portraits/portrait_knight.png) | ![The Elf Archer wears a gold circlet set with green gems](Astra63/rustrpg/assets/portraits/portrait_elf.png) |
+
+To play on Windows, run `cargo run --release --locked` from `Astra63/rustrpg`. Press `F6` in the meadow to change the weather and time of day.
 
 ### Astra Arcade
 
