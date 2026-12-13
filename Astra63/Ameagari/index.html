@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>雨上がり · Ameagari</title>
+  <meta name="theme-color" content="#111924">
+  <link rel="icon" href="data:,">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#101722;color:#f9f6ee;overflow:hidden;font-family:system-ui,'Malgun Gothic',sans-serif}
+    canvas{display:block;width:100vw;height:100dvh;touch-action:none;user-select:none;cursor:grab}
+    canvas:active{cursor:grabbing}
+    #load{position:fixed;inset:0;z-index:2;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 140%,#563c42,#182132 48%,#0e151e);transition:opacity .56s}
+    h1{font:400 clamp(28px,4vw,48px)/1.25 'Yu Mincho','Hiragino Mincho ProN',serif;letter-spacing:.23em;margin:0 0 15px .23em}
+    #status{font-size:12px;letter-spacing:.09em;color:#eac6ab}
+    #help{position:fixed;bottom:max(24px,env(safe-area-inset-bottom));width:100%;text-align:center;font-size:13px;color:#fff;transition:opacity .55s;text-shadow:0 1px 4px #000,0 0 14px #000;pointer-events:none}
+    #help:before{content:'';position:absolute;inset:-70px 0 -50px;background:linear-gradient(transparent,rgba(0,0,0,.51));z-index:-1}
+    kbd{font:600 12px system-ui;letter-spacing:.08em;padding:0 6px 0 18px}
+    .hidden{opacity:0;pointer-events:none}
+    .mobile{display:none}
+    @media(pointer:coarse),(max-width:640px){.mobile{display:inline}.desk{display:none}}
+  </style>
+</head>
+<body>
+  <div id="load"><h1 lang="ja">雨上がり</h1><div id="status" role="status">해 질 녘 골목을 불러오는 중</div></div>
+  <canvas aria-label="비가 갠 뒤 일본의 주택가. WASD로 이동하고 마우스를 드래그해 주변을 살펴보세요."></canvas>
+  <div id="help" class="hidden">
+    <span class="desk"><kbd>W A S D</kbd> 이동 <kbd>드래그</kbd> 둘러보기 <kbd>Shift</kbd> 빠르게 <kbd>R</kbd> 처음으로 <kbd>F</kbd> 전체 화면 <kbd>H</kbd> 안내</span>
+    <span class="mobile">화면 왼쪽을 밀어 이동하고 오른쪽을 밀어 둘러보세요</span>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

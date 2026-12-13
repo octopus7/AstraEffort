@@ -1,0 +1,21 @@
+{
+  "name": "ameagari",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build --base ./ && node tools/pack.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "capture": "node tools/capture.mjs",
+    "textures": "node tools/surfaces.mjs && node tools/surfaces-leaves.mjs && node tools/asphalt.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "vite": "^7.2.2",
+    "playwright-core": "^1.56.1",
+    "pngjs": "^7.0.0"
+  }
+}
