@@ -2,7 +2,7 @@
 
 A collection of 3D games and modeling studies made with **Astra 6.2** and **Astra 6.3**.
 
-[Creek village](#creek-village) · [Astra Arcade](#astra-arcade) · [Princess](#princess) · [Character modeling](#character-modeling)
+[Creek village](#creek-village) · [Rust Nature](#rust-nature) · [Astra Arcade](#astra-arcade) · [Princess](#princess) · [Character modeling](#character-modeling)
 
 ## Creek village
 
@@ -14,6 +14,14 @@ Both Rust builds use the same camera angle. In the 6.3 scene, a timber house ris
 | [Watch the creek take shape · 22 s](Astra62/rustgame/docs/max/xhigh-to-final.mp4) | [Follow three villagers in Morning Rounds · 45 s](Astra63/rustgame/docs/media/morning-rounds.mp4) |
 
 ## More from Astra 6.3
+
+### Rust Nature
+
+[Rust Nature](Astra63/rustnature/) is a 3D gallery with [224 exhibits across 19 collections](Astra63/rustnature/docs/icons.png). Inspect the creek village’s river oak, compare a single poppy with an entire field, or select the treasure chest and press `O` to open it.
+
+![Eight models in Rust Nature, including a river oak, poppy field, treasure chest, tea terraces, and a cascade](Astra63/rustnature/docs/selection.png)
+
+Tour previews · [Classic](Astra63/rustnature/docs/reel.png) · [Encore](Astra63/rustnature/docs/encore.png) · [Fields](Astra63/rustnature/docs/fields.png)
 
 ### Astra Arcade
 
