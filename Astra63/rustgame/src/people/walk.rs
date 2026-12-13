@@ -33,6 +33,8 @@ pub(super) struct State {
     pub yaw: f32,
     pub ahead: f32,
     pub hip_limit: f32,
+    // Smoothed sole normals at the planned contacts, before heel and toe roll.
+    pub ground_normal: Vec3,
     pub step: f32,
     // Half the stance interval in steps, plus real time between footfalls.
     pub half_stance: f32,
@@ -443,6 +445,8 @@ impl Route {
         }
         let ground = b.ground.lerp(c.ground, r) * 0.65
             + 0.175 * (a.ground.lerp(b.ground, r) + c.ground.lerp(d.ground, r));
+        let [na, nb, nc, nd] = [a, b, c, d].map(|q| q.foot.rot * Vec3::Y);
+        let ground_normal = (nb + nc + (na + nb).lerp(nc + nd, smooth(0., 1., r))).normalize();
         if !self.lift.is_empty() {
             let len = self.lift.len();
             let v = (t / self.seconds * Self::SAMPLES as f32).rem_euclid(len as f32);
@@ -472,6 +476,7 @@ impl Route {
             task: b.mark.task.lerp(c.mark.task, smooth(0., 1., r)),
             feet,
             hip_limit,
+            ground_normal,
         }
     }
 }

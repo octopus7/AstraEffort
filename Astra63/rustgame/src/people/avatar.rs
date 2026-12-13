@@ -354,7 +354,9 @@ impl Avatar {
         let h = self.half_stance();
         let step_seconds = (self.stride() / self.pace.max(0.1)).min(0.65);
         let mut height = 0.;
+        let mut normal = Vec3::ZERO;
         let mut limit = f32::INFINITY;
+        let mut stride_limit = f32::INFINITY;
         let feet = [0, 1].map(|i| {
             let u = self.foot_phase(i);
             let from = self.planted[i];
@@ -362,22 +364,26 @@ impl Avatar {
             if u > h {
                 let t = (u - h) / (2. - 2. * h);
                 foot = from.stride(self.landing[i], t, scale, self.clearance[i]);
-                height += 0.5 * from.at.y.lerp(self.landing[i].at.y, smooth(0., 1., t));
+                let blend = smooth(0., 1., t);
+                height += 0.5 * from.at.y.lerp(self.landing[i].at.y, blend);
+                normal += (from.rot * Vec3::Y).lerp(self.landing[i].rot * Vec3::Y, blend);
                 foot.roll(0.5 + t, 1., scale);
             } else {
                 height += 0.5 * from.at.y;
+                normal += from.rot * Vec3::Y;
                 foot.roll(u * 0.5 / h, 1., scale);
             }
             // Preview the next support height, especially when going downhill.
             // Ease the height limit through heel strike before releasing it.
             let heel = if u <= h { from } else { self.landing[i] };
             let since = if u <= h { u + h } else { u + h - 2. };
-            let reserve = 0.695 + 0.075 * (0.5 - h) + 0.24 * (since - 0.06).powi(2);
-            limit = pose::soft_min(
-                limit,
-                heel.at.y + scale * (reserve + 0.12 * (1. - moving)),
-                0.135 * scale,
-            );
+            let reserve = scale
+                * (0.695
+                    + 0.075 * (0.5 - h)
+                    + 0.24 * (since - 0.06).powi(2)
+                    + 0.12 * (1. - moving));
+            limit = pose::soft_min(limit, heel.at.y + reserve, 0.135 * scale);
+            stride_limit = pose::soft_min(stride_limit, reserve, 0.135 * scale);
             if moving < 1. {
                 foot = self.plant(v, i, 0.).blend(foot, moving);
                 let depth = (-v.ground.gap(foot, scale) - 0.002).max(0.);
@@ -385,12 +391,18 @@ impl Avatar {
             }
             foot
         });
+        // A crowned path can put the two tracks at different heights. Carry
+        // the same step rhythm over their mean and retain the lower heel's
+        // advance warning for a real descent. The IK still uses both boots.
+        let margin = 0.035 * scale;
+        let limit = pose::soft_min(height + stride_limit, limit + margin, margin);
         State {
             p: self.p,
             ground: self.ground.lerp(height - 0.09 * scale, moving),
             yaw: self.yaw,
             ahead: 0.,
             hip_limit: limit,
+            ground_normal: normal.normalize(),
             step: self.phase * PI,
             half_stance: h,
             step_seconds,
@@ -531,20 +543,26 @@ mod tests {
         assert!(wet, "no ripple from the water carrier");
     }
 
-    #[test]
-    fn weight_follows_each_heel_strike_on_level_ground() {
-        use Bone::*;
-        // Isolate the load response from the slope of the real lane and bridge.
+    // The test lane runs along +X. Vary grade and cross slope independently
+    // without the cobbles and camber of the actual village.
+    fn test_lane(grade: f32, cross_slope: f32) -> Village {
         let mut ground = Mesh::default();
+        let p = |x, z| vec3(x, grade * x + cross_slope * (z + 5.6), z);
         ground.quad(
-            vec3(-4., 0., -7.),
-            vec3(-4., 0., -4.),
-            vec3(5., 0., -4.),
-            vec3(5., 0., -7.),
+            p(-4., -7.),
+            p(-4., -4.),
+            p(5., -4.),
+            p(5., -7.),
             Vec3::ONE,
             Mat::Path,
         );
-        let v = Village::new(&ground);
+        Village::new(&ground)
+    }
+
+    #[test]
+    fn weight_follows_each_heel_strike_on_level_ground() {
+        use Bone::*;
+        let v = test_lane(0., 0.);
         for role in ROLES {
             for run in [false, true] {
                 let mut hero = Avatar::at(&v, role, vec2(-2.32, -5.6), PI * 0.5);
@@ -588,6 +606,82 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn opposite_cross_slopes_keep_the_two_steps_even() {
+        // The path is level along X. Swapping which boot is uphill must not
+        // alternate the height of the body or remove the landing on one side.
+        for slope in [-0.13, 0.13] {
+            let v = test_lane(0., slope);
+            for role in ROLES {
+                for run in [false, true] {
+                    let mut hero = Avatar::at(&v, role, vec2(-2.32, -5.6), PI * 0.5);
+                    let mut strikes = Vec::new();
+                    let mut y = [0.; 125];
+                    for (i, h) in y.iter_mut().enumerate() {
+                        let prev = hero.support_side();
+                        let t = i as f32 / 60.;
+                        hero.advance(&v, 1. / 60., t, Vec2::X, run);
+                        let st = hero.state(&v);
+                        let pose = pose::solve(role, &st, t, [st.p; 3]);
+                        let hips = pose[Bone::Pelvis as usize].transform_point3(Vec3::Y * 0.846);
+                        *h = hips.y;
+                        if i >= 30 && prev != hero.support_side() {
+                            strikes.push(i);
+                        }
+                        let leg = hero.support_side();
+                        if i >= 30 && hero.foot_phase(leg).abs() < 0.1 {
+                            assert!(v.ground.gap(st.feet[leg], role.size()).abs() < 0.006);
+                            // By mid-stance, the neck has moved towards the supporting
+                            // boot even if the uphill hip has tilted the waist away.
+                            let neck = pose[Bone::Chest as usize].transform_point3(Vec3::Y * 1.42);
+                            let side = Quat::from_rotation_y(st.yaw) * Vec3::X;
+                            let shift = (neck - hips).dot(side) * if leg == 0 { 1. } else { -1. };
+                            assert!(
+                                (0.005..0.036).contains(&shift),
+                                "{role:?} run={run} support={leg} neck shift {shift}"
+                            );
+                        }
+                    }
+                    let low = |i: usize| y[i..=i + 6].iter().copied().fold(f32::INFINITY, f32::min);
+                    strikes.retain(|i| i + 6 < y.len());
+                    assert!(strikes.len() >= 3);
+                    for pair in strikes.windows(2) {
+                        let (a, b) = (pair[0], pair[1]);
+                        let difference = (low(a) - low(b)).abs();
+                        let (first, second) = (y[a] - low(a), y[b] - low(b));
+                        assert!(
+                            difference < 0.006,
+                            "{role:?} run={run} slope={slope} low points differ by {difference} m"
+                        );
+                        assert!(
+                            first.min(second) > 0.004 && (first - second).abs() < 0.006,
+                            "{role:?} run={run} slope={slope} drops {first}, {second}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn torso_leans_into_the_grade_without_tipping_the_head() {
+        use Bone::*;
+        let posture = |grade: f32| {
+            let v = test_lane(grade, 0.);
+            let mut hero = Avatar::at(&v, Role::Carrier, vec2(-2.32, -5.6), PI * 0.5);
+            for i in 1..=60 {
+                hero.advance(&v, 1. / 60., i as f32 / 60., Vec2::X, false);
+            }
+            let st = hero.state(&v);
+            let pose = pose::solve(hero.role, &st, 1., [st.p; 3]);
+            [Chest, Head].map(|b| pose[b as usize].transform_vector3(Vec3::Y).normalize().x)
+        };
+        let [up, head_up] = posture(0.12);
+        let [down, head_down] = posture(-0.12);
+        assert!(up - down > 0.02, "uphill {up}, downhill {down}");
+        assert!((head_up - head_down).abs() < 0.01);
     }
 
     #[test]

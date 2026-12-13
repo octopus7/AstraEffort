@@ -88,8 +88,12 @@ pub(super) fn pelvis(w: &State, scale: f32, wave: f32) -> (Quat, Vec3) {
     let weight = w.transfer(0.);
     let facing = Quat::from_rotation_y(w.yaw);
     let sway = w.transfer(0.024) * 0.034 + (1. - motion) * 0.018 * wave;
-    let pelvis_q =
-        facing * Quat::from_rotation_y(gait * 0.101) * Quat::from_rotation_z(weight * 0.058);
+    // Both boot banks describe the cross slope. Share a little of it
+    // between the hips instead of asking only the uphill knee to flex.
+    let bank = -w.ground_normal.dot(facing * X);
+    let pelvis_q = facing
+        * Quat::from_rotation_y(gait * 0.101)
+        * Quat::from_rotation_z(weight * 0.058 + 0.34 * bank * motion);
     let mut hip_center = w.p.extend_y(w.ground)
         + facing
             * vec3(
@@ -177,17 +181,23 @@ fn limbs(
         Role::Carrier => 0.185,
         Role::Farmer => 0.145,
     } * w.task;
-    let lean =
-        0.026 + walking * 0.034 + busy + 0.34 * w.settle(0.035) - if load { 0.093 } else { 0. };
+    let grade = -w.ground_normal.dot(facing * Z);
+    let lean = 0.026 + walking * 0.034 + busy + 0.34 * w.settle(0.035) + 0.19 * grade * w.travel()
+        - if load { 0.093 } else { 0. };
     // Counter-rotate the shoulders. Keep the two-handed carry quieter.
     let twist = 0.034 * wave + 0.13 * w.ahead - swing_at(0.028) * if load { 0.029 } else { 0.068 };
-    let bank = -shoulders * if load { 0.026 } else { 0.041 };
+    let spine = pose[Pelvis as usize].transform_point3(Y * 1.005)
+        + Y * (0.0054 * breath + scale * spine_lag);
+    // Move the upper body part of the way towards the loaded boot. Measure
+    // from the rotated waist so an uphill hip cannot push the chest downhill.
+    let support = w.feet[1].at.lerp(w.feet[0].at, 0.5 + 0.5 * shoulders);
+    let balance = hip_center.lerp(support, if load { 0.19 } else { 0.27 });
+    let tilt = (spine - balance).dot(facing * X) / ((1.42 - 1.005) * scale);
+    let bank = tilt.clamp(-0.09, 0.09) * w.travel();
     let chest_q = facing
         * Quat::from_rotation_y(twist)
         * Quat::from_rotation_x(lean)
         * Quat::from_rotation_z(bank - 0.032 * w.ahead);
-    let spine = pose[Pelvis as usize].transform_point3(Y * 1.005)
-        + Y * (0.0054 * breath + scale * spine_lag);
     let chest = joint(Y * 1.005, spine, chest_q, scale);
     pose[Chest as usize] = chest;
     // A brief glance across the square and a nod to a neighbour within view.
