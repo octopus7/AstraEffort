@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build --base ./ && node tools/pack.mjs",
+    "build": "npm run build:web && node tools/pack.mjs",
+    "build:web": "vite build --base ./",
     "preview": "vite preview --host 127.0.0.1",
     "capture": "node tools/capture.mjs",
     "textures": "node tools/surfaces.mjs && node tools/surfaces-leaves.mjs && node tools/asphalt.mjs"

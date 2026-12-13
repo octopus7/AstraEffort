@@ -2,7 +2,7 @@
 
 A collection of 3D games and modeling studies made with **Astra 6.2** and **Astra 6.3**.
 
-**Interactive** · [Creek village](#creek-village) · [RustCraft](#rustcraft) · [Azureleaf](#azureleaf) · [Astra Arcade](#astra-arcade) · [Princess](#princess)
+**Interactive** · [Creek village](#creek-village) · [RustCraft](#rustcraft) · [Azureleaf](#azureleaf) · [Astra Arcade](#astra-arcade) · [Ameagari](#ameagari) · [Princess](#princess)
 
 **Modeling studies** · [Character modeling](#character-modeling) · [Character busts](#character-busts) · [Port Azure](#port-azure) · [Rust Nature](#rust-nature) · [Green Payphone](#green-payphone)
 
@@ -46,6 +46,14 @@ To play on Windows, run `cargo run --release --locked` from `Astra63/rustrpg`. P
 | ![A neon alley reflected in puddles](Astra63/3d-games/work/records/04/progress/035.webp) | ![A steam train hauling freight past a farm](Astra63/3d-games/work/records/05/progress/032.webp) | ![A clockmaker solving a puzzle with echoes of past moves](Astra63/3d-games/work/records/06/progress/001.webp) |
 
 To play locally, run `node Astra63/3d-games/check-release.mjs --preview` from the repository root and open the first URL.
+
+### Ameagari
+
+Walk down a Japanese residential lane just after the rain in [Ameagari (雨上がり)](Astra63/Ameagari/), a first-person Three.js scene. Follow the lanterns past the [blue vending machine](Astra63/Ameagari/evidence/drinks.png) and look down to see the [evening sky reflected in the puddles](Astra63/Ameagari/evidence/rain.png).
+
+![Streetlights and the pink sunset reflect on wet asphalt between garden walls in Ameagari](Astra63/Ameagari/evidence/alley.png)
+
+In `Astra63/Ameagari`, run `npm ci` and then `npm run dev`. Open the local URL in your browser, move with `WASD`, and drag to look around.
 
 ### Princess
 

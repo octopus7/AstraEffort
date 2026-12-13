@@ -1,13 +1,13 @@
-// Turn Vite's single entry build into a self-contained file:// edition.
+// Turn the web build into a self-contained file:// edition.
 // Embed assets without changing their bytes. Three's LoadingManager maps
 // each URL to the corresponding local Blob when the standalone page opens.
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { join, extname } from 'node:path'
 
 const template=await readFile('dist/index.html','utf8')
-const tag=template.match(/<script type="module"[^>]* src="\.?\/(assets\/[^"]+\.js)"><\/script>/)
-if(!tag)throw Error('A single Vite entry script is required')
-const source=await readFile(join('dist',tag[1]),'utf8')
+const tag=template.match(/<script data-scene="\.\/(assets\/[^"]+\.js)">/)
+if(!tag)throw Error('Missing scene entry')
+const source=await readFile(join('dist',tag[1]),'base64')
 const license=await readFile('node_modules/three/LICENSE','utf8')
 const tags=[]
 for(const dir of ['','surfaces/']) {
@@ -19,7 +19,9 @@ for(const dir of ['','surfaces/']) {
   }
 }
 const credits='<!--\nSky HDRI: The Sky Is On Fire, Greg Zaal, Poly Haven, CC0.\nhttps://polyhaven.com/a/the_sky_is_on_fire\n'+license+'\n-->'
-const inline='<script type="module">'+source.replace(/<\/script/gi,'<\\/script')+'</script>'
-const html=template.replace(tag[0],'').replace('</body>',()=>[credits,...tags,inline,'</body>'].join('\n'))
+const inline='<script data-scene="data:text/javascript;base64,'+source+'">'
+const html=template
+  .replace('<main id="load">','<main id="load" data-state="loading">')
+  .replace(tag[0],()=>[credits,...tags,inline].join('\n'))
 await writeFile('dist/Ameagari.html',html)
 console.log('Offline edition: dist/Ameagari.html ('+tags.length+' assets)')

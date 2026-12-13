@@ -1,20 +1,23 @@
 import { chromium } from 'playwright-core'
 import { PNG } from 'pngjs'
-import { writeFile, mkdir } from 'node:fs/promises'
+import { writeFile, mkdir, readdir, stat } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { createServer } from 'vite'
+import { createServer, preview } from 'vite'
 import { pathToFileURL } from 'node:url'
 import { strict as assert } from 'node:assert'
 
 const mobile=process.argv.includes('--mobile')
 const offline=process.argv.includes('--offline')
+const web=!offline&&process.argv.includes('--web')
 const quick=mobile||process.argv.includes('--quick')
 const width=Number(process.env.WIDTH || (mobile?393:(quick ? 1344 : 1920)))
 const height=Number(process.env.HEIGHT || (mobile?852:(quick ? 756 : 1080)))
 const folder=quick?'.cache':'evidence'
 await mkdir(folder,{recursive:true})
-const server=offline ? null : await createServer({server:{host:'127.0.0.1',port:5237,hmr:false,watch:null},logLevel:'error'})
-await server?.listen()
+const serverOptions={host:'127.0.0.1',port:5237,hmr:false,watch:null}
+const server=offline ? null : web ? await preview({preview:serverOptions,logLevel:'error'})
+  : await createServer({server:serverOptions,logLevel:'error'})
+if(!web)await server?.listen()
 const errors=[]
 let browser
 try {
@@ -33,12 +36,44 @@ try {
   page.on('requestfailed',r=>{if(!r.url().includes('favicon'))errors.push(r.url())})
   const start=Date.now()
   const url=offline?pathToFileURL('dist/Ameagari.html').href:server.resolvedUrls.local[0]
+  const requests=[]
+  let estimate
+  page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(new URL(r.url()).pathname)})
   if(offline)await page.context().setOffline(true)
   await page.goto(url+'?inspect=1&quality=full')
+  if(!offline){
+    const button=page.getByRole('button',{name:'다운로드 후 시작'})
+    await button.waitFor()
+    await page.waitForLoadState('networkidle')
+    assert(!await page.locator('canvas').getAttribute('data-ready'))
+    if(web){
+      assert.deepEqual(requests,['/'],'the initial page must make a single request')
+      await mkdir('.cache',{recursive:true})
+      await page.screenshot({path:'.cache/welcome'+(mobile?'-mobile':'')+'.png'})
+    } else assert(!requests.some(p=>/dusk\.hdr|surfaces\/|\/src\/|\/three/.test(p)))
+    estimate=await page.locator('#estimate strong').textContent()
+    console.log('before click',requests,estimate)
+    if(mobile)await button.tap()
+    else await button.click()
+  }
   await page.waitForSelector('canvas[data-ready=true]',{timeout:90000}).catch(async e=>{
     console.error(await page.locator('#status').innerText());throw e
   })
   console.log('first frame',Date.now()-start)
+  if(web){
+    const files=[]
+    let bytes=0
+    for(const name of await readdir('dist',{recursive:true})){
+      if(name==='index.html'||name==='Ameagari.html')continue
+      const file=await stat('dist/'+name)
+      if(!file.isFile())continue
+      files.push('/'+name.replaceAll('\\','/'))
+      bytes+=file.size
+    }
+    assert.deepEqual(requests.slice(1).sort(),files.sort(),'expected one request per scene file')
+    assert.equal(estimate,`약 ${Math.round(bytes/1e6)} MB`,'incorrect download estimate')
+    console.log('after click',files.length,'files',bytes,'bytes')
+  }
   await page.keyboard.press('h')
   await page.waitForTimeout(1100)
   if(mobile) {

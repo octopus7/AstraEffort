@@ -40,15 +40,16 @@ function background(root) {
   }
 }
 
-async function main() {
+export async function main() {
   const renderer=new THREE.WebGLRenderer({canvas:screen,powerPreference:'high-performance',alpha:false})
   if(!renderer.extensions.has('EXT_color_buffer_float'))throw Error('HDR 렌더링을 지원하는 WebGL 2 그래픽 장치가 필요합니다.')
   const camera=new THREE.PerspectiveCamera(62,1,.045,126)
   const scene=new THREE.Scene()
   const controls=walker(screen,camera)
   const world=new THREE.Group()
-  const finishLoading=assets()
-  const dusk=sky(renderer,scene)
+  const finishLoading=assets((count,total)=>{
+    status.textContent=`장면 파일을 불러오는 중 · ${count} / ${total}`
+  })
   await next()
   buildHouses(world)
   buildProps(world)
@@ -58,10 +59,14 @@ async function main() {
   batch(world,scene)
   status.textContent='골목의 간접광을 계산하는 중'
   await next()
+  // Start the HDR request alongside the light bake and attach its rejection
+  // handler in this same turn, even if the server fails immediately.
+  const dusk=sky(renderer,scene)
   const lights={...lightGrid(bakeIrradiance(scene)), ...fixtureShadows(renderer,scene)}
   bindLighting(scene,lights)
   const asphalt=road(scene,lights)
   const post=film(renderer,camera)
+  status.textContent='하늘과 표면을 불러오는 중'
   await Promise.all([dusk,finishLoading()])
   captureCarProbe(renderer,scene)
   let resolution=1, windowTime=0, samples=0
@@ -115,7 +120,10 @@ async function main() {
     post.draw(scene,elapsed,dt)
     frame++
     if(frame===3){
-      document.querySelector('#load').classList.add('hidden')
+      const intro=document.querySelector('#load')
+      intro.classList.add('hidden')
+      intro.inert=true
+      setTimeout(()=>intro.remove(),650)
       controls.show()
       screen.dataset.ready='true'
       console.info('Ameagari',sources.length,'emitters',renderer.info.render.triangles,'tris per frame including mirror',renderer.info.render.calls,'draws')
@@ -124,7 +132,3 @@ async function main() {
   }
   requestAnimationFrame(draw)
 }
-main().catch(error=>{
-  console.error(error)
-  status.textContent=error.message || '장면을 불러오지 못했습니다. WebGL 2 설정을 확인해 주세요.'
-})

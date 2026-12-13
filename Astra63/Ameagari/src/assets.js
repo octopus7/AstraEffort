@@ -20,14 +20,21 @@ function useEmbeddedAssets() {
 
 // A sentinel keeps the loading queue open until the last material and HDR
 // source have been registered. The car's probe needs their final colours.
-export function assets(){
+export function assets(onProgress){
   useEmbeddedAssets()
   const manager=DefaultLoadingManager
-  let error
+  let error, registered=false
   const loaded=new Promise((resolve,reject)=>{
-    manager.onLoad=()=>error?reject(error):resolve()
+    manager.onLoad=()=>{
+      manager.onProgress=manager.onLoad=manager.onError=undefined
+      if(error)reject(error)
+      else resolve()
+    }
+    manager.onProgress=(_,count,total)=>{
+      if(registered && !error && count<total)onProgress(count-1,total-1)
+    }
     manager.onError=url=>{error=new Error('파일을 불러올 수 없습니다. '+url)}
   })
   manager.itemStart('street')
-  return ()=>{manager.itemEnd('street');return loaded}
+  return ()=>{registered=true;manager.itemEnd('street');return loaded}
 }

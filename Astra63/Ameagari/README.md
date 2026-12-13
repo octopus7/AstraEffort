@@ -2,6 +2,10 @@
 
 [English](#english) · [한국어](#한국어) · [日本語](#日本語) · [실행 및 조작](#실행-및-조작) · [작업 시간](#작업-시간)
 
+**프롬프트 출처** · [@norio의 X 게시물](https://x.com/norio/status/2132064425373016086)
+
+각 언어의 마지막 Cloudflare Pages 항목은 이 프로젝트에서 추가로 요청한 배포 조건입니다.
+
 각 언어의 코드 블록 오른쪽 위에 있는 복사 버튼으로 프롬프트 전체를 복사할 수 있습니다. 복사 버튼을 지원하는 Markdown 뷰어에서 열어 주세요.
 
 ## English
@@ -120,6 +124,12 @@ Divide the work appropriately and run the following areas in parallel.
 - Roughness map generation
 
 Coordinate these parallel tasks effectively to achieve **exceptional detail and visual density**.
+
+## Additional requirements for Cloudflare Pages
+
+- Prepare a web build for Cloudflare Pages and verify each deployed file against the platform's size limit. Keep the self-contained offline HTML out of the upload.
+- Show the estimated download size on the welcome screen. Use a small, lossy copy of a pre-rendered view of the alley as a blurred background.
+- Wait for the visitor to select “Download and start” before fetching the 3D code, HDR panorama or textures. Check the browser's network requests before and after the click.
 ```
 
 ## 한국어
@@ -238,6 +248,12 @@ Three.js를 사용하고, **HDR을 지원하는 글로벌 일루미네이션(GI,
 - 러프니스 맵 생성
 
 각 작업을 효과적으로 병렬 처리하여 **압도적인 수준의 디테일과 정보 밀도를 구현해 주세요.**
+
+## 【추가 요청 · Cloudflare Pages 배포】
+
+- Cloudflare Pages에 올릴 웹 빌드를 준비하고, 배포 파일 각각이 용량 제한을 충족하는지 확인해 주세요. 오프라인용 단일 HTML은 업로드에서 제외해 주세요.
+- 첫 화면에서 예상 다운로드 용량을 알려 주세요. 미리 렌더링한 골목 이미지를 저용량으로 손실 압축하고 흐리게 처리해 배경으로 사용해 주세요.
+- 방문자가 ‘다운로드 후 시작’ 버튼을 눌렀을 때 3D 코드, HDR 파노라마, 텍스처 다운로드를 시작해 주세요. 브라우저에서 클릭 전후의 네트워크 요청을 확인해 주세요.
 ```
 
 ## 日本語
@@ -356,11 +372,19 @@ Three.js を使用し、**HDR に対応したグローバルイルミネーシ�
 - ラフネスマップの生成
 
 それぞれの作業を効果的に並列化し、**圧倒的なディテールと情報密度を実現してください。**
+
+## 【追加要件 · Cloudflare Pages へのデプロイ】
+
+- Cloudflare Pages 用のウェブ版をビルドし、配信する各ファイルがサイズ制限内に収まっていることを確認してください。オフライン用の単一 HTML ファイルはアップロード対象から除外してください。
+- 最初の画面にダウンロード容量の目安を表示してください。事前にレンダリングした路地の画像を非可逆圧縮で軽量化し、ぼかして背景に使ってください。
+- 「ダウンロードして開始」ボタンを押した時点で、3D コード、HDR パノラマ、テクスチャのダウンロードを開始してください。クリック前後のネットワークリクエストをブラウザで確認してください。
 ```
 
 ## 실행 및 조작
 
 저장소를 처음 받은 경우 이 폴더에서 `npm ci`를 실행한 뒤 `npm run dev`로 골목을 열 수 있습니다. 오프라인에서는 `npm run build`로 생성한 `dist/Ameagari.html`을 Chrome 또는 Edge에서 열어 주세요. 빌드 결과물인 `dist/`는 Git에서 제외됩니다. WebGL 2와 부동소수점 렌더 타깃을 지원하는 그래픽 장치가 필요합니다.
+
+웹 버전은 첫 화면에서 예상 다운로드 용량을 안내합니다. **다운로드 후 시작**을 누르면 3D 코드와 장면 파일을 받아 골목이 열립니다. 오프라인 HTML은 모든 파일을 포함하므로 바로 실행됩니다.
 
 | 입력 | 동작 |
 | --- | --- |
@@ -374,6 +398,12 @@ Three.js を使用し、**HDR に対応したグローバルイルミネーシ�
 
 조금 뒤로 물러나면 처마와 전선이 화면에 더 들어옵니다. 첫 등롱 아래에서 왼쪽을 보면 대문과 화분이 보이고, 시선을 내리면 맨홀의 벚꽃 문양과 전선이 비치는 물웅덩이가 보입니다. 차 앞에서 왼쪽 가장자리를 따라 지나갈 수 있습니다.
 
+### Cloudflare Pages 배포
+
+루트 디렉터리를 `Astra63/Ameagari`, 빌드 명령을 `npm run build:web`, 출력 디렉터리를 `dist`로 설정합니다. 수동 업로드 시에도 이 명령으로 생성한 웹 빌드를 사용하세요. `npm run build`는 [Pages의 파일당 25 MiB 제한](https://developers.cloudflare.com/pages/platform/limits/#file-size)을 넘는 오프라인 파일도 함께 생성합니다.
+
+웹 빌드의 첫 요청은 약 24 KB의 HTML 한 건입니다. 첫 시점의 렌더를 손실 압축한 [WebP](src/alley.webp)를 HTML에 넣고 CSS로 흐리게 표시합니다. 버튼을 누른 뒤 받는 26개 파일은 약 42 MB이며 가장 큰 파일은 `dusk.hdr`(22.68 MiB)입니다. 안내 용량은 빌드 시 장면 코드와 리소스 크기를 합산해 표시합니다. 압축과 브라우저 캐시에 따라 실제 전송량은 달라집니다.
+
 ### 개발과 재현
 
 이 디렉터리에서 Node.js 22.18과 npm으로 확인했습니다. 처음 한 번 `npm ci`를 실행해 의존성을 설치합니다.
@@ -381,8 +411,10 @@ Three.js を使用し、**HDR に対応したグローバルイルミネーシ�
 | 명령 | 결과 |
 | --- | --- |
 | `npm run dev` | 터미널에 표시된 로컬 주소에서 실행 |
+| `npm run build:web` | Cloudflare Pages 업로드용 웹 파일만 `dist/`에 생성 |
 | `npm run build` | 배포용 `dist/index.html`과 오프라인 단일 파일 `dist/Ameagari.html` 생성 |
 | `npm run preview` | 빌드한 웹 버전을 로컬 서버로 확인 |
+| `npm run capture -- --web --quick` | 빌드한 웹 버전에서 클릭 전후의 파일 요청과 장면 렌더링 확인 |
 | `npm run capture -- --offline` | 빌드한 HTML을 네트워크가 차단된 Chrome에서 열어 동선, 노출, 충돌 검사 및 캡처 재생성 |
 | `npm run capture -- --offline --mobile` | 두 손가락 조작과 세로·가로 화면 전환을 Chrome에서 에뮬레이션 |
 | `npm run textures` | 자갈, 아스팔트, 웅덩이, 나뭇잎, 표면용 PBR 맵 재생성 |
