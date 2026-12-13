@@ -20,7 +20,7 @@ pub(super) fn paint(v: &mut Vec<Ink>, g: &Game, crescent: glam::Mat4, chord: Vec
     let h = &g.hero;
     if h.swing > 0. {
         let phase = h.progress();
-        let forward = forward(h.yaw);
+        let forward = forward(h.pose_yaw());
         let right = forward.cross(Vec3::Y);
         let light = if h.stage == 4 {
             vec3(0.47, 0.95, 1.47)

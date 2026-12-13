@@ -47,22 +47,29 @@ impl Gesture {
         } else {
             0.
         };
-        let gait = h.step.sin() * run * (1. - leap);
+        let steady = if archer { action * 0.70 } else { 0. };
+        let gait = h.step.sin() * run * (1. - leap) * (1. - steady);
         let guard = if h.guard || h.counter > 0. { 1. } else { 0. };
         let breath = (time * 2.8).sin();
         let bob = (breath - 1.) * 0.003
-            + (h.step.sin().powi(2) * 0.077 - 0.068) * run * (1. - leap)
+            + (h.step.sin().powi(2) * 0.077 - 0.068) * run * (1. - leap) * (1. - steady)
             - dash * 0.15
             - guard * 0.055
             - action * 0.055;
-        let root = move_to(h.p + Vec3::Y * bob) * Mat4::from_rotation_y(-h.yaw + spin);
+        let root = move_to(h.p + Vec3::Y * bob) * Mat4::from_rotation_y(-h.pose_yaw() + spin);
+        let travel = vec3(
+            root.x_axis.truncate().dot(h.vel),
+            0.,
+            root.z_axis.truncate().dot(h.vel),
+        ) * (steady / 6.25);
         let body = joint(
             "body",
             root,
             rot(
-                -0.15 * run - 0.56 * dash - 0.09 * guard + 0.41 * h.hurt,
+                -0.15 * (run * (1. - steady) - travel.z) - 0.56 * dash - 0.09 * guard
+                    + 0.41 * h.hurt,
                 slash * 1.38 + gait * 0.13 - guard * 0.43,
-                -0.055 * gait - 0.08 * action,
+                -0.055 * gait - 0.08 * action - 0.10 * travel.x,
             ),
         );
 

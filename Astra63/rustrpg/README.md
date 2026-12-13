@@ -65,8 +65,8 @@ Windows에서 `dist\Azureleaf.exe`를 더블 클릭한다. 처음 실행하면 W
 
 ## 전투 요령
 
-- **푸른 기사**는 세 번째 타격으로 작은 적을 띄우고 네 번째 회전 공격으로 주변을 쓸어낸다.
-- **엘프 궁수**는 시야 방향과 거리에 따라 24m 안의 적을 자동으로 고른다. 활을 당기면 민트색 표식의 원이 차오르고, 시점을 돌려도 발사할 때까지 해당 적을 추적한다. 적이 쓰러지거나 사거리에서 벗어나면 새 대상을 찾는다. E를 누르면 추가 대상 위에 하늘색 마름모가 나타난다. 일곱 발의 별빛 화살을 여러 적에게 나눠 보내며 적이 하나라면 한곳에 모인다. 적중 직전 방어에 성공하면 세 발로 반격한다.
+- **푸른 기사**는 세 번째 타격으로 작은 적을 띄우고 네 번째 회전 공격으로 주변을 쓸어낸다. 네 번째 타격이 적중하면 약 75ms 동안 동작이 멈추고 낮은 타격음이 한 번 울린다. 그사이에 누른 회피나 기술 입력은 동작이 재개될 때 처리된다.
+- **엘프 궁수**는 시야 방향과 거리에 따라 24m 안의 적을 자동으로 고른다. 옆걸음이나 뒷걸음으로 거리를 조절하며 사격할 수 있다. 활을 당기면 민트색 표식의 원이 차오르고, 시점을 돌려도 발사할 때까지 해당 적을 추적한다. 적이 쓰러지거나 사거리에서 벗어나면 새 대상을 찾는다. E를 누르면 추가 대상 위에 하늘색 마름모가 나타난다. 일곱 발의 별빛 화살을 여러 적에게 나눠 보내며 적이 하나라면 한곳에 모인다. 적중 직전 방어에 성공하면 세 발로 반격한다.
 - 마지막 타격 후 2초 안에 다시 맞히면 연속 타격이 이어진다. 한 번 맞힐 때마다 피해 배율이 0.02씩 올라가고 25타부터는 1.50배가 유지된다.
 - 공격을 받기 직전 0.29초 안에 방어를 시작하면 피해 없이 반격한다. 방어를 계속 유지하면 받는 피해가 약 17%로 줄어든다. 바닥의 붉은 부채꼴은 적의 공격 범위다. 거인이 던지는 바위의 낙하 지점에는 붉은 원이 나타난다.
 - 쓰러진 적이 남긴 파란 결정은 자동으로 모이며 하나에 체력을 3 회복한다. 첫 두 전투를 마치면 용기, 생명, 바람 중 하나를 골라 공격력, 최대 체력, 동작 속도와 기술 재사용 시간을 강화한다.
@@ -100,6 +100,7 @@ cargo run --locked -- --smoke
 cargo run --locked -- --capture target/captures
 cargo run --locked -- --capture target/heroes portrait_knight portrait_elf select_knight_en select_elf_ko select_elf_ja zoom_elf_ko demo_knight_attack_32_ko demo_elf_skill_112_ko arrow_side volley_draw_ko volley_ko
 cargo run --release --locked -- --elf-film target/elf-film-01 1600
+cargo run --release --locked -- --combat-film target/combat-film-01 1600
 cargo run --locked -- --capture target/sky settings midday_sky sunset_sky night_sky rain_sky snow_sky mist_sky
 cargo run --locked -- --record target/recording-01 1920
 cargo run --locked -- --weather-film target/recording-02 1920
@@ -112,7 +113,9 @@ cargo test --locked capture::natural_day -- --ignored --nocapture
 
 - `--smoke`는 숨겨진 창에서 125프레임 동안 별도 프로필을 이용한 언어 저장·다시 읽기, 캐릭터 선택과 취소, 드래그 회전, 확대 후 버튼을 눌러 기술 시연, 두 캐릭터의 전투, 일시 정지, 하늘 설정과 재시작을 검사한다.
 - `--capture`는 실제 장면을 1600×900 PNG로 기록한다. 폴더명 뒤에 [캡처 장면 이름](src/capture.rs)을 나열하면 해당 장면만 저장한다. 언어별 화면은 장면 이름에 `_en`, `_ko`, `_ja`를 붙인다. 두 초상은 전용 카메라로 384×384 크기로 직접 캡처한다. 재생성 방법은 [캐릭터 모델 문서](tools/hero/README.md)를 참고한다.
-- `--record`는 자동 전투를 `playthrough.mp4`에 녹화한다. `--weather-film`은 전투 전 하늘의 하루를 60초짜리 `weather.mp4`로, `--weather-battle`은 F5를 적용한 전투를 `weather-battle.mp4`로 녹화한다. `--elf-film`은 기사의 4연타, 엘프의 확대·회전·방어·일제 사격 시연과 엘프 궁수의 세 전투를 `elf.mp4`에 녹화한다. 네 명령에는 PATH에서 찾을 수 있는 FFmpeg와 새 출력 폴더가 필요하다. 60fps, 16대 9 비율이며 가로 크기는 640~3840 사이의 32의 배수다. 생략하면 1280×720을 사용한다.
+- `--record`는 자동 전투를 `playthrough.mp4`에 녹화한다. `--weather-film`은 전투 전 하늘의 하루를 60초짜리 `weather.mp4`로, `--weather-battle`은 F5를 적용한 전투를 `weather-battle.mp4`로 녹화한다. `--elf-film`은 기사의 4연타, 엘프의 확대·회전·방어·일제 사격 시연과 엘프 궁수의 세 전투를 `elf.mp4`에 녹화한다.
+- `--combat-film`은 기사 연타 6초와 궁수 이동 사격 8초를 같은 시작 지점에서 녹화해 `combat.mp4`로 저장한다. 반복 실행하면 같은 조작을 재현할 수 있다.
+- 모든 녹화에는 PATH에서 찾을 수 있는 FFmpeg와 새 출력 폴더가 필요하다. 60fps, 16대 9 비율이며 가로 크기는 640~3840 사이의 32의 배수다. 생략하면 1280×720을 사용한다.
 - `--benchmark`는 창과 수직 동기화 없이 60프레임을 예열한 뒤 자동 전투를 실행한다. 30프레임마다 GPU 작업이 끝나기를 기다리고 프레임당 평균 처리 시간을 새 CSV에 쓴다. 화면에 표시되는 실제 FPS와는 다르다.
 - `capture::sky_resizes`는 최소화에 해당하는 크기를 거쳐 여섯 가지 해상도로 전환하고 `target/sky-resizes`에 하늘 설정과 전투 화면을 기록한다.
 - `capture::weather_cost`는 하늘 설정 상태에서 같은 카메라 경로를 돌며 12시와 22시의 다섯 날씨를 1080p와 4K에서 비교한다. 결과는 `target/weather-cost/weather.csv`에 남는다.

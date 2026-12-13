@@ -77,7 +77,7 @@ pub(super) fn pose(
         root.transform_vector3(vec3(0.95, -0.43, 0.56)),
     );
     let crescent = move_to(grip)
-        * Mat4::from_rotation_y(-h.yaw)
+        * Mat4::from_rotation_y(-h.pose_yaw())
         * rot(
             0.07 * (1. - lift),
             0.96 * (1. - lift),

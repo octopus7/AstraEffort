@@ -110,17 +110,18 @@ pub fn hero(batches: &mut [Batch], model: &Model, g: &Game) -> HeroPose {
             0.10 * gait + 0.04 * (g.time * 2.2).sin(),
         ),
     );
+    let hips = root * Mat4::from_rotation_y(h.pose_yaw() - h.hip_yaw());
     let flare = 1. + (run * 0.70).max(0.82 * leap) + 0.15 * action;
     rig.joint(
         "skirt",
-        root,
+        hips,
         rot(0.04 * breath - 0.06 * run, 0.12 * slash, 0.)
             * Mat4::from_scale(vec3(1. + 0.09 * action, 1., flare)),
     );
     let legs = stride::Stride {
         hero: h,
         on_stage: g.mode == Mode::Select,
-        root,
+        root: hips,
         guard,
         action,
         dash,
@@ -134,7 +135,7 @@ pub fn hero(batches: &mut [Batch], model: &Model, g: &Game) -> HeroPose {
         let stride = gait * s;
         rig.joint(
             tail,
-            root,
+            hips,
             rot(
                 -0.17 - 0.67 * run - 0.38 * leap + 0.1 * (g.time * 4. + s).sin() - 0.35 * action,
                 0.15 * stride,

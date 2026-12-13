@@ -89,8 +89,11 @@ impl Kind {
         self.reach() + 0.36
     }
 }
-pub fn stride_rate(run: f32) -> f32 {
-    5. + 9. * run
+pub struct Gait {
+    pub forward: f32,
+    pub sideways: f32,
+    pub spread: f32,
+    pub rate: f32,
 }
 pub fn forward(yaw: f32) -> Vec3 {
     vec3(yaw.sin(), 0., -yaw.cos())
@@ -198,6 +201,8 @@ pub struct Hero {
     pub yaw: f32,
     pub run: f32,
     pub step: f32,
+    draw_turn: f32,
+    hip_turn: f32,
     pub max_hp: f32,
     pub hp: f32,
     pub swing: f32,
@@ -228,6 +233,8 @@ impl Hero {
             yaw: 0.,
             run: 0.,
             step: 0.,
+            draw_turn: 0.,
+            hip_turn: 0.,
             hp: 280.,
             max_hp: 280.,
             swing: 0.,
@@ -250,6 +257,57 @@ impl Hero {
             air: 0.,
         }
     }
+    pub fn pose_yaw(&self) -> f32 {
+        self.yaw + self.draw_turn
+    }
+
+    pub fn hip_yaw(&self) -> f32 {
+        self.pose_yaw() + self.hip_turn
+    }
+
+    // Share stride timing and stance width between foot IK and footprints.
+    pub fn gait(&self) -> Gait {
+        let rate = 5. + 9. * self.run;
+        if self.role == Role::Knight {
+            return Gait {
+                forward: 1.,
+                sideways: 0.,
+                spread: 0.,
+                rate,
+            };
+        }
+        let front = forward(self.hip_yaw());
+        // Keep the feet continuous while decelerating through a reversal.
+        let travel = (planar(self.vel) / (6.25 * self.run).max(0.3)).clamp_length_max(1.);
+        let sideways = travel.dot(front.cross(Vec3::Y));
+        let along = travel.dot(front);
+        Gait {
+            forward: along,
+            sideways,
+            spread: 0.054 * sideways.abs(),
+            rate: rate * (1. + 0.38 * sideways.abs() + 0.16 * (-along).max(0.)),
+        }
+    }
+
+    fn turn_into_shot(&mut self, previous: f32, dt: f32) {
+        // Logical aim remains exact for targeting. Turn the visible torso
+        // through the shortest arc and settle before the release pose.
+        self.draw_turn = if self.swing > 0. && !self.dealt {
+            let remaining = self.swing_time * (0.42 - self.progress());
+            let delta = (previous - self.yaw + PI).rem_euclid(TAU) - PI;
+            delta * (1. - 1.55 * dt / remaining.max(dt)).max(0.)
+        } else {
+            0.
+        };
+        let sideways = self.vel.dot(forward(self.pose_yaw()).cross(Vec3::Y));
+        let twist = if self.swing > 0. && self.dodge == 0. {
+            (sideways / 4.).clamp(-1., 1.) * 0.72
+        } else {
+            0.
+        };
+        self.hip_turn += (twist - self.hip_turn) * (1. - (-16. * dt).exp());
+    }
+
     pub fn progress(&self) -> f32 {
         1. - self.swing / self.swing_time
     }
@@ -679,11 +737,18 @@ impl Game {
         }
         if hit {
             self.shake = if stage >= 3 { 0.064 } else { 0.032 };
-            self.stop = if stage >= 3 { 0.052 } else { 0.029 };
+            // One impact per swing, even when the spin catches a whole group.
+            // At 120 Hz these hold the contact pose for 9, 7 or 4 ticks.
+            let (pause, sound) = match stage {
+                3 => (0.072, Cue::Finisher),
+                4.. => (0.052, Cue::Hit),
+                _ => (0.029, Cue::Hit),
+            };
+            self.stop = pause;
             if stage == 2 && self.hero.air < 0.25 {
                 self.hero.vel.y = 7.65;
             }
-            self.cues.push(Cue::Hit)
+            self.cues.push(sound)
         }
     }
     fn inflict(&mut self, i: usize, stage: usize, dir: Vec3, base: f32, tint: Vec3) {
@@ -796,6 +861,7 @@ impl Game {
     }
     fn move_hero(&mut self, input: Input, dt: f32) {
         let dir = planar(input.movement).clamp_length_max(1.);
+        let previous_yaw = self.hero.pose_yaw();
         let h = &mut self.hero;
         let previous = h.p;
         for t in [
@@ -881,19 +947,29 @@ impl Game {
         }
         h.air = (h.p.y - y).max(0.);
         h.run += ((planar(h.vel).length() / 6.25).min(1.) - h.run) * (dt * 16.).min(1.);
-        let rate = stride_rate(h.run);
+        if h.role == Role::Elf {
+            if h.swing > 0. && !h.dealt {
+                let aim = self.capture_target().unwrap_or(forward(self.yaw));
+                self.hero.yaw = angle(aim);
+            } else {
+                self.draw_target = None;
+            }
+            self.hero.turn_into_shot(previous_yaw, dt);
+        }
+        let h = &mut self.hero;
+        let gait = h.gait();
         let old = h.step;
-        h.step = (old + dt * rate).rem_euclid(TAU);
+        h.step = (old + dt * gait.rate).rem_euclid(TAU);
         let left = h.step < old;
         let right = old < PI && h.step >= PI;
         let planted = (left || right)
             && h.run > 0.23
-            && h.swing == 0.
+            && (h.swing == 0. || h.role == Role::Elf)
             && h.dodge == 0.
             && planar(h.p - previous).length_squared() > dt * dt;
         if h.air < 0.01 && (planted || landing) {
-            let face = forward(h.yaw);
-            let past = (h.step % PI) / rate;
+            let face = forward(h.hip_yaw());
+            let past = (h.step % PI) / gait.rate;
             let center = if landing {
                 h.p
             } else {
@@ -902,22 +978,18 @@ impl Game {
             for side in [-1., 1.] {
                 if landing || (side > 0.) == right {
                     self.steps.push(Footfall {
-                        p: floor(center + face.cross(Vec3::Y) * (side * 0.129) + face * 0.053),
-                        yaw: h.yaw + side * 0.06,
+                        p: floor(
+                            center
+                                + face.cross(Vec3::Y) * (side * (0.129 + gait.spread))
+                                + face * 0.053,
+                        ),
+                        yaw: h.hip_yaw() + side * 0.06,
                         born: self.time,
                         force: if landing { 1.28 } else { h.run },
                         snow: self.climate.snow,
                         wet: self.climate.wet,
                     });
                 }
-            }
-        }
-        if self.hero.role == Role::Elf {
-            if self.hero.swing > 0. && !self.hero.dealt {
-                let aim = self.capture_target().unwrap_or(forward(self.yaw));
-                self.hero.yaw = angle(aim);
-            } else {
-                self.draw_target = None;
             }
         }
         self.release_attack();
@@ -1302,6 +1374,152 @@ mod tests {
         g.started = true;
         g.enemies = vec![Enemy::new(Kind::Ogre, at(0., 7.5), 0, 1)];
         g
+    }
+
+    #[test]
+    fn fourth_contact_pauses_once_and_keeps_the_next_input() {
+        let mut g = duel();
+        g.hero.stage = 3;
+        g.enemies.push(Enemy::new(Kind::Goblin, at(1., 8.), 1, 1));
+        g.strike(false);
+        assert_eq!(g.hits, 2);
+        assert!(matches!(g.cues.as_slice(), [Cue::Finisher]));
+        let contact = (g.time, g.enemies[0].p, g.hero.p, g.hits);
+        for i in 0..9 {
+            assert!(g.stop > 0., "resumed before tick {i}");
+            g.tick(
+                Input {
+                    dash: i == 1,
+                    ..Input::default()
+                },
+                STEP,
+            );
+            assert_eq!((g.time, g.enemies[0].p, g.hero.p, g.hits), contact);
+        }
+        assert_eq!(g.stop, 0.);
+        g.tick(Input::default(), STEP);
+        assert!(g.hero.dodge > 0. && g.time > contact.0);
+        let mut miss = duel();
+        miss.enemies.clear();
+        miss.hero.stage = 3;
+        miss.strike(false);
+        assert!(miss.cues.is_empty() && miss.stop == 0.);
+    }
+
+    #[test]
+    fn elf_running_shots_keep_feet_apart_and_contacts_planted() {
+        let mut world = crate::world::World::new();
+        let mut min_width = f32::MAX;
+        let mut max_width = 0_f32;
+        let mut drift = 0_f32;
+        let mut vertical = 0_f32;
+        let mut contacts = 0;
+        for direction in 0..8 {
+            let mut g = Game::new(vec![]);
+            g.enemies.clear();
+            g.hero.role = Role::Elf;
+            let movement = forward(direction as f32 * TAU / 8.);
+            let mut anchors = [None; 2];
+            for tick in 0..255 {
+                g.move_hero(
+                    Input {
+                        movement,
+                        attack: true,
+                        ..Input::default()
+                    },
+                    STEP,
+                );
+                if tick < 90 {
+                    continue;
+                }
+                let pose = world.update(&g);
+                let across = forward(g.hero.hip_yaw()).cross(Vec3::Y);
+                let width = (pose.feet[1] - pose.feet[0]).dot(across);
+                min_width = min_width.min(width);
+                max_width = max_width.max(width);
+                for (i, foot) in pose.feet.into_iter().enumerate() {
+                    let phase = g.hero.step + PI * i as f32;
+                    if phase.cos() < 0.38_f32.cos() {
+                        anchors[i] = None;
+                        continue;
+                    }
+                    if anchors[i].is_none() {
+                        contacts += 1;
+                    }
+                    let anchor = *anchors[i].get_or_insert(foot);
+                    drift = drift.max(planar(foot - anchor).length());
+                    vertical = vertical.max((foot.y - ground(foot.x, foot.z)).abs());
+                }
+            }
+        }
+        eprintln!(
+            "{contacts} contacts, stance {min_width:.4}..{max_width:.4} m, max slide {drift:.5} m, ground error {vertical:.5} m"
+        );
+        assert!(contacts >= 32);
+        assert!(min_width > 0.10 && max_width < 0.76);
+        assert!(drift < 0.015 && vertical < 0.018);
+    }
+
+    #[test]
+    fn moving_elf_keeps_planting_alternate_feet_while_shooting() {
+        let mut g = duel();
+        g.hero.role = Role::Elf;
+        g.enemies[0].p = at(0., -8.);
+        g.enemies[0].hp = 10000.;
+        let mut world = crate::world::World::new();
+        let mut max_error = 0_f32;
+        for _ in 0..150 {
+            let before = g.steps.len();
+            g.tick(
+                Input {
+                    attack: true,
+                    movement: Vec3::X,
+                    ..Input::default()
+                },
+                STEP,
+            );
+            if let Some(print) = g.steps.get(before) {
+                // The cycle starts at the left foot. Its next contact is
+                // the right boot, followed by the left one half a cycle later.
+                let planted = world.update(&g).feet[(before + 1) % 2];
+                max_error = max_error.max(print.p.distance(planted));
+            }
+        }
+        eprintln!(
+            "{} alternating footprints, max placement error {max_error:.4} m",
+            g.steps.len()
+        );
+        assert!(g.hits > 0 && g.hero.p.x > 4.);
+        assert!(g.steps.len() >= 4 && max_error < 0.035);
+        assert!(g.steps.windows(2).all(|s| s[1].p.x > s[0].p.x));
+    }
+
+    #[test]
+    fn elf_turns_from_a_run_and_faces_the_target_before_release() {
+        let mut g = duel();
+        g.hero.role = Role::Elf;
+        g.hero.yaw = 2.7;
+        g.hero.vel = 5. * forward(g.hero.yaw);
+        g.enemies[0].p = at(0., -7.);
+        let mut last = forward(g.hero.pose_yaw());
+        for tick in 0..30 {
+            g.move_hero(
+                Input {
+                    movement: Vec3::X,
+                    attack: tick == 0,
+                    ..Input::default()
+                },
+                STEP,
+            );
+            let current = forward(g.hero.pose_yaw());
+            assert!(last.dot(current) > 0.97, "abrupt turn at {tick}");
+            if g.hero.progress() >= 0.42 {
+                assert!(current.dot(forward(g.hero.yaw)) > 0.99999);
+            }
+            last = current;
+        }
+        assert_eq!(g.arrows.len(), 1);
+        assert!(g.hero.hip_turn > 0.35);
     }
 
     #[test]

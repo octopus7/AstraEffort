@@ -3,6 +3,7 @@ pub enum Cue {
     Swing,
     Spirit,
     Hit,
+    Finisher,
     Magic,
     Parry,
     Hurt,
@@ -104,6 +105,16 @@ mod output {
                         (0.38 * sin(155. * (-5. * s).exp()) + 0.46 * random + 0.15 * bell(1192.))
                             * (-24. * s).exp()
                     }
+                    Cue::Finisher => {
+                        // A short edge over a descending drum note. Integrate
+                        // the pitch so the tail settles at 68 Hz without reversal.
+                        let phase = 68. * s + 2.8 * (1. - (-43. * s).exp());
+                        let body = (TAU * phase).sin() + 0.26 * (2. * TAU * phase).sin();
+                        let edge = 0.33 * random + 0.14 * bell(1594.);
+                        0.49 * body * vol(s, 12., 0.004)
+                            + edge * (-49. * s).exp()
+                            + 0.105 * bell(712.) * vol(s, 16., 0.011)
+                    }
                     Cue::Hurt => {
                         (0.30 * sin(110. - 58. * s) + self.filtered * 0.58) * (-11. * s).exp()
                     }
@@ -141,6 +152,33 @@ mod output {
     fn vol(t: f32, decay: f32, peak: f32) -> f32 {
         (t / peak).min(1.) * (-decay * (t - peak).max(0.)).exp()
     }
+    #[test]
+    fn finisher_has_a_full_tail_and_leaves_headroom_for_music() {
+        let mut music = Synth::new();
+        let mut hit = Synth::new();
+        let mut last = Synth::new();
+        hit.cue(Cue::Hit);
+        last.cue(Cue::Finisher);
+        let mut energy = [0f64; 2];
+        let mut peak = 0;
+        for frame in 0..RATE / 2 {
+            let background = music.sample() as i32;
+            let sample = last.sample() as i32;
+            let ordinary = hit.sample() as i32;
+            peak = peak.max(sample.abs());
+            if (RATE / 16..RATE / 5).contains(&frame) {
+                for (sum, cue) in energy.iter_mut().zip([ordinary, sample]) {
+                    *sum += ((cue - background) as f64).powi(2);
+                }
+            }
+            if frame > RATE * 45 / 100 {
+                assert!((sample - background).abs() < 80);
+            }
+        }
+        assert!(peak < 20100, "sample clipped at {peak}");
+        assert!(energy[1] > 4. * energy[0]);
+    }
+
     pub struct Audio {
         tx: Sender<Message>,
         handle: Option<thread::JoinHandle<()>>,

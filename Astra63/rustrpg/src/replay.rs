@@ -118,6 +118,7 @@ pub fn benchmark(csv: &std::path::Path, width: u32) {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Recording {
     Battle,
+    Combat,
     Elf,
     Sky,
     WeatherBattle,
@@ -127,10 +128,54 @@ impl Recording {
     fn file(self) -> &'static str {
         match self {
             Self::Battle => "playthrough.mp4",
+            Self::Combat => "combat.mp4",
             Self::Sky => "weather.mp4",
             Self::Elf => "elf.mp4",
             Self::WeatherBattle => "weather-battle.mp4",
         }
+    }
+}
+
+// Two takes with reproducible player inputs, sampled at the simulation rate.
+// Start each from the same meadow and leave targeting and hits to the game.
+const KNIGHT_TICKS: usize = 6 * 120;
+fn combat_take(g: &mut Game, tick: usize) -> Input {
+    if tick < KNIGHT_TICKS {
+        g.distance = 5.4;
+        g.pitch = 0.105;
+        return Input {
+            movement: if (30..149).contains(&tick) {
+                Vec3::NEG_Z
+            } else {
+                Vec3::ZERO
+            },
+            attack: tick >= 108,
+            ..Input::default()
+        };
+    }
+    let t = tick - KNIGHT_TICKS;
+    if t == 0 {
+        g.restart();
+        g.hero.role = Role::Elf;
+        g.distance = 3.85;
+        g.pitch = 0.074;
+    }
+    let movement = match t {
+        26..116 => Vec3::X,
+        116..305 => Vec3::NEG_X,
+        305..424 => Vec3::Z,
+        424..606 => Vec3::X,
+        606..751 => Vec3::NEG_Z,
+        751..902 => Vec3::NEG_X,
+        _ => Vec3::ZERO,
+    };
+    let toward = angle(planar(at(0., 0.) - g.hero.p));
+    g.yaw = turn(g.yaw, toward, 5. * STEP);
+    Input {
+        movement,
+        attack: (68..835).contains(&t),
+        special: t == 762,
+        ..Input::default()
     }
 }
 
@@ -199,7 +244,12 @@ pub fn record(dir: &std::path::Path, scene: Recording, width: u32) {
         .expect("FFmpeg required");
     let mut stream = encoder.stdin.take().unwrap();
     let mut hold = 0;
-    for frame in 0..FPS * if weather_film { 60 } else { 160 } {
+    let seconds = match scene {
+        Recording::Sky => 60,
+        Recording::Combat => 14,
+        _ => 160,
+    };
+    for frame in 0..FPS * seconds {
         if scene == Recording::Elf && frame <= intro {
             // Use the same selection controls as the live window. Let the
             // camera settle before starting each new demonstration.
@@ -233,8 +283,10 @@ pub fn record(dir: &std::path::Path, scene: Recording, width: u32) {
             g.distance = 5.24 + 0.46 * phase.sin();
         }
         if matches!(g.mode, Mode::Play | Mode::Select) {
-            for _ in 0..120 / FPS {
-                let input = if weather_film || frame < intro + FPS {
+            for substep in 0..120 / FPS {
+                let input = if scene == Recording::Combat {
+                    combat_take(&mut g, frame * (120 / FPS) + substep)
+                } else if weather_film || frame < intro + FPS {
                     Input::default()
                 } else {
                     follow(&mut g)
@@ -271,7 +323,10 @@ pub fn record(dir: &std::path::Path, scene: Recording, width: u32) {
         "Final state {:?}, {} kills, {} best, {:.2}s",
         g.mode, g.kills, g.best, g.elapsed
     );
-    if !weather_film {
+    if scene == Recording::Combat {
+        assert_eq!(g.hero.role, Role::Elf);
+        assert!(g.kills > 0);
+    } else if !weather_film {
         assert_eq!(g.mode, Mode::Victory);
         assert_eq!(g.kills, 28);
     }
@@ -302,6 +357,29 @@ pub fn record(dir: &std::path::Path, scene: Recording, width: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn combat_take_includes_finishers_and_moving_shots() {
+        let mut g = Game::new(crate::world::World::new().trees);
+        let mut finishers = vec![];
+        let mut moving = 0;
+        for tick in 0..14 * 120 {
+            let input = combat_take(&mut g, tick);
+            g.tick(input, STEP);
+            for cue in g.cues.drain(..) {
+                match cue {
+                    crate::sound::Cue::Finisher => {
+                        assert_eq!((g.hero.role, g.hero.stage), (Role::Knight, 3));
+                        finishers.push(tick);
+                    }
+                    crate::sound::Cue::Spirit if g.hero.run > 0.35 => moving += 1,
+                    _ => {}
+                }
+            }
+        }
+        eprintln!("Fourth contacts at ticks {finishers:?}, {moving} moving releases");
+        assert!(!finishers.is_empty() && moving > 8);
+    }
+
     #[test]
     fn all_three_waves() {
         let world = crate::world::World::new();
