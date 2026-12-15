@@ -4,6 +4,7 @@ param(
     [string]$Engine = 'C:\Program Files\Epic Games\UE_5.9\Engine',
     [switch]$Build,
     [switch]$Review,
+    [switch]$Fluid,
     [switch]$Benchmark,
     [switch]$Stress
 )
@@ -32,7 +33,7 @@ function Invoke-StockingCheck {
         '-unattended', '-nop4', '-NoSplash', '-NoLiveCoding', '-ModelContextProtocolPort=19862',
         '-stdout', '-UTF8Output', '-NoLogTimes', "-abslog=$Log"
     )
-    & $Editor @Arguments | Select-String 'KnitPerf|KnitReview|KnitStress|Studio verification|Studio check FAIL|Error:|Failed to compile'
+    & $Editor @Arguments | Select-String 'LiquidMetrics|Confluence|KnitPerf|KnitReview|KnitStress|Studio verification|Studio check FAIL|Error:|Failed to compile'
     if ($LASTEXITCODE -ne 0) { throw "$Mode failed ($LASTEXITCODE), see $Log" }
     $Output = Get-Content -LiteralPath $Log -Raw
     if ($Output -notmatch $Expected -or $Output -match 'Studio check FAIL|KnitStress FAIL|Ensure condition failed|Failed to compile Material|Fatal error:') {
@@ -46,10 +47,17 @@ function Invoke-StockingCheck {
 Invoke-StockingCheck 'StudioCheck' 'Studio verification failures=0\b' 1440 810
 if ($Review) {
     Invoke-StockingCheck 'TextileReview' 'KnitReview strain UV='
-    foreach ($View in 'MatchedRest','MatchedStretch','MatchedReturn','WetRest','WetDraw','WetIvory') {
+    foreach ($View in 'MatchedRest','MatchedStretch','MatchedReturn','WetRest','WetDraw','WetIvory','SheerFront','SheerSide','SheerTorn') {
         $Shot = Join-Path $Root "Saved\TextileReview\$View.png"
         if (-not (Test-Path -LiteralPath $Shot -PathType Leaf)) { throw "Missing capture $Shot" }
     }
+}
+if ($Fluid) {
+    $Started = (Get-Date).AddSeconds(-2)
+    Invoke-StockingCheck 'FluidSequence' 'FlowFrame 300 groups=' 1280 720
+    $Frames = Get-ChildItem (Join-Path $Root 'Saved\TextileReview') -Filter 'Fluid_????.png' -File |
+        Where-Object { $_.LastWriteTime -ge $Started -and $_.Length -gt 0 }
+    if ($Frames.Count -ne 300) { throw "Incomplete fluid sequence ($($Frames.Count) of 300)" }
 }
 if ($Benchmark) { Invoke-StockingCheck 'TextileBenchmark' 'KnitPerf Flow128 n=600\b' }
 if ($Stress) { Invoke-StockingCheck 'TextileStress' 'KnitStress frames=7200 cycles=24 .*failures=0\b' }

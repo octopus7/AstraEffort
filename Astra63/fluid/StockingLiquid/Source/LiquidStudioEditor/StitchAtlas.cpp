@@ -1,4 +1,5 @@
 #include "StitchAtlas.h"
+#include "../StockingLiquid/YarnCurve.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/Texture2D.h"
 
@@ -17,18 +18,7 @@ constexpr int Grid=Size*Samples;
 constexpr int Columns=8, Rows=12;
 constexpr double Pitch=double(Grid)/Columns, RowPitch=double(Grid)/Rows;
 
-uint32 Hash(int X,int Y,int Salt)
-{
-    uint32 V=uint32(X)*0x8da6b343u ^ uint32(Y)*0xd8163841u ^ uint32(Salt)*0xcb1ab31fu;
-    V=(V^(V>>16))*0x7feb352du;
-    V=(V^(V>>15))*0x846ca68bu;
-    return V^(V>>16);
-}
-
-double Noise(int X,int Y,int Salt)
-{
-    return (Hash(X,Y,Salt)&0x00ffffff)*(2./16777215.)-1.;
-}
+using Knit::Yarn::Noise;
 
 uint8 Encode(double Value)
 {
@@ -88,18 +78,7 @@ TArray<FColor> BakeLoops()
         double Travel=J*121.;
         auto Loop=[J](double S)
         {
-            int I=FMath::FloorToInt(S);
-            double U=S-I;
-            double W=U*U*(3.-2.*U);
-            auto Vary=[&](int Seed)
-            {
-                return FMath::Lerp(Noise(I%Columns,J,Seed),Noise((I+1)%Columns,J,Seed),W);
-            };
-            double Phase=U*2*UE_DOUBLE_PI;
-            return FVector(
-                Pitch*(S+(.196+.021*Vary(8))*FMath::Sin(2*Phase)+.051*Vary(1)),
-                RowPitch*(J+.5+(.934+.069*Vary(2))*FMath::Cos(Phase)+.086*Vary(3)),
-                Pitch*(-.112*FMath::Cos(2*Phase)+.014*Vary(4)));
+            return Knit::Yarn::Loop(S,J)*FVector(Pitch,RowPitch,Pitch);
         };
         // A plated bundle flattens into a ribbon at the face of a loop. Trace
         // seven individual strands, each with its own wander, gauge and height.

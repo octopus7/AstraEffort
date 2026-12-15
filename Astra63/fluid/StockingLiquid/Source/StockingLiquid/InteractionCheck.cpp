@@ -31,6 +31,12 @@ void AStockingStage::VerifyInteraction()
         auto* B=Controls ? Cast<UButton>(Controls->GetWidgetFromName(Name)) : nullptr;
         if(B) B->OnClicked.Broadcast();
     };
+    auto ParcelCount=[&]()
+    {
+        int Count=0;
+        for(const auto& Body:Sim.Drops) Count+=Body.Fluid.Num();
+        return Count;
+    };
     switch(CheckFrame)
     {
     case 3:
@@ -44,6 +50,7 @@ void AStockingStage::VerifyInteraction()
     case 7: Key(EKeys::LeftMouseButton,true);break;
     case 11: Key(EKeys::LeftMouseButton,false);break;
     case 16:
+        CheckParcelCount=ParcelCount();
         Expect(Sim.Drops.Num()==1 && Sim.Drops[0].Leg==1 && FMath::Abs(Sim.Drops[0].UV.X-.58)<.006,TEXT("Click places one drop on selected triangle"));
         Key(EKeys::LeftMouseButton,true);
         break;
@@ -53,11 +60,13 @@ void AStockingStage::VerifyInteraction()
     case 31:Key(EKeys::One,false);break;
     case 33:Key(EKeys::LeftMouseButton,false);break;
     case 38:
-        Expect(bPinned && Sim.Grip.Valid() && Sim.Drops.Num()==1,TEXT("Pinned grip survives mouse release"));
+        // Dragging can detach satellites. The parcel count detects a
+        // spurious click even when it coalesces with the first drop.
+        Expect(bPinned && Sim.Grip.Valid() && CheckParcelCount>0 && ParcelCount()==CheckParcelCount,TEXT("Pinned grip survives mouse release"));
         Key(EKeys::L,true);break;
     case 40:Key(EKeys::L,false);break;
     case 44:
-        Expect(Sim.Drops.Num()>=2,TEXT("Add while pinned"));
+        Expect(ParcelCount()>CheckParcelCount,TEXT("Add while pinned"));
         Key(EKeys::One,true);break;
     case 46:Key(EKeys::One,false);break;
     case 51:
@@ -164,6 +173,14 @@ void AStockingStage::VerifyInteraction()
             TEXT("Letting go of G releases the fabric and returns the lens"));
         Key(EKeys::M,true);break;
     case 1017:Key(EKeys::M,false);break;
+    case 1021:
+        Sim.Clear();
+        Key(EKeys::B,true);break;
+    case 1022:Key(EKeys::B,false);break;
+    case 1025:
+        Expect(DetailAnchor.Valid() && bSlow && Sim.Drops.Num()==2 && ParcelCount()>300,
+            TEXT("Pair shortcut opens two particle drops in slow macro view"));
+        break;
     default: break;
     }
     if(CheckFrame>=20 && CheckFrame<27)

@@ -9,6 +9,6 @@ float3 wet=TraceMap.rgb*Options.y;
 color=lerp(color,color*.59,wet.r);
 color=lerp(color,float3(.32,.012,.026)*key,wet.g);
 color=lerp(color,float3(.84,.85,.89)*key,wet.b);
-float runShade=opened*exp(-abs(runDistance)*3.);
-color*=1.-.18*runShade-.32*saturate(strings)*interior;
+// A ladder belongs to the lifted knit. Its material coordinates no
+// longer coincide with the backing when the user drags sideways.
 return float4(color,1);

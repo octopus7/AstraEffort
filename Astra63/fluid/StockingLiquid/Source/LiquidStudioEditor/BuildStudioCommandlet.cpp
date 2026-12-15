@@ -58,6 +58,12 @@ bool Surface(const FString& Name, EBlendMode Mode)
         if(!FFileHelper::LoadFileToString(Ladder,*(FPaths::ProjectDir()/TEXT("Tools/Ladder.hlsl")))) return false;
         Code=Ladder+TEXT("\n")+Code;
     }
+    if(Program==TEXT("Knit") || Program==TEXT("Liquid"))
+    {
+        FString Optics;
+        if(!FFileHelper::LoadFileToString(Optics,*(FPaths::ProjectDir()/TEXT("Tools/NylonOptics.hlsl")))) return false;
+        Code=Optics+TEXT("\n")+Code;
+    }
     UMaterial* Mat=nullptr;
     if(FPackageName::DoesPackageExist(Path)) Mat=LoadObject<UMaterial>(nullptr,*Path);
     if(!Mat)
@@ -76,7 +82,8 @@ bool Surface(const FString& Name, EBlendMode Mode)
     Node->Description=Name+TEXT(" / studio shading");
     Node->Code=Code;
     if(Program==TEXT("Knit"))
-        Node->Code=FString(Spanned?TEXT("const bool FreeSpan=true;\n"):TEXT("const bool FreeSpan=false;\n"))+Code;
+        Node->Code=FString(Spanned?TEXT("#define KNIT_SCATTER 1\nconst bool FreeSpan=true;\n"):
+            TEXT("#define KNIT_SCATTER 0\nconst bool FreeSpan=false;\n"))+Code;
     Node->OutputType=CMOT_Float4;
     auto Add=[&](FName Input,UClass* Class)
     {
@@ -101,6 +108,9 @@ bool Surface(const FString& Name, EBlendMode Mode)
         auto& Attenuation=Node->Inputs.AddDefaulted_GetRef();
         Attenuation.InputName=TEXT("YarnLight");
         Attenuation.Input.Connect(4,TintSource);
+    }
+    if(Spanned || Program==TEXT("Liquid"))
+    {
         auto* Scene=CastChecked<UMaterialExpressionSceneColor>(Add(TEXT("Behind"),UMaterialExpressionSceneColor::StaticClass()));
         Scene->InputMode=EMaterialSceneAttributeInputMode::OffsetFraction;
         Scene->ConstInput=FVector2D::ZeroVector;
@@ -259,6 +269,7 @@ int32 UBuildStudioCommandlet::Main(const FString& Params)
     if(!TextileMap(true,Rebuild) || !TextileMap(false,Rebuild)) return 7;
     if(!Surface(TEXT("Knit"),BLEND_Masked) || !Surface(TEXT("Spanned"),BLEND_Translucent) || !Surface(TEXT("Form"),BLEND_Opaque) ||
         !Surface(TEXT("Liquid"),BLEND_Translucent) || !Surface(TEXT("Studio"),BLEND_Opaque)) return 1;
+    if(FParse::Param(*Params,TEXT("MaterialsOnly"))) return 0;
     if(!Controls()) return 2;
     if(FParse::Param(*Params,TEXT("CompactLevel")) && FPackageName::DoesPackageExist(TEXT("/Game/Studio")))
     {

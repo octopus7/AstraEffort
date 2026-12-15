@@ -148,6 +148,24 @@ void AStockingStage::ReadInput()
             bTracking=false;
         }
     }
+    if(Pressed(EKeys::B) && !bHolding)
+    {
+        // A repeatable close-up. Only the starting positions and release
+        // delay are prescribed. No scripted merge, motion or camera path.
+        auto Hit=UnderMouse();
+        if(!Hit.Valid() || Hit.Inner || Hit.UV.Y<.04 || Hit.UV.Y>.95) Hit={1,{.512,.266}};
+        DetailAnchor=Hit; DetailRange=11.; bTracking=false;
+        bManualDetailOrbit=false; bSlow=true;
+        const auto Patch=Sim.Cloth[Hit.Leg].Sample(Hit.UV);
+        const auto Axis=FVector::VectorPlaneProject(FVector::DownVector,Patch.N).GetSafeNormal();
+        FHit Upper=Hit,Lower=Hit;
+        Upper.UV+=Patch.Resolve(-Axis*1.40+Patch.Du.GetSafeNormal()*.09);
+        Lower.UV+=Patch.Resolve(Axis*.55-Patch.Du.GetSafeNormal()*.09);
+        Sim.Add(Upper,Sim.Kind,.465*DropScale);
+        Sim.Drops.Last().RestTime=.14;
+        Sim.Add(Lower,Sim.Kind,.34*DropScale);
+        Sim.Drops.Last().RestTime=1.4;
+    }
     if(Pressed(EKeys::G)) StartGaugePull();
     if(Pressed(EKeys::One))
     {
@@ -424,7 +442,7 @@ void AStockingStage::UpdatePanel()
         TEXT("Hold G to stretch     /     1 to pin"):TEXT("Click to drop     /     Drag to stretch"));
     Label(TEXT("CameraGuide"),DetailAnchor.Valid()?TEXT("M   Return      Middle drag   Pan      Wheel   Zoom      H   Hide"):
         TEXT("Right drag   Orbit     Wheel   Zoom / pull     M   Macro     H   Hide"));
-    Label(TEXT("KeyGuide"),TEXT("1   Pin     2   Repair     3   Follow     L   Drop / cycle     Q   Detail"));
+    Label(TEXT("KeyGuide"),TEXT("1  Pin    2  Repair    3  Follow    L  Drop    B  Pair    Q  Detail"));
     Label(TEXT("ViewLabel"),bLower?TEXT("Upper view"):TEXT("Lower view"));
     Label(TEXT("FollowLabel"),bTracking?TEXT("Return"):TEXT("Follow"));
     Label(TEXT("SlowLabel"),bSlow?TEXT("Slow motion   0.2x"):TEXT("Slow motion"));
@@ -436,7 +454,9 @@ void AStockingStage::UpdatePanel()
             bPinned?TEXT("Pinned"):(bGaugePull?TEXT("Pulling"):TEXT("Knit detail")),1.+Strain.X,1.+Strain.Y);
     }
     if(QualityOverride) Mode+=FString::Printf(TEXT("    %d%%"),QualityOverride);
-    Label(TEXT("Status"),FString::Printf(TEXT("%s     ·     %d %s"),*Mode,Sim.Drops.Num(),Sim.Drops.Num()==1?TEXT("drop"):TEXT("drops")));
+    int ParcelCount=0;
+    for(const auto& Drop:Sim.Drops) ParcelCount+=Drop.Fluid.Num();
+    Label(TEXT("Status"),FString::Printf(TEXT("%s   ·   %d %s   ·   %d particles"),*Mode,Sim.Drops.Num(),Sim.Drops.Num()==1?TEXT("drop"):TEXT("drops"),ParcelCount));
 }
 void AStockingStage::CheckRun()
 {

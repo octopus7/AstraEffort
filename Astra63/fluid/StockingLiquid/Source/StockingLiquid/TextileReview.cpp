@@ -21,7 +21,8 @@ void AStockingStage::BeginReview()
     bWetSequence=FParse::Param(FCommandLine::Get(),TEXT("WetSequence"));
     bGaugeSequence=bWetSequence || FParse::Param(FCommandLine::Get(),TEXT("YarnSequence"));
     bPeelSequence=FParse::Param(FCommandLine::Get(),TEXT("PeelSequence"));
-    bReview=bReview || bBenchmark || bRecord || bGaugeSequence || bPeelSequence;
+    bFluidSequence=FParse::Param(FCommandLine::Get(),TEXT("FluidSequence"));
+    bReview=bReview || bFluidSequence || bBenchmark || bRecord || bGaugeSequence || bPeelSequence;
     if(!bReview) return;
 #if WITH_EDITOR
     FAssetCompilingManager::Get().FinishAllCompilation();
@@ -66,6 +67,41 @@ void AStockingStage::Review()
         Sim.Add({1,{U,V}},Type,Radius);
         Sim.Drops.Last().RestTime=Wait;
     };
+    if(bFluidSequence)
+    {
+        if(Frame==1)
+        {
+            Clear(); Dark(); bSlow=true;
+            Place(ELiquid::Water,.510,.251,.465,.068);
+            Place(ELiquid::Water,.514,.271,.34,12.);
+        }
+        if(Frame==151)
+        {
+            Clear();
+            Place(ELiquid::Ink,.530,.328,.48,.048);
+            Place(ELiquid::Ink,.536,.349,.36,12.);
+        }
+        if(Frame<=300)
+        {
+            const bool Ink=Frame>150;
+            const int Local=Ink?Frame-150:Frame;
+            const FVector2D UV(Ink?.533:.512,(Ink?.343:.265)+.0025*FMath::SmoothStep(12.,60.,double(Local))+
+                (Ink?.041:.059)*FMath::Pow(FMath::Clamp((Local-62.)/88.,0.,1.),1.32));
+            const auto S=Sim.Cloth[1].Sample(UV);
+            const FRotator Aim=FRotationMatrix::MakeFromXZ(-S.N,-S.Dv).Rotator();
+            Lens->SetRelativeRotation(Aim);
+            Lens->SetRelativeLocation(S.P+S.N*10.4);
+            if(Local%10==0 && Sim.Drops.Num())
+            {
+                const auto& D=Sim.Drops[0];
+                UE_LOG(LogTemp,Display,TEXT("FlowFrame %d groups=%d n=%d pins=%d released=%d r=%.3f reach=%.3f uv=%.5f"),
+                    Frame,Sim.Drops.Num(),D.Fluid.Num(),D.Pinned,D.Released,D.Radius,D.Reach,D.UV.Y);
+            }
+            Shoot(*FString::Printf(TEXT("Fluid_%04d"),Frame-1));
+        }
+        if(Frame==308) FPlatformMisc::RequestExit(false);
+        return;
+    }
     if(bGaugeSequence || bPeelSequence)
     {
         if(Frame==1)
@@ -142,7 +178,11 @@ void AStockingStage::Review()
         Clear(); Gel(); Sim.Grip={1,{.623,.306}};bPinned=true;
         Camera(FVector(-10,20,65),83,-11.,-3.);Sim.Offset=FVector(-7,12,1);
         break;
+    case 309: Shoot(TEXT("SheerFront"));break;
+    case 310: Camera(FVector(-10,20,65),83,-51.,-3.);break;
+    case 314: Shoot(TEXT("SheerSide"));break;
     case 315:
+        Camera(FVector(-10,20,65),83,-11.,-3.);
         for(int I=0;I<6;I++) Place(ELiquid::Gel,.51+I*.021,.17+.022*(I%3),.50,.02+.016*I);
         break;
     case 351: Place(ELiquid::Gel,.623,.306,.62,35.);break;
@@ -154,6 +194,7 @@ void AStockingStage::Review()
         Clear();bSlow=false; Sim.Grip={1,{.559,.339}};
         Sim.Offset=FVector(-14,17,0);bPinned=true;
         Camera(Point(.541,.364),53,-8,1);break;
+    case 486: Shoot(TEXT("SheerTorn"));break;
     case 491: Release();Dye();break;
     case 516:
         Place(ELiquid::Ink,.56,.19,.47,.03);
@@ -262,6 +303,9 @@ void AStockingStage::BenchmarkFrame()
         double Time=T/60.;
         Sim.Offset=FVector(-5.6,7.+5.*FMath::Sin(Time*4.27),3*FMath::Cos(Time*3.7));
     }
+    // Do not let tiny stationary satellites displace the moving benchmark
+    // load. Report the cost of the requested primary droplet count.
+    Sim.Drops.RemoveAllSwap([](const FDrop& D){return D.Residual;},EAllowShrinking::No);
     while(Sim.Drops.Num()<Number)
     {
         int Id=Sim.LastId;

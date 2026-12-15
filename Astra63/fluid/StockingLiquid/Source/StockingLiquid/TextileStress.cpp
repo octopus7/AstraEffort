@@ -74,9 +74,14 @@ void AStockingStage::StressFrame()
     {
         Require(Sim.Drops.Num()<=128,TEXT("particle cap during emission"));
         for(const auto& D:Sim.Drops)
+        {
+            for(const auto& A:D.Fluid)
+                Require(!A.P.ContainsNaN() && !A.V.ContainsNaN() && !A.UV.ContainsNaN() &&
+                    FMath::IsFinite(A.Volume) && A.Volume>0,TEXT("finite parcels with positive volumes"));
             Require(!D.P.ContainsNaN() && !D.Velocity.ContainsNaN() && !D.UV.ContainsNaN() &&
                 D.UV.X>=0. && D.UV.X<1. && D.UV.Y>=0. && D.UV.Y<=1. && D.Radius>0. &&
-                FMath::IsFinite(D.Radius) && FMath::IsFinite(D.Elongation),TEXT("finite drop state and wrapped UV"));
+                FMath::IsFinite(D.Radius) && FMath::IsFinite(D.Pitch) && D.Fluid.Num()>0,TEXT("finite drop state and wrapped UV"));
+        }
         for(const auto& C:Sim.Cloth)
         {
             bool Good=true;

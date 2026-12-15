@@ -1,4 +1,6 @@
 #include "StockingStage.h"
+#include "Async/ParallelFor.h"
+#include "FluidHull.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "ProceduralMeshComponent.h"
@@ -7,14 +9,11 @@ namespace
 {
 using namespace Knit;
 
-struct FContactCap
+struct FOptics
 {
-    FVector Base,Across,Axis,Up;
-    double A,B,C,Bias,Taper,Skew,Drop,BendX=0,BendY=0;
-    int Sides,Rows;
+    FSample Bed;
+    FVector Up;
     FColor Color;
-    FVector2D U,V;
-    // Relative repeat coordinates keep sub-stitch precision with FP16 UVs.
     FVector2D YarnOrigin=FVector2D::ZeroVector,YarnPatch=FVector2D::ZeroVector;
     double Eta=1.;
     FVector2D EncodeUp() const
@@ -25,78 +24,38 @@ struct FContactCap
             FVector2D(FMath::CopySign(1.-FMath::Abs(N.Y),N.X),FMath::CopySign(1.-FMath::Abs(N.X),N.Y));
     }
 
-    void Init(const FDrop& D,const FFabric& Fabric,FVector ToEye,double PixelRadius,bool Ivory)
+    void Init(const FDrop& D,const FFabric& Fabric,bool Ivory)
     {
         const bool Gel=D.Type==ELiquid::Gel,Ink=D.Type==ELiquid::Ink;
         Color=Gel?FColor::Blue:(Ink?FColor::Green:FColor::Red);
-        Sides=PixelRadius<4.5?16:(PixelRadius<9.?24:(PixelRadius<18.?36:
-            (PixelRadius<29.?48:(PixelRadius<57.?64:(PixelRadius<119.?80:112)))));
-        Rows=D.Air ? Sides/2 : FMath::Max(7,3*Sides/8);
-        const FSample S=Fabric.Sample(D.UV,D.Inner);
-        Base=D.Air?D.P:S.P;
-        Up=D.Air?ToEye:S.N;
-        const FVector Drive=D.Velocity.SizeSquared()>.2?D.Velocity:FVector::DownVector;
-        Axis=FVector::VectorPlaneProject(Drive,Up).GetSafeNormal();
-        if(Axis.IsNearlyZero()) Axis=FVector::VectorPlaneProject(FVector::DownVector,Up).GetSafeNormal();
-        if(Axis.IsNearlyZero()) Axis=FVector::VectorPlaneProject(FVector::RightVector,Up).GetSafeNormal();
-        Across=(Axis^Up).GetSafeNormal();
-        const double Speed=FMath::Min(1.,D.Velocity.Size()/25.);
-        // A loop opening leaves less contact area. A bead on that patch
-        // rounds up as the stocking stretches, conserving the cap volume.
-        const auto Strain=!D.Air && !D.Inner?Fabric.LocalExtension(D.UV):FVector2D::ZeroVector;
-        const double Open=FMath::Clamp(1.-1./FMath::Max(1.,(1.+Strain.X)*(1.+Strain.Y)),0.,.72);
-        Bias=D.Air?0.:(Gel?.06:(Ink?.19:.32))+Open*.27;
-        const double Flatten=D.Air?1.:(Gel?.64:(Ink?.74:.86))+.16*Open;
-        // The ellipsoidal cap integrates to a fraction of a full drop.
-        // Scale the three axes inversely so elongation preserves its volume.
-        const double Fraction=D.Air?1.:(2.+3.*Bias-Bias*Bias*Bias)*.25;
-        const double BaseRadius=D.Radius*FMath::Pow(Fraction*Flatten,-1./3.);
-        const double Aspect=FMath::Clamp(1.+D.Elongation,.80,2.55);
-        const double Neck=1./FMath::Sqrt(Aspect);
-        A=BaseRadius*Neck; B=BaseRadius*Aspect; C=BaseRadius*Neck*Flatten;
-        Taper=D.Air?.026:(.083+.257*Speed+(Gel?.11*Speed:0.));
-        Drop=D.Air?0.:.091+.17*Speed;
-        Skew=(D.Air?.014:.036)*FMath::Sin(D.Id*1.739+D.Age*5.);
-        if(!D.Air)
+        Bed=Fabric.Sample(D.UV,D.Inner);
+        Up=D.Air?FVector::UpVector:Bed.N;
+        if(!D.Air && !D.Inner)
         {
-            U=S.Resolve(Across*A); V=S.Resolve(Axis*B);
-            if(!D.Inner && Fabric.Recover>0.)
-            {
-                YarnOrigin={FMath::FloorToDouble(D.UV.X*64.),FMath::FloorToDouble(D.UV.Y*128.)};
-                // Separate the integer tile from two bounded fractions. X
-                // carries lift, Y opening, and the sign selects the yarn color.
-                const auto Back=Fabric.Sample(D.UV,true);
-                const double Gap=(Base-Back.P-Back.N*.095).Size();
-                const double Lift=FMath::SmoothStep(.04,.91,Gap);
-                YarnPatch={(Ivory?-1.:1.)*(1.+YarnOrigin.X+.5*Lift),
-                    YarnOrigin.Y+.25+.5*Open};
-                Eta=1./(Gel?1.418:(Ink?1.370:1.333));
-            }
-            // Match the cap to the actual curved contact surface, even on a crease.
-            auto Sag=[&](FVector2D Offset,double Radius)
-            {
-                FVector Left=Fabric.Sample(D.UV-Offset,D.Inner).P;
-                FVector Right=Fabric.Sample(D.UV+Offset,D.Inner).P;
-                return FMath::Clamp(((Left+Right)*.5-Base)|Up,-.34*Radius,.27*Radius);
-            };
-            BendX=Sag(U,A); BendY=Sag(V,B);
+            const auto Strain=Fabric.LocalExtension(D.UV);
+            const double Open=FMath::Clamp(1.-1./FMath::Max(1.,(1.+Strain.X)*(1.+Strain.Y)),0.,.72);
+            YarnOrigin={FMath::FloorToDouble(D.UV.X*64.),FMath::FloorToDouble(D.UV.Y*128.)};
+            const auto Back=Fabric.Sample(D.UV,true);
+            const double Gap=(Bed.P-Back.P-Back.N*.095).Size();
+            const double Lift=FMath::SmoothStep(.04,.91,Gap);
+            YarnPatch={(Ivory?-1.:1.)*(1.+YarnOrigin.X+.5*Lift),YarnOrigin.Y+.25+.5*Open};
+            Eta=1./(Gel?1.418:(Ink?1.370:1.333));
         }
     }
 };
 
-// All caps use one mesh. Old indices are reused as long as ring counts match.
 struct FFluidBatch
 {
     TArray<FVector> Positions,Normals;
     TArray<FVector2D> Heights,ContactNormals,YarnHits,YarnPatches;
     TArray<FColor> Colors;
-    TArray<FIntPoint> Patches;
+    TArray<int32> Indices;
 
     bool bUploadRays=false;
     void Reserve(int N,bool UploadRays)
     {
         bUploadRays=UploadRays;
-        Positions.Reserve(N); Normals.Reserve(N); Heights.Reserve(N);
+        Indices.Reserve(6*N); Positions.Reserve(N); Normals.Reserve(N); Heights.Reserve(N);
         ContactNormals.Reserve(N); Colors.Reserve(N);
         if(bUploadRays) { YarnHits.Reserve(N); YarnPatches.Reserve(N); }
     }
@@ -107,7 +66,16 @@ struct FFluidBatch
         Heights.Add(UV); ContactNormals.Add(Aux);
         if(bUploadRays) { YarnHits.Add(YarnHit); YarnPatches.Add(YarnPatch); }
     }
-    void Submit(UProceduralMeshComponent* Mesh,TArray<FIntPoint>& Previous)
+    void Grid(int Width,int Height)
+    {
+        const int Base=Positions.Num(),Stride=Width+1;
+        for(int J=0;J<Height;J++) for(int I=0;I<Width;I++)
+        {
+            const int K=Base+J*Stride+I;
+            Indices.Append({K,K+Stride,K+1,K+1,K+Stride,K+Stride+1});
+        }
+    }
+    void Submit(UProceduralMeshComponent* Mesh,TArray<int32>& Previous)
     {
         if(Positions.IsEmpty())
         {
@@ -115,107 +83,56 @@ struct FFluidBatch
             return;
         }
         const TArray<FProcMeshTangent> Tangents;
-        if(Previous==Patches && Mesh->GetProcMeshSection(0))
-        {
+        const auto* Section=Mesh->GetProcMeshSection(0);
+        if(Previous==Indices && Section && Section->ProcVertexBuffer.Num()==Positions.Num())
             Mesh->UpdateMeshSection(0,Positions,Normals,Heights,ContactNormals,YarnHits,YarnPatches,Colors,Tangents);
-            return;
-        }
-        TArray<int32> Indices;
-        Indices.Reserve(6*Positions.Num());
-        int Base=0;
-        for(const FIntPoint Shape:Patches)
+        else
         {
-            const int Stride=Shape.X+1;
-            for(int J=0;J<Shape.Y;J++) for(int I=0;I<Shape.X;I++)
-            {
-                const int K=Base+J*Stride+I;
-                Indices.Append({K,K+Stride,K+1,K+1,K+Stride,K+Stride+1});
-            }
-            Base+=Stride*(Shape.Y+1);
-        }
-        check(Base==Positions.Num());
-        Mesh->CreateMeshSection(0,Positions,Indices,Normals,Heights,ContactNormals,YarnHits,YarnPatches,Colors,Tangents,false);
-        Previous=MoveTemp(Patches);
-    }
-
-    void Contact(const FContactCap& Cap,const FFabric& Fabric,const FDrop& D)
-    {
-        // An analytical soft contact shadow and caustic footprint. The vertices
-        // sample the same deformed triangles as the cap rather than a flat decal.
-        const int M=Cap.Sides>=64?8:4;
-        Patches.Emplace(M,M);
-        const FVector Key=FVector(-.69,-.63,.54).GetSafeNormal();
-        const FVector2D Shade(-(Key|Cap.Across),-(Key|Cap.Axis));
-        for(int J=0;J<=M;J++) for(int I=0;I<=M;I++)
-        {
-            const double X=1.84*(2.*I/M-1.),Y=1.84*(1.-2.*J/M);
-            FSample S=Fabric.Sample(D.UV+X*Cap.U+Y*Cap.V,D.Inner);
-            Add(S.P+S.N*.009,S.N,FColor(0,255,255),FVector2D(X,Y),Shade);
+            Mesh->CreateMeshSection(0,Positions,Indices,Normals,Heights,ContactNormals,YarnHits,YarnPatches,Colors,Tangents,false);
+            Previous=MoveTemp(Indices);
         }
     }
 
-    void Cap(const FContactCap& G,const FDrop& D,const FVector& Eye,const FPaint& Film)
+    void Contact(const FFluidHull& Hull)
     {
-        // Local coordinates (x,y,h) lie on the unit sphere. The inverse
-        // transpose of the deformation gives continuous meniscus normals.
-        Patches.Emplace(G.Sides,G.Rows);
-        FVector2D Circle[113];
-        for(int I=0;I<=G.Sides;I++)
-        {
-            const double Phi=-I*2.*UE_DOUBLE_PI/G.Sides;
-            const double Seed=1.61803*D.Id;
-            const double Edge=D.Air?1.:1.+.020*FMath::Sin(3.*Phi+Seed)
-                +.012*FMath::Sin(5.*Phi-.73*Seed)+.008*FMath::Sin(8.*Phi+Seed*.39);
-            Circle[I]=FVector2D(FMath::Cos(Phi),FMath::Sin(Phi))*Edge;
-        }
+        Grid(Hull.Columns,Hull.Rows);
+        for(const auto& V:Hull.Shadow)
+            Add(V.Position,V.Normal,FColor(0,255,255),V.Tex,FVector2D::ZeroVector);
+    }
+
+    void Surface(const FFluidHull& Hull,const FOptics& G,const FDrop& D,const FVector& Eye,const FPaint& Film)
+    {
+        const int Base=Positions.Num();
+        for(int Index:Hull.Indices) Indices.Add(Base+Index);
         const FVector2D Packed=G.EncodeUp();
-        const double End=D.Air?UE_DOUBLE_PI:FMath::Acos(-G.Bias);
-        for(int J=0;J<=G.Rows;++J)
+        for(int I=0;I<Hull.Points.Num();I++)
         {
-            const double Theta=End*J/G.Rows,H0=FMath::Cos(Theta),R=FMath::Sin(Theta);
-            for(int I=0;I<=G.Sides;++I)
+            const FVector Point=Hull.Points[I],Normal=Hull.Normals[I];
+            const double Height=D.Air?D.Radius*2.*FMath::Abs(Normal|G.Up):FMath::Max(.001,(Point-G.Bed.P)|G.Up);
+            FColor Color=G.Color;
+            FVector2D YarnHit=FVector2D::ZeroVector;
+            if(G.YarnPatch.X!=0.)
             {
-                const double X=R*Circle[I].X,Y=R*Circle[I].Y;
-                const double Wx=1.+Y*G.Taper, Wh=1.+Y*G.Drop;
-                const double Cross=G.A*(X*Wx+G.Skew*Y*Y);
-                const double Long=G.B*Y;
-                const double Height=G.C*(H0+G.Bias)*Wh;
-                const double Sag=G.BendX*X*X+G.BendY*Y*Y;
-                const double Nz=H0/(G.C*Wh);
-                const double Nx=(X-Nz*2.*G.BendX*X)/(G.A*Wx);
-                const double Ny=(Y-Nx*G.A*(X*G.Taper+2.*G.Skew*Y)
-                    -Nz*(G.C*(H0+G.Bias)*G.Drop+2.*G.BendY*Y))/G.B;
-                const FVector Normal=(G.Across*Nx+G.Axis*Ny+G.Up*Nz).GetSafeNormal();
-                const FVector Point=G.Base+G.Across*Cross+G.Axis*Long+G.Up*(Height+Sag-(D.Air?0.:.004));
-                FColor Color=G.Color;
-                FVector2D YarnHit=FVector2D::ZeroVector;
-                if(G.YarnPatch.X!=0.)
+                const FVector Incident=(Point-Eye).GetSafeNormal();
+                const double Cos=FMath::Clamp(-(Incident|Normal),0.,1.);
+                const double Ct=FMath::Sqrt(1.-G.Eta*G.Eta*(1.-Cos*Cos));
+                const FVector Ray=Incident*G.Eta+Normal*(G.Eta*Cos-Ct);
+                const double Path=FMath::Min(Height/FMath::Max(.19,-(Ray|G.Up)),D.Radius*2.35);
+                const FVector2D Hit=D.UV+G.Bed.Resolve(Point+Ray*Path-G.Bed.P);
+                YarnHit=Hit*FVector2D(64.,128.)-G.YarnOrigin;
+                // The front face of a drop sees the saturated part of a
+                // loop. Carry its remaining light through vertex alpha.
+                if(!Film.Soak.Pixels.IsEmpty())
                 {
-                    // Trace the transmitted ray to the moving contact plane.
-                    const FVector Incident=(Point-Eye).GetSafeNormal();
-                    const double Cos=FMath::Clamp(-(Incident|Normal),0.,1.);
-                    const double Ct=FMath::Sqrt(1.-G.Eta*G.Eta*(1.-Cos*Cos));
-                    const FVector Ray=Incident*G.Eta+Normal*(G.Eta*Cos-Ct);
-                    const double Path=FMath::Min(Height/FMath::Max(.19,-(Ray|G.Up)),D.Radius*2.35);
-                    const double HitX=Cross+Path*(Ray|G.Across);
-                    const double HitY=Long+Path*(Ray|G.Axis);
-                    const FVector2D Hit=D.UV+G.U*(HitX/G.A)+G.V*(HitY/G.B);
-                    YarnHit=Hit*FVector2D(64.,128.)-G.YarnOrigin;
-                    // The front face of a drop sees the saturated part of a
-                    // loop. Carry its remaining light through vertex alpha.
-                    if(!Film.Soak.Pixels.IsEmpty())
-                    {
-                        const int Xs=FMath::FloorToInt(Hit.X*Wales)&(Wales-1);
-                        const int Ys=FMath::Clamp(FMath::FloorToInt(Hit.Y*Courses),0,Courses-1);
-                        const auto& Wet=Film.Soak.Pixels[Ys*Wales+Xs];
-                        const double Soaked=FMath::Max3(Wet.R,Wet.G,Wet.B)*(1./255.);
-                        const double Top=Film.Moisture(Hit,D.Type);
-                        Color.A=uint8(FMath::RoundToInt(255.*(1.-.34*Soaked)*(1.-.49*Top)));
-                    }
+                    const int Xs=FMath::FloorToInt(Hit.X*Wales)&(Wales-1);
+                    const int Ys=FMath::Clamp(FMath::FloorToInt(Hit.Y*Courses),0,Courses-1);
+                    const auto& Wet=Film.Soak.Pixels[Ys*Wales+Xs];
+                    const double Soaked=FMath::Max3(Wet.R,Wet.G,Wet.B)*(1./255.);
+                    const double Top=Film.Moisture(Hit,D.Type);
+                    Color.A=uint8(FMath::RoundToInt(255.*(1.-.34*Soaked)*(1.-.49*Top)));
                 }
-                Add(Point,Normal,Color,FVector2D(D.Air?Height+G.C:Height,D.Radius),Packed,
-                    YarnHit,G.YarnPatch);
             }
+            Add(Point,Normal,Color,FVector2D(Height,D.Radius),Packed,YarnHit,G.YarnPatch);
         }
     }
 
@@ -227,7 +144,7 @@ struct FFluidBatch
         FVector Side,Up;
         E.FindBestAxisVectors(Side,Up);
         const int Sides=16, Rows=FMath::Clamp(FMath::CeilToInt(Span*3.6),12,72);
-        Patches.Emplace(Sides,Rows);
+        Grid(Sides,Rows);
         const double Sag=BridgeSag(Span)*(Recoiling?.39:1.);
         const double AgeRatio=FMath::Clamp(Age/.17,0.,1.);
         const double Width=FMath::Clamp(.31*Radius*FMath::Sqrt(3.5/FMath::Max(3.5,Span)),.04,.15)
@@ -275,7 +192,7 @@ struct FFluidBatch
         Up.FindBestAxisVectors(Side,Right);
         Right=Up^Side;
         constexpr int Sides=16,Rows=10;
-        Patches.Emplace(Sides,Rows);
+        Grid(Sides,Rows);
         for(int J=0;J<=Rows;++J)
         {
             const double A=UE_DOUBLE_PI*J/Rows;
@@ -292,7 +209,7 @@ struct FFluidBatch
     {
         // A constant screen-space ring leaves the area being stretched visible.
         constexpr int Sides=64;
-        Patches.Emplace(Sides,1);
+        Grid(Sides,1);
         const FVector Eye=-Lens->GetForwardVector();
         for(int J=0;J<2;J++) for(int I=0;I<=Sides;I++)
         {
@@ -309,7 +226,8 @@ void AStockingStage::DrawDrops()
 {
     using namespace Knit;
     FFluidBatch Batch;
-    TArray<FContactCap,TInlineAllocator<128>> Caps;
+    TArray<FOptics,TInlineAllocator<128>> Optics;
+    TArray<double,TInlineAllocator<128>> Sizes;
     TArray<int32,TInlineAllocator<128>> Visible;
     int Width=1920,Height=1080;
     if(Player) Player->GetViewportSize(Width,Height);
@@ -323,26 +241,31 @@ void AStockingStage::DrawDrops()
         const FDrop& D=Sim.Drops[I];
         if(D.Inner && !D.Air && !Sim.Cloth[D.Leg].InOpening(D.UV)) continue;
         const FVector View=Orientation.UnrotateVector(D.P-Eye);
-        const double Pad=D.Radius*4.;
+        const double Pad=FMath::Max(D.Radius*4.,D.Reach);
         if(!D.Thread && !D.Recoiling() && (View.X<-Pad || FMath::Abs(View.Y)>View.X*Width*.5/Focal+Pad ||
             FMath::Abs(View.Z)>View.X*Height*.5/Focal+Pad)) continue;
         const double Projected=D.Radius*Focal/FMath::Max(View.X,1.);
         Visible.Add(I);
-        auto& Cap=Caps.AddDefaulted_GetRef();
-        Cap.Init(D,Sim.Cloth[D.Leg],(Eye-D.P).GetSafeNormal(),Projected,bIvory);
-        Needed+=(Cap.Sides+1)*(Cap.Rows+1)+(D.Air?0:81)+(D.Thread?1241:(D.Recoiling()?2860:0));
+        Sizes.Add(Projected);
+        auto& OpticalFrame=Optics.AddDefaulted_GetRef();
+        OpticalFrame.Init(D,Sim.Cloth[D.Leg],bIvory);
+        if(D.Air) OpticalFrame.Up=(Eye-D.P).GetSafeNormal();
     }
-    // UpdateMeshSection keeps channels that were omitted. Flush zero UVs
-    // once after a pull, then avoid two full vertex streams for resting cloth.
-    const bool HasRays=Caps.ContainsByPredicate([](const FContactCap& Cap){return Cap.YarnPatch.X!=0.;});
+    TArray<FFluidHull> Hulls;
+    Hulls.SetNum(Visible.Num());
+    auto Build=[&](int32 I)
+    {
+        const auto& D=Sim.Drops[Visible[I]];
+        Hulls[I].Extract(D,Sim.Cloth[D.Leg],Sizes[I]);
+    };
+    if(Visible.Num()>=3) ParallelFor(Visible.Num(),Build);
+    else for(int I=0;I<Visible.Num();I++) Build(I);
+    for(const auto& Hull:Hulls) Needed+=Hull.Points.Num()+Hull.Shadow.Num();
+    const bool HasRays=Optics.ContainsByPredicate([](const FOptics& G){return G.YarnPatch.X!=0.;});
     Batch.Reserve(Needed+130,HasRays || bHadRayCoordinates);
     bHadRayCoordinates=HasRays;
-    for(int I=0;I<Caps.Num();++I)
-    {
-        auto& D=Sim.Drops[Visible[I]];
-        if(!D.Air) Batch.Contact(Caps[I],Sim.Cloth[D.Leg],D);
-    }
-    for(int I=0;I<Caps.Num();++I)
+    for(const auto& Hull:Hulls) Batch.Contact(Hull);
+    for(int I=0;I<Hulls.Num();++I)
     {
         auto& D=Sim.Drops[Visible[I]];
         if(D.Thread)
@@ -360,7 +283,7 @@ void AStockingStage::DrawDrops()
                 Batch.RecoilTip(Tip,Radius,Eye);
             }
         }
-        Batch.Cap(Caps[I],D,Eye,Sim.Paint[D.Leg*2+(D.Inner?1:0)]);
+        Batch.Surface(Hulls[I],Optics[I],D,Eye,Sim.Paint[D.Leg*2+(D.Inner?1:0)]);
     }
     bool DrawGrip=Sim.Grip.Valid() && !bClean;
 #if !UE_BUILD_SHIPPING
@@ -371,5 +294,5 @@ void AStockingStage::DrawDrops()
         const FVector P=Sim.Cloth[Sim.Grip.Leg].Sample(Sim.Grip.UV).P;
         Batch.Grip(P,Lens,FMath::Max(1.,(P-Eye)|Direction)/Focal);
     }
-    Batch.Submit(Liquid,LiquidLayout);
+    Batch.Submit(Liquid,LiquidTriangles);
 }

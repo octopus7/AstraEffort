@@ -49,7 +49,7 @@ private:
     UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> Masks;
     UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> SoakMaps;
     UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> SpanMats;
-    TArray<FIntPoint> LiquidLayout;
+    TArray<int32> LiquidTriangles;
     bool bHadRayCoordinates=false;
     Knit::FStudy Sim;
     Knit::FHit Press,DetailAnchor;
@@ -65,10 +65,11 @@ private:
     FVector Focus=FVector(-1,0,59);
     double TimeBank=0,Azimuth=0,Pitch=0,Range=159,Boom=159,Depth=0,DragDistance=0,LastUI=-1,Elapsed=0;
     bool bHolding=false,bPinned=false,bSlow=false,bLower=false,bTracking=false,bOrbit=false,bCheck=false;
-    int32 CheckFrame=0,CheckFailures=0;
+    int32 CheckFrame=0,CheckFailures=0,CheckParcelCount=0;
     FVector2D TestCursor=FVector2D::ZeroVector;
     void VerifyInteraction();
     void VerifyTextile();
+    void VerifyFluid(Knit::FStudy& Study);
     void CheckFilamentMesh();
     void CheckLensMesh();
     void Expect(bool Result,const TCHAR* What);
@@ -84,7 +85,7 @@ private:
     void CheckRun();
 #if !UE_BUILD_SHIPPING
     bool bReview=false, bBenchmark=false, bRecord=false, bGaugeSequence=false, bPeelSequence=false;
-    bool bStress=false,bWetSequence=false;
+    bool bStress=false,bWetSequence=false,bFluidSequence=false;
     void StressFrame();
     int32 ReviewFrame=0;
     TArray<double> FrameTimes, RenderTimes, GpuTimes, SolutionTimes, TransferTimes;

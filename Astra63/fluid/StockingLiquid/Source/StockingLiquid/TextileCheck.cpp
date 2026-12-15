@@ -193,6 +193,7 @@ void AStockingStage::VerifyTextile()
     }
     Expect(Neck && Recoiled && Separated,TEXT("Bridge thins, pinches and retracts before free flight"));
 
+    VerifyFluid(Study);
     const auto* Scale=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
     const float Original=Scale?Scale->GetFloat():0.f;
     SetDetailQuality(160);

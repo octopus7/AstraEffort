@@ -65,33 +65,20 @@ if(abs(YarnPatch.x)>.5)
     float isPale=YarnPatch.x<0.?1.:0.;
     float lifted=saturate(2.*(abs(YarnPatch.x)-1.-originTile.x));
     float baseCos=abs(dot(baseN,v));
-    float strandDensity=1.65*(1.-spread*.94)+.49*(1.-lifted);
-    float coat=1.-exp(-strandDensity/max(.48,baseCos));
     float yarnAmount=smoothstep(.008+.30*spread,.48+.24*spread,strand.b);
     yarnAmount=lerp(saturate(strand.b*1.42),yarnAmount,.61);
-    coat=lerp(coat,saturate(.19+.82*yarnAmount-.16*spread),resolved*(.30+.48*spread));
+    float3 wale=normalize(float3(-baseN.y,baseN.x,.00001));
+    float lateral=dot(v,wale);
+    float viewAcross=saturate((lateral*lateral+.001)/(.002+1.-baseCos*baseCos));
+    float density=1.+.094*warpLow.r+.054*warpHigh.y+.17*(strand.b-.42);
+    float trans=Nylon.Transmission(baseCos,viewAcross,spread,lifted,density,yarnAmount,resolved,isPale);
     float frontCos=dot(baseN,normalize(float3(-.69,-.63,.54)));
     float keyN=saturate(.21+.80*frontCos);
     float3 yarnColor=lerp(float3(.014,.012,.015),float3(.575,.551,.504),isPale);
     yarnColor*=(.18+.84*keyN)*(.73+.72*strand.a);
     yarnColor+=.013*strand.a+.004+warpHigh.b*.004;
-    // The opaque pass can still contain the original knit during the frame
-    // that swaps the two material instances. Rebuild the contact backing
-    // locally and reveal the real scene continuously as the gap opens.
-    float sideFill=saturate(.31+.70*dot(baseN,normalize(float3(-.44,.81,.28))));
-    float3 underKnit=float3(.535,.286,.187)*(.20+.8*saturate(.37+.70*frontCos)+.15*sideFill);
-    underKnit*=1.+.055*warpLow.g+.07*warpHigh.b;
-    float2 microSlope=strand.rg*2.-1.;
-    float fuzz=saturate(.62+.3*microSlope.x-.22*microSlope.y+warpHigh.b);
-    // Match the two-pass optical depth of the resting knit. Blending
-    // opacities directly would leave bright holes under a newly lifted drop.
-    float fullness=1.+.78*(.01+(strand.b-.42)*(.27*resolved+.24));
-    fullness*=1.+.094*warpLow.r+.054*warpHigh.y;
-    float fitted=exp(-2.10*fullness/(.25+.75*baseCos));
-    fitted*=lerp(1.,1.27,isPale)*lerp(1.,.81+.66*(1.-yarnAmount),resolved);
-    float3 inContact=lerp(yarnColor,underKnit,fitted)*(.78*YarnLight)+.004*fuzz;
-    float3 hanging=lerp(fabric,yarnColor,coat)*lerp(.55,1.,YarnLight);
-    fabric=lerp(inContact,hanging,lifted)*(.949+.126*strand.a)+(.003+.019*isPale)*fuzz;
+    // SceneColor already contains the opaque form behind the knit.
+    fabric=lerp(yarnColor,fabric,trans)*lerp(.61,1.,YarnLight);
 }
 
 // Two finite studio diffusers. Reflect the room with a dark horizon and

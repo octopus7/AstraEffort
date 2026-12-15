@@ -102,6 +102,16 @@ struct FPaint : FMaskPlane
 constexpr double PinchAt=.59;
 constexpr double RecoilDuration=.073;
 inline double BridgeSag(double Length) {return FMath::Min(1.56,Length*.089);}
+// A sample carries fluid, not a surface vertex. P and V are expressed in cm
+// and cm/s. On cloth the velocity is relative to the moving contact frame.
+struct FParcel
+{
+    FVector P, Bed;
+    FVector2D UV, Anchor;
+    FVector3f V=FVector3f::ZeroVector;
+    float Volume=0, Pin=0, Cooldown=0;
+    int32 Component=0, Source=0;
+};
 struct FDrop
 {
     int32 Id=0,Leg=0;
@@ -109,9 +119,16 @@ struct FDrop
     FVector2D UV=FVector2D::ZeroVector;
     FVector P=FVector::ZeroVector,Velocity=FVector::ZeroVector,Outward=FVector::ZeroVector;
     double Radius=.4,Age=0,AirTime=0,RestTime=0;
-    double Elongation=0,ElongationRate=0,UntilPin=0,ContactTime=0;
-    FVector ContactVelocity=FVector::ZeroVector;
-    int32 Shed=0;
+    // Aggregate values are for picking, broad phase, the camera and wetting.
+    TArray<FParcel> Fluid;
+    double Pitch=0, Reach=0, ContactTime=0, Joined=1;
+    int32 Pinned=0, Released=0, Pieces=1;
+    void Seed(const FFabric& Fabric);
+    void Summarize();
+    void SetRadius(double NewRadius);
+    void SolveFluid(const FFabric& Fabric,const FPaint& Film,double Dt);
+    bool Touches(const FDrop& Other) const;
+    void MoveTo(const FFabric& Fabric);
     bool Residual=false;
     double SnapAt=-1.;
     FVector BreakPoint=FVector::ZeroVector;
@@ -139,6 +156,7 @@ struct FStudy
     void Clear();
     void Advance(bool Slow=false);
     void Merge();
+    void Split(int32 Index);
     void Fly(FDrop& D,FVector Velocity,bool Stretch);
     FDrop* Find(int32 Id);
 };

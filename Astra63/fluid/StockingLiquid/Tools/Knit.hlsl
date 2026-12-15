@@ -35,13 +35,13 @@ float4 pile=Texture2DSample(Variation,VariationSampler,p*float2(9,4))-.5;
 // The screen gradients are taken before the warp to preserve stable mip levels.
 float2 uv=(cell+longWave.rg*2.47+slub.rg*.49)/float2(8,12);
 float2 ax=px*count/float2(8,12), ay=py*count/float2(8,12);
-float4 thread=Texture2DSampleGrad(Stitches,StitchesSampler,uv,ax*.68,ay*.68);
+float4 thread=Texture2DSampleGrad(Stitches,StitchesSampler,uv,ax*.91,ay*.91);
 float2 footprint=fwidth(cell);
-float fine=1-smoothstep(.31,.84,max(footprint.x,footprint.y));
+float fine=1-smoothstep(.16,.62,max(footprint.x,footprint.y));
 // A second lookup lets the lifted portion of a loop slide over the recessed
 // intersection in an oblique view. Derivatives stay in undeformed UV space.
 float2 parallax=float2(dot(V,U),dot(V,D))*(thread.a-.48)*fine*(.012/max(.42,nv));
-thread=Texture2DSampleGrad(Stitches,StitchesSampler,uv+parallax,ax*.72,ay*.72);
+thread=Texture2DSampleGrad(Stitches,StitchesSampler,uv+parallax,ax*.97,ay*.97);
 float2 slope=thread.rg*2-1;
 float castOn=1-smoothstep(.060,.061,p.y);
 float piping=1-smoothstep(.00023,.00104,min(abs(p.y-.052),abs(p.y-.057)));
@@ -61,8 +61,8 @@ float blurEdge=.176+.25*(1.-fine);
 float fibers=lerp(saturate(yarn*1.42),smoothstep(yarnEdge-blurEdge,yarnEdge+blurEdge,yarn),.61);
 float coverage=saturate(.48+(yarn-.42)*(.27*fine+.24));
 float velour=(thread.a-.39)*.36+(.75*waleLines.b+.56*dust.b+.51*slub.b)*.26;
-float open=smoothstep(.001,.065,lift);
-float density=weight*lerp(1.,.57,stress)*(1+.78*(coverage-.47)+.18*compression)*pow(fit,-.236);
+float open=smoothstep(.004,.095,lift);
+float density=weight*(1.+.37*(coverage-.47)+.18*compression)*pow(fit,-.236);
 
 // Tangential sheen is broad along the wale and subdued on the unlit side.
 float grain=(dust.b*.70+pile.a*.58)*.109;
@@ -71,7 +71,7 @@ float kneeLine=(p.y-.478)*96.+.43*sin(p.x*18.2)+.21*longWave.g;
 float sideBend=smoothstep(.22,.91,abs(N.y))*(1.-smoothstep(.0,.49,lift));
 float foldField=(.119*sideBend+.48*compression)*exp(-kneeLine*kneeLine*.191)
     *sin(5.*kneeLine+.32*kneeLine*kneeLine+longWave.r*1.95+.4*sin(p.x*78.));
-float3 Y=normalize(N+U*(.36*slope.x+.063*slub.r+grain)+D*(.31*slope.y+grain*.73+foldField));
+float3 Y=normalize(N+U*(.245*slope.x+.063*slub.r+grain)+D*(.205*slope.y+grain*.73+foldField));
 float3 K=normalize(float3(-.69,-.63,.54));
 float3 F=normalize(float3(-.44,.81,.28));
 float3 H=normalize(K+V);
@@ -83,30 +83,31 @@ float edge=pow(saturate(1-nv),3.);
 float3 white=float3(1.,.945,.90);
 float3 light=.084+white*key*.81+float3(.137,.151,.188)*fill;
 float occ=(1.-.12*lift)*(1.-.32*smoothstep(.18,1.,-inward));
-float silk=pow(saturate(dot(Y,H)),4.4)*exp(-11.8*pow(abs(dot(H,U)),2.));
-float softbox=pow(saturate(dot(Y,normalize(V+F))),11.);
-float shine=pow(saturate(dot(Y,normalize(V+rimL))),14.);
-float filamentFuzz=.66+thread.a*.81+.62*slub.b+.75*waleLines.b;
-float sheen=(.038*silk+.012*softbox+.009*pow(contour,3.)+.010*shine)*filamentFuzz;
-float sparkle=pow(saturate(dot(Y,H)),82.)*saturate(2.*pile.a+.12)*saturate(thread.a);
-float3 yarnTangent=normalize(U*(-slope.y)+D*slope.x+.004*D);
-float fiberFlash=pow(saturate(1.-abs(dot(H,yarnTangent))),20.)*saturate(thread.a+.08);
-sheen+=sparkle*.055+fine*fine*fiberFlash*.018;
-float3 scatter=(.003+sheen)*lerp(float3(1,.974,.959),1.5.xxx,pale);
+// Broad, weak cylinder reflections follow the local loop direction.
+// At a grazing view several filaments are unresolved in each pixel.
+float3 filament=normalize(U*(-slope.y)+D*slope.x+.025*D);
+float axial=dot(H,filament);
+float longitudinal=exp(-8.6*axial*axial)*pow(saturate(dot(Y,H)),3.8);
+float silky=pow(saturate(dot(Y,H)),3.2)*exp(-7.1*pow(abs(dot(H,U)),2.));
+float facing=saturate(.24+.76*key);
+float haze=.0065*pow(saturate(dot(Y,normalize(V+F))),6.4)+.004*pow(contour,3.);
+float fuzz=.62+thread.a*.73+.49*slub.b+.53*waleLines.b;
+float sheen=(.019*silky+haze+fine*.009*longitudinal)*fuzz*facing;
+sheen+=.009*edge*(.4+.6*contour)+.004*pow(saturate(dot(Y,normalize(V+rimL))),7.);
+float3 scatter=(.002+sheen)*lerp(float3(1.,.956,.914),1.28.xxx,pale);
 
-// Optical path grows at grazing angles. A dark yarn absorbs light in two passes
-// through the fabric. The warm backing remains fixed when the shell lifts.
-float3 backing=float3(.535,.286,.187)*(.20+.8*saturate(.37+.70*dot(N,K))+.15*fill);
+float2 projected=float2(dot(V,U),dot(V,D));
+float crossView=(projected.x*projected.x+.001)/(.002+dot(projected,projected));
+float transmission=Nylon.Transmission(nv,crossView,stress,open,density,fibers,fine,pale);
+transmission*=1.-castOn*.95;
+float3 backing=float3(.523,.271,.169)*(.18+.76*saturate(dot(N,K)*.78+.25));
 backing*=1+.055*longWave.g+.075*dust.a+.07*slub.b;
-float depth=2.10*density/(.25+.75*nv);
-float transmission=exp(-depth)*lerp(1.,1.27,pale);
-transmission*=lerp(1.,.81+.66*(1.-fibers),fine);
-transmission*=1-castOn*.92;
 float3 dye=lerp(float3(.0125,.011,.014),float3(.572,.541,.489),pale);
 float3 fiber=dye*light*(.73+.72*thread.a+.21*grain);
-float3 col=lerp(fiber,backing,transmission)*occ + scatter;
-col*=1+velour*.63;
-col+=float3(.008,.009,.011)*edge+.004*pow(contour,5.);
+// Preserve the actual background in game, whether it is the form, the
+// opposite leg or the studio beyond the silhouette.
+float3 col=FreeSpan?fiber:lerp(fiber,backing,transmission);
+col=col*occ*(1.+velour*.48)+scatter;
 col=lerp(col,light*dye*(.79+.13*rib+.48*thread.a)+scatter*.86,castOn);
 col+=piping*(.016+.037*pale)*(.95+.18*rib);
 // Refolded elastic at the welt and a denser, curved toe panel.
@@ -123,17 +124,8 @@ col=lerp(col,fiber*(1.+.19*thread.a)+.79*scatter,toe*.74);
 col*=1.-.23*toeSeam;
 col+=.008*toeSeam*needle;
 
-float opacity=1.;
-if(FreeSpan)
-{
-    // Shell and form use separate geometry. The projected thickness of the
-    // filaments changes with the two stretches. Close views resolve each opening.
-    float layer=1-exp(-1.65*weight*pow(fit,-.236)/(max(.48,nv)*pow(area,.95)));
-    float fineMask=saturate(.18+.84*fibers-.16*stress);
-    float apertures=lerp(layer,fineMask,fine*(.30+.48*stress));
-    opacity=lerp(1.,saturate(apertures+.055*(1.-nv)),open);
-    col=lerp(col,(fiber+scatter*(1.-.19*stress))*(1.+velour),open);
-}
+float opacity=FreeSpan?1.-transmission:1.;
+opacity=lerp(opacity,1.,toe*.74);
 // The bead leaves a continuous surface film over a slower per-stitch reservoir.
 // Retain the covered nylon texture, even at the centre of a dark stain.
 float3 absorbed=SoakMap.rgb*Options.y;
@@ -153,11 +145,38 @@ float3 R=reflect(-V,filmN);
 float periphery=pow(saturate(1.-abs(dot(filmN,V))),3.);
 float highlight=pow(saturate(dot(R,K)),58.)+.41*pow(saturate(dot(R,F)),84.);
 float stripGlint=exp(-abs(R.z-.63)*45.)*smoothstep(.03,.56,-R.x);
-float3 film=col*(1.-.49*wet.r)+wet.r*float3(.003,.006,.009);
+float3 film=col*(1.-.34*wet.r)+wet.r*float3(.005,.009,.014);
 film=lerp(film,ink*(.88+.39*thread.a+.12*dust.b),saturate(wet.g*.94));
 film=lerp(film,float3(.38,.37,.35)*light*(.72+.49*thread.a),saturate(wet.b*.65));
 col=film+edgeWet*(.004+.08*periphery+.13*highlight+.04*stripGlint)*(.76+.61*thread.a);
-opacity=lerp(opacity,1.,saturate(wash*.81+wick*.25));
+opacity=lerp(opacity,1.,saturate(wet.r*.22+wet.g*.82+wet.b*.75+wick*.14));
+
+#if KNIT_SCATTER && SHADING_PATH_DEFERRED
+// Split transmitted light between clear transmission (ordinary alpha)
+// and a short forward-scattering lobe. Only the second part is filtered.
+// The kernel widens in world units as the gap opens. It samples the opaque
+// scene, never a baked image of the body, including along its silhouette.
+float2 screen=GetViewportUV(Parameters);
+float2 inverseSize=abs(float2(ddx(screen.x),ddy(screen.y)));
+float blurCM=.012+.29*lift;
+float2 widthPX=clamp(blurCM/max(.002,float2(length(dx),length(dy))),.5,10.);
+float2 deltaUV=widthPX*inverseSize;
+if(open>.001 && opacity<.994)
+{
+    float3 forwardLight=Behind.rgb*.12;
+    const float2 directions[8]={float2(.35,.15),float2(-.35,-.15),float2(-.15,.35),float2(.15,-.35),
+        float2(.72,-.62),float2(-.72,.62),float2(.62,.72),float2(-.62,-.72)};
+    [unroll] for(int sampleIndex=0;sampleIndex<8;sampleIndex++)
+    {
+        float2 at=saturate(screen+deltaUV*directions[sampleIndex]);
+        forwardLight+=.11*DecodeSceneColorForMaterialNode(ClampSceneTextureUV(ViewportUVToBufferUV(at),0));
+    }
+    float dispersed=(1.-opacity)*open*.78;
+    col=(col*opacity+forwardLight*dispersed)/(opacity+dispersed);
+    opacity+=dispersed;
+}
+#endif
+#undef KNIT_SCATTER
 
 // Free, frayed ends and partially surviving threads around a ladder.
 float border=opened*exp(-abs(runDistance)*8.);

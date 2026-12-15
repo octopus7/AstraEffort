@@ -172,6 +172,7 @@ void AStockingStage::SetupView()
                 SpanMats.Add(Span);
                 if(Span)
                 {
+                    Span->SetVectorParameterValue(TEXT("Options"),FLinearColor(bIvory?1:0,1,0));
                     Span->SetTextureParameterValue(TEXT("TraceMap"),Texture);
                     Span->SetTextureParameterValue(TEXT("SoakMap"),SoakMaps[I/2]);
                 }
@@ -243,12 +244,15 @@ void AStockingStage::Upload()
             Shell(L,false,false);
             F.Dirty=false;
         }
-        const bool NeedsBacking=F.Size>0 || F.Recover>0;
+        // A physical backing behind a single optical layer at every lift.
+        // The masked material remains a fallback for editor construction.
+        const bool HasLayer=SpanMats.IsValidIndex(L) && SpanMats[L];
+        const bool NeedsBacking=HasLayer || F.Size>0 || F.Recover>0;
         if(Surface->IsMeshSectionVisible(2*L+1)!=NeedsBacking) Surface->SetMeshSectionVisible(2*L+1,NeedsBacking);
         if(SurfaceMats.IsValidIndex(2*L) && SurfaceMats[2*L])
         {
             auto* Current=SurfaceMats[2*L].Get();
-            if(F.Recover>0 && SpanMats.IsValidIndex(L) && SpanMats[L]) Current=SpanMats[L].Get();
+            if(HasLayer) Current=SpanMats[L].Get();
             if(Surface->GetMaterial(2*L)!=Current) Surface->SetMaterial(2*L,Current);
             const FLinearColor Opening(F.Opening.X,F.Opening.Y,F.Size);
             Current->SetVectorParameterValue(TEXT("Opening"),Opening);
