@@ -4,7 +4,12 @@
 namespace Knit
 {
 constexpr double Step = 1.0 / 120.0;
-constexpr int32 Around=48, Down=88, W=384, H=768;
+// 4 wales x 6 courses per mechanical element, UV space is material (rest) space.
+constexpr int32 Around=128, Down=256;
+constexpr int32 Wales=Around*4, Courses=Down*6;
+constexpr int32 Block=8, BlockCols=Around/Block, BlockRows=Down/Block;
+static_assert(Around%Block==0 && Down%Block==0);
+constexpr int32 W=2048, H=4096;
 enum class ELiquid : uint8 { Water, Ink, Gel };
 
 struct FSample
@@ -27,7 +32,19 @@ struct FEdge
 };
 struct FFabric
 {
-    TArray<FVector> Rest,Nodes,Previous,Normal;
+    TArray<FVector> Rest,Nodes,Previous,Normal,RestNormal,Backing;
+    TArray<FVector2f> InverseSpan,Extension;
+    TArray<float> InvArea,RelativeArea;
+    TArray<double> Perimeter;
+    TArray<FBox> BackingBounds;
+    mutable TArray<FBox> ShellBounds;
+    mutable bool BoundsDirty=false;
+    TArray<int32> Active;
+    TArray<FEdge> MovingEdges;
+    FVector2D Patch=FVector2D(-1,-1);
+    FVector LastOffset=FVector::ZeroVector;
+    int32 HeldSteps=0;
+    double LastInterval=Step;
     TArray<FEdge> Edges;
     TArray<double> Weights;
     FVector2D Opening=FVector2D::ZeroVector;
@@ -37,17 +54,54 @@ struct FFabric
     void Init(int32 Leg);
     FSample Sample(FVector2D UV,bool Inner=false) const;
     bool InOpening(FVector2D UV) const;
-    void Solve(bool Pull,FVector2D Grip,FVector Offset);
+    void Solve(bool Pull,FVector2D Grip,FVector Offset,double Interval=Step);
     void RebuildNormals();
+    void PreparePatch(FVector2D Grip);
+    void Refit(TArray<FBox>& Bounds,const TArray<FVector>& Points) const;
+    void RefreshBounds() const;
+    FVector2D LocalExtension(FVector2D UV) const;
 };
-struct FPaint
+// Tiles are sparse in time. Only touched rectangles cross to the render thread.
+constexpr int32 Tile=32;
+static_assert(W%Tile==0 && H%Tile==0 && Wales%Tile==0 && Courses%Tile==0);
+struct FMaskPlane
 {
+    int32 Width=0,Height=0;
     TArray<FColor> Pixels;
-    bool Dirty=false;
+    TBitArray<> Pending,Live;
+    TArray<int32> Changed;
+    void Allocate(int32 X,int32 Y);
     void Clear();
-    void Stroke(FVector2D A, FVector2D B,ELiquid Type,double Radius);
-    void Dry();
+    int32 TileAt(int32 X,int32 Y) const { return (Y/Tile)*(Width/Tile)+X/Tile; }
+    void Mark(int32 Id)
+    {
+        if(!Pending[Id]) {Pending[Id]=true;Changed.Add(Id);}
+    }
+    void Deposit(int32 X,int32 Y)
+    {
+        const int32 Id=TileAt(X,Y);
+        Live[Id]=true;Mark(Id);
+    }
+    void Submitted();
+    void TileOrigin(int32 Id,int32& X,int32& Y) const
+    {
+        X=Id%(Width/Tile)*Tile;Y=Id/(Width/Tile)*Tile;
+    }
 };
+struct FPaint : FMaskPlane
+{
+    FMaskPlane Soak;
+    void Clear();
+    void Stroke(FVector2D A,FVector2D B,ELiquid Type,double Radius,
+        FVector2D Metric=FVector2D(48,96),double Speed=0,bool OnKnit=true);
+    void FeedStitches(FVector2D UV,FVector2D Metric,ELiquid Type,double Radius,double Age);
+    void Dry(int32 Clock);
+    void Wick(int32 Clock,const FFabric& Cloth);
+    double Moisture(FVector2D UV,ELiquid Type) const;
+};
+constexpr double PinchAt=.59;
+constexpr double RecoilDuration=.073;
+inline double BridgeSag(double Length) {return FMath::Min(1.56,Length*.089);}
 struct FDrop
 {
     int32 Id=0,Leg=0;
@@ -55,6 +109,13 @@ struct FDrop
     FVector2D UV=FVector2D::ZeroVector;
     FVector P=FVector::ZeroVector,Velocity=FVector::ZeroVector,Outward=FVector::ZeroVector;
     double Radius=.4,Age=0,AirTime=0,RestTime=0;
+    double Elongation=0,ElongationRate=0,UntilPin=0,ContactTime=0;
+    FVector ContactVelocity=FVector::ZeroVector;
+    int32 Shed=0;
+    bool Residual=false;
+    double SnapAt=-1.;
+    FVector BreakPoint=FVector::ZeroVector;
+    bool Recoiling() const {return Air && SnapAt>=0. && AirTime-SnapAt<RecoilDuration;}
     bool Inner=false,Air=false,Thread=false;
 };
 struct FStudy
@@ -65,7 +126,7 @@ struct FStudy
     FHit Grip;
     FVector Offset=FVector::ZeroVector;
     FRandomStream Random{173};
-    int32 LastId=0, Selected=-1,TickCount=0;
+    int32 LastId=0, Selected=-1,TickCount=0,TransportTicks=0;
     int32 DetachCount=0,ThreadCount=0,BreakCount=0;
     double FeedTime=0;
     bool Feed=false;
@@ -76,7 +137,7 @@ struct FStudy
     void Release();
     void Repair();
     void Clear();
-    void Advance();
+    void Advance(bool Slow=false);
     void Merge();
     void Fly(FDrop& D,FVector Velocity,bool Stretch);
     FDrop* Find(int32 Id);

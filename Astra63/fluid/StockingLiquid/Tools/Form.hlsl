@@ -1,8 +1,14 @@
 float3 n=normalize(Nrm.xyz);
-float key=.23+.77*saturate(dot(n,normalize(float3(-.81,-.52,.6))));
-float3 color=float3(.56,.312,.20)*key+float3(.09,.22,.29)*pow(saturate(n.y),7);
+float3 k=normalize(float3(-.69,-.63,.54));
+float4 textureNoise=Texture2DSample(Variation,VariationSampler,Tex.xy*float2(3,6))-.5;
+float3 v=normalize(Eye.xyz);
+float key=.18+.76*saturate(dot(n,k)*.78+.25);
+float3 color=float3(.523,.271,.169)*key*(1+.087*textureNoise.r+.079*textureNoise.b);
+color+=.027*pow(saturate(dot(n,normalize(v+k))),9.);
 float3 wet=TraceMap.rgb*Options.y;
-color=lerp(color,color*.63+float3(.012,.044,.077),wet.r);
+color=lerp(color,color*.59,wet.r);
 color=lerp(color,float3(.32,.012,.026)*key,wet.g);
 color=lerp(color,float3(.84,.85,.89)*key,wet.b);
+float runShade=opened*exp(-abs(runDistance)*3.);
+color*=1.-.18*runShade-.32*saturate(strings)*interior;
 return float4(color,1);

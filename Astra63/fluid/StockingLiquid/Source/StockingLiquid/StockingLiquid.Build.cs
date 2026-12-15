@@ -6,6 +6,6 @@ public class StockingLiquid : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicIncludePaths.Add(ModuleDirectory);
-        PublicDependencyModuleNames.AddRange(new [] { "Core", "CoreUObject", "Engine", "ProceduralMeshComponent", "InputCore", "UMG", "Slate", "SlateCore", "EnhancedInput" });
+        PublicDependencyModuleNames.AddRange(new [] { "Core", "CoreUObject", "Engine", "ProceduralMeshComponent", "InputCore", "UMG", "Slate", "SlateCore", "EnhancedInput", "RenderCore", "RHI" });
     }
 }

@@ -1,5 +1,6 @@
 #include "StockingStage.h"
 #include "Blueprint/UserWidget.h"
+#include "Camera/CameraComponent.h"
 #include "Components/Button.h"
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
@@ -91,6 +92,78 @@ void AStockingStage::VerifyInteraction()
     case 76:
         Expect(Sim.Cloth[1].Recover<=0 && Sim.Cloth[1].Nodes[FFabric::Index(28,27)].Equals(Sim.Cloth[1].Rest[FFabric::Index(28,27)]),TEXT("Knit recovers"));
         break;
+    case 77:
+    {
+        const FVector Detail=GetActorTransform().TransformPosition(Sim.Cloth[1].Sample({.54,.38}).P);
+        Player->ProjectWorldLocationToScreen(Detail,TestCursor);
+        Key(EKeys::M,true);break;
+    }
+    case 78:Key(EKeys::M,false);break;
+    case 80:
+        Expect(DetailAnchor.Leg==1 && FMath::Abs(DetailAnchor.UV.Y-.38)<.012,TEXT("Macro locks to the material point under the cursor"));
+        Key(EKeys::H,true);break;
+    case 81:Key(EKeys::H,false);break;
+    case 82:
+        Expect(bClean && Controls && Controls->GetVisibility()==ESlateVisibility::Collapsed,TEXT("Hide overlay for macro inspection"));
+        Key(EKeys::M,true);Key(EKeys::H,true);break;
+    case 84:Key(EKeys::M,false);Key(EKeys::H,false);break;
+    case 86:
+        Expect(!DetailAnchor.Valid() && !bClean && Controls && Controls->IsVisible(),TEXT("Return to default controls and lens"));break;
+    case 700:
+    {
+        const FVector Probe=GetActorTransform().TransformPosition(Sim.Cloth[1].Sample({.584,.389}).P);
+        Player->ProjectWorldLocationToScreen(Probe,TestCursor);
+        Key(EKeys::M,true);break;
+    }
+    case 701:Key(EKeys::M,false);break;
+    case 742:
+    {
+        const FVector PullPoint=GetActorTransform().TransformPosition(Sim.Cloth[1].Sample({.590,.368}).P);
+        Player->ProjectWorldLocationToScreen(PullPoint,TestCursor);
+        Key(EKeys::LeftMouseButton,true);break;
+    }
+    case 754:case 757:case 760:case 763:
+        Key(EKeys::MouseScrollUp,true);break;
+    case 755:case 758:case 761:case 764:
+        Key(EKeys::MouseScrollUp,false);break;
+    case 768:Key(EKeys::One,true);break;
+    case 769:Key(EKeys::One,false);break;
+    case 771:Key(EKeys::LeftMouseButton,false);break;
+    case 810:
+    {
+        const auto Span=Sim.Cloth[1].LocalExtension(DetailAnchor.UV);
+        const auto Probe=Sim.Cloth[1].Sample(DetailAnchor.UV);
+        Expect(DetailAnchor.Leg==1 && bPinned && Sim.Grip.Leg==1 && Span.Y>.04,
+            TEXT("Macro drag with wheel depth opens courses at a neighbouring stitch"));
+        Expect((Lens->GetForwardVector()|(-Probe.N))>.98 && FVector::Distance(Focus,Probe.P)<.12,
+            TEXT("Pinned macro lens follows the marked surface and normal"));
+        break;
+    }
+    case 816: Key(EKeys::One,true);break;
+    case 817: Key(EKeys::One,false);break;
+    case 867:
+        Expect(Sim.Cloth[1].LocalExtension(DetailAnchor.UV).IsNearlyZero() && !bPinned,
+            TEXT("Unpin restores displayed gauge"));
+        Key(EKeys::G,true);break;
+    case 961:
+    {
+        const auto Gauge=Sim.Cloth[1].LocalExtension(DetailAnchor.UV);
+        const auto Centre=Sim.Cloth[1].Sample(DetailAnchor.UV);
+        UE_LOG(LogTemp,Display,TEXT("KnitReview G held width=%.3f height=%.3f"),1.+Gauge.X,1.+Gauge.Y);
+        Expect(bGaugePull && Gauge.Y>.30 && Sim.Cloth[1].Size==0.,
+            TEXT("Hold G stretches the focused rows without tearing"));
+        Expect(FVector::Distance(Focus,Centre.P)<.001 &&
+            FMath::Abs(FVector::Distance(Lens->GetRelativeLocation(),Centre.P)-DetailRange)<.001,
+            TEXT("Gauge pull preserves magnification"));
+        break;
+    }
+    case 972:Key(EKeys::G,false);break;
+    case 1016:
+        Expect(!Sim.Grip.Valid() && !bGaugePull && !bFollowGauge &&
+            Sim.Cloth[1].LocalExtension(DetailAnchor.UV).IsNearlyZero(),
+            TEXT("Letting go of G releases the fabric and returns the lens"));
+        Key(EKeys::M,true);break;
+    case 1017:Key(EKeys::M,false);break;
     default: break;
     }
     if(CheckFrame>=20 && CheckFrame<27)
@@ -98,6 +171,12 @@ void AStockingStage::VerifyInteraction()
         int Width,Height;
         Player->GetViewportSize(Width,Height);
         TestCursor.X+=Height*.023;
+    }
+    if(CheckFrame>=744 && CheckFrame<753)
+    {
+        int Width,Height;
+        Player->GetViewportSize(Width,Height);
+        TestCursor.X+=Height*.021;
     }
     ReadInput();
 }

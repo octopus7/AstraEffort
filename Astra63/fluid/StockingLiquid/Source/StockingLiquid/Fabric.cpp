@@ -36,8 +36,16 @@ FVector Form(int32 Leg,double U,double V)
     double Sin=FMath::Sin(Theta),Cos=FMath::Cos(Theta);
     double Knee=FMath::Exp(-FMath::Square((Z-51.)/3.5))*FMath::Pow(FMath::Max(Cos,0.),6.);
     double HeelAngle=FMath::Clamp((14.-Z)/10.,0.,1.)*Side*.115;
-    double X=-Cos*S(&FSection::Depth)-.78*Knee;
-    double Y=Sin*S(&FSection::Width);
+    // Cuff compression and shallow, asymmetric bend creases in centimetres.
+    const double Ankle=FMath::Exp(-FMath::Square((Z-13.5)/2.8));
+    const double BackKnee=FMath::Exp(-FMath::Square((Z-48.6)/2.25))*FMath::Pow(.5-.5*Cos,1.35);
+    const double Phase=Z+.34*FMath::Sin(2*Theta+.18*Z)+.21*Side*Sin;
+    const double Creases=(.048*Ankle+.061*BackKnee)*(FMath::Sin(4.34*Phase)+.35*FMath::Cos(6.72*Phase));
+    const double Welt=.093*FMath::Exp(-FMath::Square((Z-90.25)/.32))-.17*FMath::Exp(-FMath::Square((Z-91.8)/2.));
+    const double Tibia=FMath::Exp(-FMath::Square((Z-34.)/10.)-FMath::Square((Sin-Side*.085)/.31))*FMath::Max(0.,Cos);
+    const double Relief=Creases+Welt+.19*Tibia;
+    double X=-Cos*(S(&FSection::Depth)+Relief)-.66*Knee;
+    double Y=Sin*(S(&FSection::Width)+Relief)+Side*.18*Knee;
     return FVector(S(&FSection::X)+X*FMath::Cos(HeelAngle)+Y*FMath::Sin(HeelAngle)+Side*1.9,
         Side*(8.65+S(&FSection::Splay))+Y*FMath::Cos(HeelAngle)-X*FMath::Sin(HeelAngle),Z);
 }
@@ -53,110 +61,237 @@ FVector2D FSample::Resolve(FVector Velocity) const
 void FFabric::Init(int32 Leg)
 {
     Rest.Reset(); Edges.Reset(); Size=0; Exposure=0; Recover=0; Dirty=true;
+    Active.Reset(); MovingEdges.Reset(); Patch=FVector2D(-1,-1); HeldSteps=0;
+    LastInterval=Step;
+    Rest.Reserve(Around*(Down+1));
     for(int Y=0;Y<=Down;Y++)
         for(int X=0;X<Around;X++) Rest.Add(Form(Leg,double(X)/Around,double(Y)/Down));
     Nodes=Previous=Rest;
     Normal.SetNum(Nodes.Num());
-    Weights.Init(0,Nodes.Num());
+    InverseSpan.SetNum(Nodes.Num());
+    InvArea.SetNum(Nodes.Num()); RelativeArea.Init(1.f,Nodes.Num());
+    Extension.Init(FVector2f::ZeroVector,Nodes.Num());
+    Weights.Init(0.,Nodes.Num());
+    Perimeter.Init(0.,Down+1);
+    Edges.Reserve(Nodes.Num()*4);
     for(int Y=0;Y<=Down;Y++) for(int X=0;X<Around;X++)
     {
-        int32 A=Index(X,Y);
-        auto Link=[&](int B){ Edges.Add({A,B,FVector::Dist(Rest[A],Rest[B]),0}); };
+        const int A=Index(X,Y);
+        auto Link=[&](int B){Edges.Add({A,B,FVector::Dist(Rest[A],Rest[B]),0});};
         Link(Index(X+1,Y));
+        Perimeter[Y]+=Edges.Last().Length;
+        const FVector Du=Rest[Index(X+1,Y)]-Rest[Index(X-1,Y)];
+        const FVector Dv=Rest[Index(X,FMath::Min(Down,Y+1))]-Rest[Index(X,FMath::Max(0,Y-1))];
+        InverseSpan[A]=FVector2f(float(1./Du.Size()),float(1./Dv.Size()));
+        Normal[A]=(Du^Dv).GetSafeNormal();
+        InvArea[A]=float(1./FMath::Max(1.e-9,(Du^Dv).Size()));
         if(Y==Down) continue;
         Link(Index(X,Y+1)); Link(Index(X+1,Y+1)); Link(Index(X-1,Y+1));
     }
-    RebuildNormals();
+    RestNormal=Normal;
+    Backing=Rest;
+    for(int I=0;I<Nodes.Num();++I) Backing[I]-=RestNormal[I]*.095;
+    Refit(ShellBounds,Nodes);
+    Refit(BackingBounds,Backing); BoundsDirty=false;
 }
+
+void FFabric::Refit(TArray<FBox>& Bounds,const TArray<FVector>& Points) const
+{
+    Bounds.SetNumUninitialized(BlockRows*BlockCols);
+    for(int Y=0;Y<Down;Y+=Block) for(int X=0;X<Around;X+=Block)
+    {
+        FBox Box(ForceInit);
+        for(int J=Y;J<=Y+Block;++J)
+            for(int I=X;I<=X+Block;++I)
+                Box+=Points[Index(I,J)];
+        Bounds[(Y/Block)*BlockCols+X/Block]=Box.ExpandBy(.001);
+    }
+}
+
+void FFabric::RefreshBounds() const
+{
+    if(BoundsDirty)
+    {
+        Refit(ShellBounds,Nodes);
+        BoundsDirty=false;
+    }
+}
+
 void FFabric::RebuildNormals()
 {
-    for(int Y=0;Y<=Down;Y++) for(int X=0;X<Around;X++)
+    for(const int I:Active)
     {
-        Normal[Index(X,Y)]=FVector::CrossProduct(Nodes[Index(X+1,Y)]-Nodes[Index(X-1,Y)],
-            Nodes[Index(X,FMath::Min(Down,Y+1))]-Nodes[Index(X,FMath::Max(0,Y-1))]).GetSafeNormal();
+        const int X=I%Around, Y=I/Around;
+        const FVector Du=Nodes[Index(X+1,Y)]-Nodes[Index(X-1,Y)];
+        const FVector Dv=Nodes[I+Around]-Nodes[I-Around];
+        const FVector Area=Du^Dv;
+        const double Magnitude=Area.Size();
+        Normal[I]=Magnitude>1.e-8?Area/Magnitude:RestNormal[I];
+        RelativeArea[I]=float(Magnitude*InvArea[I]);
+        // UV1 carries independent wale and course strain. Lift is separate.
+        const FVector2f Scale=InverseSpan[I];
+        Extension[I]=FVector2f(float(Du.Size()*Scale.X-1.),float(Dv.Size()*Scale.Y-1.));
     }
+    BoundsDirty=true;
     Dirty=true;
 }
+
+FVector2D FFabric::LocalExtension(FVector2D UV) const
+{
+    if(Recover<=0) return FVector2D::ZeroVector;
+    double X=(UV.X-FMath::FloorToDouble(UV.X))*Around,Y=FMath::Clamp(UV.Y,0.,1.)*Down;
+    int I=FMath::FloorToInt(X),J=FMath::Min(Down-1,FMath::FloorToInt(Y));
+    // Use the triangle's barycentrics, exactly like UV1 in the material.
+    const double U=X-I,V=Y-J;
+    const FVector2D B(Extension[Index(I+1,J)]),C(Extension[Index(I,J+1)]);
+    if(U+V<=1.) return FVector2D(Extension[Index(I,J)])*(1.-U-V)+B*U+C*V;
+    return FVector2D(Extension[Index(I+1,J+1)])*(U+V-1.)+B*(1.-V)+C*(1.-U);
+}
+
 FSample FFabric::Sample(FVector2D UV,bool Inner) const
 {
     double X=(UV.X-FMath::FloorToDouble(UV.X))*Around, Y=FMath::Clamp(UV.Y,0.,1.)*Down;
     int I=FMath::FloorToInt(X),J=FMath::Min(Down-1,FMath::FloorToInt(Y));
     double U=X-I,V=Y-J;
     int A=Index(I,J),B=Index(I+1,J),C=Index(I,J+1),D=Index(I+1,J+1);
-    const auto& Grid=Inner?Rest:Nodes;
+    const auto& Grid=Inner?Backing:Nodes;
+    const auto& Norm=Inner?RestNormal:Normal;
     const bool Low=U+V<=1;
     FVector Du=Low?Grid[B]-Grid[A]:Grid[D]-Grid[C];
     FVector Dv=Low?Grid[C]-Grid[A]:Grid[D]-Grid[B];
     FVector P=Low?Grid[A]+U*Du+V*Dv:Grid[D]+(U-1)*Du+(V-1)*Dv;
-    FVector N=Inner ? FVector::CrossProduct(Du,Dv).GetSafeNormal() :
-        (Low ? Normal[A]*(1-U-V)+Normal[B]*U+Normal[C]*V :
-        Normal[D]*(U+V-1)+Normal[B]*(1-V)+Normal[C]*(1-U)).GetSafeNormal();
-    if(Inner) P-=.14*N;
+    FVector N=(Low ? Norm[A]*(1-U-V)+Norm[B]*U+Norm[C]*V :
+        Norm[D]*(U+V-1)+Norm[B]*(1-V)+Norm[C]*(1-U)).GetSafeNormal();
     return {P,N,Du*Around,Dv*Down};
 }
 bool FFabric::InOpening(FVector2D UV) const
 {
-    FVector2D Q=(UV-Opening)*FVector2D(58,88);
-    return Size>0 && FVector2D(Q.X,.74*Q.Y).Size()<Size*(1+.05*FMath::Sin(3*(Q.X+Q.Y)));
+    if(Size<=0) return false;
+    FVector2D Q=UV-Opening;
+    Q.X-=FMath::RoundToDouble(Q.X);
+    Q*=FVector2D(58.,96.);
+    Q.X-=.060*FMath::Sin(Q.Y*2.9)+.037*FMath::Sin(Q.Y*8.1+.60)+.016*FMath::Sin(Q.Y*29.);
+    Q.Y*=.625;
+    Q.X/=(1.-.22*FMath::Clamp(FMath::Square(Q.Y/FMath::Max(.001,Size)),0.,1.));
+    return Q.SizeSquared()<Size*Size;
 }
-void FFabric::Solve(bool Pull,FVector2D Grip,FVector Offset)
+
+void FFabric::PreparePatch(FVector2D Grip)
+{
+    // Geodesic support prevents the back of a narrow ankle following the hand.
+    Patch=Grip; HeldSteps=0;
+    Weights.Init(0.,Nodes.Num()); Active.Reset(); MovingEdges.Reset();
+    TBitArray<> Enabled(false,Nodes.Num());
+    double Circ=Perimeter[FMath::Clamp(FMath::RoundToInt(Grip.Y*Down),0,Down)];
+    for(int Y=1;Y<Down;Y++)
+    {
+        const double Z=(double(Y)/Down-Grip.Y)*96.;
+        if(FMath::Abs(Z)>30.) continue;
+        const double Scale=(Circ+Perimeter[Y])*.5;
+        for(int X=0;X<Around;X++)
+        {
+            int I=Index(X,Y);
+            double Du=double(X)/Around-Grip.X;
+            Du-=FMath::RoundToDouble(Du);
+            double R=FMath::Sqrt(FMath::Square(Du*Scale)+.72*Z*Z);
+            if(R>24.5 && Rest[I].Equals(Nodes[I],.00001)) continue;
+            Active.Add(I); Enabled[I]=true;
+            const double Core=FMath::Sqrt(R*R+1.44)-1.2;
+            Weights[I]=FMath::Exp(-Core/7.8)*(1.-FMath::SmoothStep(15.,23.,R));
+        }
+    }
+    // Include previously moving points when the user re-grips during recoil.
+    for(int I=Around;I<Nodes.Num()-Around;++I)
+    {
+        if(!Enabled[I] && !Nodes[I].Equals(Rest[I],.00001)) { Active.Add(I); Enabled[I]=true; }
+    }
+    for(int I=0;I<Edges.Num();++I)
+        if((Enabled[Edges[I].A] && Enabled[Edges[I].B]) ||
+            (Edges[I].A<Around && Enabled[Edges[I].B]) ||
+            (Edges[I].B>=Down*Around && Enabled[Edges[I].A])) MovingEdges.Add(Edges[I]);
+}
+
+void FFabric::Solve(bool Pull,FVector2D Grip,FVector Offset,double Interval)
 {
     if(!Pull && Recover<=0) return;
+    const double Ratio=Interval/Step;
     if(Pull)
     {
+        if(Patch!=Grip || Recover<=0) PreparePatch(Grip);
         Recover=.48;
         double Dist=Offset.Size();
         if(Dist>17.5 && Grip.Y>.085 && Grip.Y<.9)
         {
-            Exposure+=Step;
+            Exposure+=Interval;
             if(Exposure>.22 && (Size==0 || FVector2D::Distance(Opening,Grip)<.06))
             {
                 if(Size==0) Opening=Grip;
-                Size=FMath::Min(4.7,Size+Step*(Dist-14)*.72);
+                Size=FMath::Min(4.7,Size+Interval*(Dist-14)*.72);
             }
         }
         else Exposure=0;
+        if(Offset.Equals(LastOffset,.00001)) ++HeldSteps;
+        else { HeldSteps=0; LastOffset=Offset; }
+        if(HeldSteps*Ratio>33.) return;
     }
     else
     {
-        Exposure=0; Recover-=Step;
-        if(Recover<=0) { Nodes=Previous=Rest; RebuildNormals(); return; }
+        Exposure=0; Recover-=Interval; HeldSteps=0; Patch=FVector2D(-1,-1);
+        if(Recover<=0)
+        {
+            Nodes=Previous=Rest; Normal=RestNormal;
+            Extension.Init(FVector2f::ZeroVector,Nodes.Num());
+            RelativeArea.Init(1.f,Nodes.Num());
+            BoundsDirty=true;
+            Patch=FVector2D(-1,-1); Dirty=true;
+            return;
+        }
     }
-    const FVector Base=Sample(Grip,true).P;
-    for(int I=0;I<Nodes.Num();++I)
+    // Match the roots of the damped spring recurrence at smaller time steps.
+    // A 0.2x replay still integrates motion at 120 wall-clock samples per second.
+    double Spring=Pull?.22:.20;
+    double Momentum=(Pull?.55:.57)*(1.-Spring);
+    if(Ratio!=1.)
     {
-        double D=FVector::Dist(Rest[I],Base);
-        double Influence=Pull?FMath::Exp(-D/6.9)*FMath::Clamp((26.-D)/7.,0.,1.):0;
-        Weights[I]=Influence;
-        FVector Old=Nodes[I];
-        Nodes[I]+=(Nodes[I]-Previous[I])*(Pull?.53:.51);
-        Previous[I]=Old;
-        Nodes[I]+=(Rest[I]+Offset*Influence-Nodes[I])*(Pull?.24:.21);
+        const double Frequency=FMath::Acos((1.+Momentum-Spring)/(2.*FMath::Sqrt(Momentum)));
+        Momentum=FMath::Pow(Momentum,Ratio);
+        Spring=1.+Momentum-2.*FMath::Sqrt(Momentum)*FMath::Cos(Frequency*Ratio);
     }
-    // Compliant edge limits (XPBD). Allow knit stretch, but distribute a local pull.
-    for(FEdge& E:Edges) E.Lambda=0;
+    Momentum*=Interval/LastInterval;
+    LastInterval=Interval;
+    for(const int I:Active)
+    {
+        if(!Pull) Weights[I]=0;
+        FVector Old=Nodes[I];
+        Nodes[I]+=(Nodes[I]-Previous[I])*Momentum+(Rest[I]+Offset*Weights[I]-Nodes[I])*Spring;
+        Previous[I]=Old;
+    }
+    // Compliant edge limits (XPBD). Wale and course extension are measured
+    // after solving, so the local yarn spacing follows the actual deformation.
+    const double Alpha=.82/(Ratio*Ratio);
+    const double PinStrength=Ratio*Ratio;
+    for(auto& E:MovingEdges) E.Lambda=0;
     for(int Iter=0;Iter<4;Iter++)
     {
-        for(FEdge& E:Edges)
+        for(FEdge& E:MovingEdges)
         {
             FVector L=Nodes[E.B]-Nodes[E.A];
-            double Len=L.Size(),Limit=E.Length*1.065;
-            if(Len<=Limit || Len<1.e-5) continue;
-            double Alpha=1.15;
+            double LenSq=L.SquaredLength(),Limit=E.Length*1.052;
+            if(LenSq<=Limit*Limit || LenSq<1.e-10) continue;
+            double Len=FMath::Sqrt(LenSq);
             double Change=(Limit-Len-Alpha*E.Lambda)/(2+Alpha);
             E.Lambda+=Change;
             FVector Corr=L*(Change/Len);
             Nodes[E.B]+=Corr; Nodes[E.A]-=Corr;
         }
-        for(int I=0;I<Nodes.Num();I++)
+        for(const int I:Active)
         {
-            if(I<Around || I>=Around*Down) {Nodes[I]=Rest[I];continue;}
-            if(Weights[I]>.64)
-                Nodes[I]=FMath::Lerp(Nodes[I],Rest[I]+Offset*FMath::Min(1.,Weights[I]*1.18),FMath::Clamp((Weights[I]-.64)*2.,0.,.79));
-            FVector Radial=(Rest[I]-Rest[(I/Around)*Around+(I+Around/2)%Around]).GetSafeNormal();
-            double In=(Nodes[I]-Rest[I])|Radial;
-            if(In<0) Nodes[I]-=In*Radial;
+            if(Weights[I]>.68)
+                Nodes[I]=FMath::Lerp(Nodes[I],Rest[I]+Offset*Weights[I],PinStrength*FMath::Clamp((Weights[I]-.68)*2.,0.,.77));
+            double In=(Nodes[I]-Rest[I])|RestNormal[I];
+            if(In<0) Nodes[I]-=In*RestNormal[I];
         }
+        for(int I=0;I<Around;++I) {Nodes[I]=Rest[I];Nodes[I+Down*Around]=Rest[I+Down*Around];}
     }
     RebuildNormals();
 }

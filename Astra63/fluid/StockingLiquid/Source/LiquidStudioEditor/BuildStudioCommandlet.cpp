@@ -1,4 +1,7 @@
 #include "BuildStudioCommandlet.h"
+#include "StitchAtlas.h"
+#include "Materials/MaterialExpressionTextureObjectParameter.h"
+#include "Materials/MaterialExpressionSceneColor.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "FileHelpers.h"
 #include "Engine/World.h"
@@ -44,9 +47,17 @@ bool StoreAsset(UObject* Asset)
 
 bool Surface(const FString& Name, EBlendMode Mode)
 {
-    FString Path=TEXT("/Game/Materials/M_")+Name;
+    const bool Spanned=Name==TEXT("Spanned");
+    const FString Program=Spanned?TEXT("Knit"):Name;
+    FString Path=TEXT("/Game/Materials/Nylon/M_")+Name;
     FString Code;
-    if(!FFileHelper::LoadFileToString(Code,*(FPaths::ProjectDir()/TEXT("Tools")/(Name+TEXT(".hlsl"))))) return false;
+    if(!FFileHelper::LoadFileToString(Code,*(FPaths::ProjectDir()/TEXT("Tools")/(Program+TEXT(".hlsl"))))) return false;
+    if(Program==TEXT("Knit") || Program==TEXT("Form"))
+    {
+        FString Ladder;
+        if(!FFileHelper::LoadFileToString(Ladder,*(FPaths::ProjectDir()/TEXT("Tools/Ladder.hlsl")))) return false;
+        Code=Ladder+TEXT("\n")+Code;
+    }
     UMaterial* Mat=nullptr;
     if(FPackageName::DoesPackageExist(Path)) Mat=LoadObject<UMaterial>(nullptr,*Path);
     if(!Mat)
@@ -59,11 +70,13 @@ bool Surface(const FString& Name, EBlendMode Mode)
     Edit::DeleteAllMaterialExpressions(Mat);
     Mat->SetShadingModel(MSM_Unlit);
     Mat->BlendMode=Mode;
-    Mat->TwoSided=true;
+    Mat->TwoSided=!Spanned;
     UMaterialExpressionCustom* Node=CastChecked<UMaterialExpressionCustom>(Edit::CreateMaterialExpression(Mat,UMaterialExpressionCustom::StaticClass(),-570,-120));
     Node->Inputs.Reset();
     Node->Description=Name+TEXT(" / studio shading");
     Node->Code=Code;
+    if(Program==TEXT("Knit"))
+        Node->Code=FString(Spanned?TEXT("const bool FreeSpan=true;\n"):TEXT("const bool FreeSpan=false;\n"))+Code;
     Node->OutputType=CMOT_Float4;
     auto Add=[&](FName Input,UClass* Class)
     {
@@ -76,20 +89,59 @@ bool Surface(const FString& Name, EBlendMode Mode)
     Add(TEXT("Tex"),UMaterialExpressionTextureCoordinate::StaticClass());
     Add(TEXT("Nrm"),UMaterialExpressionPixelNormalWS::StaticClass());
     Add(TEXT("Eye"),UMaterialExpressionCameraVectorWS::StaticClass());
-    Add(TEXT("Tint"),UMaterialExpressionVertexColor::StaticClass());
-    if(Name==TEXT("Knit") || Name==TEXT("Form"))
+    auto* TintSource=Add(TEXT("Tint"),UMaterialExpressionVertexColor::StaticClass());
+    if(Program==TEXT("Liquid"))
+    {
+        auto* Aux=CastChecked<UMaterialExpressionTextureCoordinate>(Add(TEXT("Shape"),UMaterialExpressionTextureCoordinate::StaticClass()));
+        Aux->CoordinateIndex=1;
+        auto* YarnHit=CastChecked<UMaterialExpressionTextureCoordinate>(Add(TEXT("YarnHit"),UMaterialExpressionTextureCoordinate::StaticClass()));
+        YarnHit->CoordinateIndex=2;
+        auto* YarnPatch=CastChecked<UMaterialExpressionTextureCoordinate>(Add(TEXT("YarnPatch"),UMaterialExpressionTextureCoordinate::StaticClass()));
+        YarnPatch->CoordinateIndex=3;
+        auto& Attenuation=Node->Inputs.AddDefaulted_GetRef();
+        Attenuation.InputName=TEXT("YarnLight");
+        Attenuation.Input.Connect(4,TintSource);
+        auto* Scene=CastChecked<UMaterialExpressionSceneColor>(Add(TEXT("Behind"),UMaterialExpressionSceneColor::StaticClass()));
+        Scene->InputMode=EMaterialSceneAttributeInputMode::OffsetFraction;
+        Scene->ConstInput=FVector2D::ZeroVector;
+    }
+    if(Program==TEXT("Knit") || Name==TEXT("Form"))
     {
         auto* S=CastChecked<UMaterialExpressionTextureSampleParameter2D>(Add(TEXT("TraceMap"),UMaterialExpressionTextureSampleParameter2D::StaticClass()));
         S->ParameterName=TEXT("TraceMap");
         S->Texture=LoadObject<UTexture2D>(nullptr,TEXT("/Engine/EngineResources/Black.Black"));
         S->SamplerType=SAMPLERTYPE_LinearColor;
         S->AutoSetSampleType();
+        if(Program==TEXT("Knit"))
+        {
+            auto* Gauge=CastChecked<UMaterialExpressionTextureCoordinate>(Add(TEXT("Gauge"),UMaterialExpressionTextureCoordinate::StaticClass()));
+            Gauge->CoordinateIndex=1;
+            auto* W=CastChecked<UMaterialExpressionTextureSampleParameter2D>(Add(TEXT("SoakMap"),UMaterialExpressionTextureSampleParameter2D::StaticClass()));
+            W->ParameterName=TEXT("SoakMap");
+            W->Texture=S->Texture;
+            W->AutoSetSampleType();
+        }
         auto* P=CastChecked<UMaterialExpressionVectorParameter>(Add(TEXT("Opening"),UMaterialExpressionVectorParameter::StaticClass()));
         P->ParameterName=TEXT("Opening");
         P->DefaultValue=FLinearColor(0,0,0,0);
         auto* Q=CastChecked<UMaterialExpressionVectorParameter>(Add(TEXT("Options"),UMaterialExpressionVectorParameter::StaticClass()));
         Q->ParameterName=TEXT("Options");
         Q->DefaultValue=FLinearColor(0,0,0,0);
+    }
+    if(Program==TEXT("Knit") || Name==TEXT("Form") || Name==TEXT("Studio") || Program==TEXT("Liquid"))
+    {
+        auto TextureInput=[&](FName Key,bool Loops)
+        {
+            UTexture2D* Image=TextileMap(Loops,false);
+            if(!Image) return false;
+            auto* Obj=CastChecked<UMaterialExpressionTextureObjectParameter>(Add(Key,UMaterialExpressionTextureObjectParameter::StaticClass()));
+            Obj->ParameterName=Key;
+            Obj->Texture=Image;
+            Obj->SamplerType=SAMPLERTYPE_LinearColor;
+            return true;
+        };
+        if(!TextureInput(TEXT("Variation"),false)) return false;
+        if((Program==TEXT("Knit") || Program==TEXT("Liquid")) && !TextureInput(TEXT("Stitches"),true)) return false;
     }
     Node->RebuildOutputs();
     auto Wire=[&](bool Alpha,EMaterialProperty Property)
@@ -203,7 +255,9 @@ UBuildStudioCommandlet::UBuildStudioCommandlet()
 int32 UBuildStudioCommandlet::Main(const FString& Params)
 {
     using namespace StudioAssets;
-    if(!Surface(TEXT("Knit"),BLEND_Masked) || !Surface(TEXT("Form"),BLEND_Opaque) ||
+    const bool Rebuild=FParse::Param(*Params,TEXT("RebuildTextiles"));
+    if(!TextileMap(true,Rebuild) || !TextileMap(false,Rebuild)) return 7;
+    if(!Surface(TEXT("Knit"),BLEND_Masked) || !Surface(TEXT("Spanned"),BLEND_Translucent) || !Surface(TEXT("Form"),BLEND_Opaque) ||
         !Surface(TEXT("Liquid"),BLEND_Translucent) || !Surface(TEXT("Studio"),BLEND_Opaque)) return 1;
     if(!Controls()) return 2;
     if(FParse::Param(*Params,TEXT("CompactLevel")) && FPackageName::DoesPackageExist(TEXT("/Game/Studio")))

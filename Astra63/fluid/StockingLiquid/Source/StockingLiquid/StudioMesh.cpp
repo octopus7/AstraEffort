@@ -7,10 +7,58 @@
 
 namespace
 {
+UTexture2D* NewMask(Knit::FMaskPlane& Map)
+{
+    auto Bytes=TConstArrayView64<uint8>(reinterpret_cast<const uint8*>(Map.Pixels.GetData()),
+        int64(Map.Width)*Map.Height*sizeof(FColor));
+    auto* Texture=UTexture2D::CreateTransient(Map.Width,Map.Height,PF_B8G8R8A8,NAME_None,Bytes);
+    Texture->SRGB=false;
+    Texture->AddressX=TA_Wrap;
+    Texture->AddressY=TA_Clamp;
+    Texture->NeverStream=true;
+    Texture->Filter=TF_Bilinear;
+    Texture->UpdateResource();
+    Map.Submitted();
+    return Texture;
+}
+
+void UploadMask(UTexture2D* Texture,Knit::FMaskPlane& Map)
+{
+    using namespace Knit;
+    if(Map.Changed.IsEmpty() || !Texture || !Texture->GetResource()) return;
+    const int Count=Map.Changed.Num();
+    if(Count>Map.Pending.Num()/2)
+    {
+        // Large reset. Copy once instead of submitting thousands of regions.
+        auto* Whole=new FUpdateTextureRegion2D(0,0,0,0,Map.Width,Map.Height);
+        const int Bytes=Map.Pixels.Num()*sizeof(FColor);
+        auto* Data=static_cast<uint8*>(FMemory::Malloc(Bytes));
+        FMemory::Memcpy(Data,Map.Pixels.GetData(),Bytes);
+        Texture->UpdateTextureRegions(0,1,Whole,Map.Width*4,4,Data,
+            [](uint8* Buffer,const FUpdateTextureRegion2D* Region){FMemory::Free(Buffer);delete Region;});
+        Map.Submitted();
+        return;
+    }
+    auto* Regions=new FUpdateTextureRegion2D[Count];
+    uint8* Bytes=static_cast<uint8*>(FMemory::Malloc(Count*Tile*Tile*sizeof(FColor)));
+    // A private snapshot stays live until the RHI thread has consumed it.
+    for(int I=0;I<Count;++I)
+    {
+        int X,Y;
+        Map.TileOrigin(Map.Changed[I],X,Y);
+        Regions[I]=FUpdateTextureRegion2D(X,Y,0,I*Tile,Tile,Tile);
+        for(int J=0;J<Tile;++J)
+            FMemory::Memcpy(Bytes+((I*Tile+J)*Tile)*4,Map.Pixels.GetData()+(Y+J)*Map.Width+X,Tile*4);
+    }
+    Texture->UpdateTextureRegions(0,Count,Regions,Tile*4,4,Bytes,
+        [](uint8* Buffer,const FUpdateTextureRegion2D* Areas){FMemory::Free(Buffer);delete[] Areas;});
+    Map.Submitted();
+}
+
 struct FBatch
 {
     TArray<FVector> P,N;
-    TArray<FVector2D> UV;
+    TArray<FVector2D> UV,Gauge;
     TArray<FColor> Color;
     TArray<int32> Tri;
     void Vertex(FVector Point,FVector Normal,FColor C,FVector2D Tex=FVector2D::ZeroVector)
@@ -29,51 +77,11 @@ struct FBatch
     void Upload(UProceduralMeshComponent* Mesh,int Index,bool Create=true)
     {
         if(!P.Num()) {Mesh->ClearMeshSection(Index);return;}
+        const TArray<FVector2D> Empty;
         if(Create)
-            Mesh->CreateMeshSection(Index,P,Tri,N,UV,Color,TArray<FProcMeshTangent>(),false);
+            Mesh->CreateMeshSection(Index,P,Tri,N,UV,Gauge,Empty,Empty,Color,TArray<FProcMeshTangent>(),false);
         else
-            Mesh->UpdateMeshSection(Index,P,N,UV,Color,TArray<FProcMeshTangent>());
-    }
-    void Bead(FVector Center,FVector Axis,FVector Up,double Width,double Length,double Height,FColor C,double Taper)
-    {
-        FVector Across=(Axis^Up).GetSafeNormal();
-        if(Across.IsNearlyZero()) return;
-        Up=Across^Axis;
-        int Start=P.Num();
-        constexpr int M=16,K=12;
-        for(int J=0;J<=K;J++)
-        {
-            double A=J*UE_DOUBLE_PI/K;
-            double Z=FMath::Cos(A), S=FMath::Sin(A);
-            double Lobe=1+Z*Taper;
-            for(int I=0;I<=M;I++)
-            {
-                double Phi=I*2*UE_DOUBLE_PI/M;
-                double X=S*FMath::Cos(Phi),Y=S*FMath::Sin(Phi);
-                FVector Normal=(X/Width*Across+Y/Height*Up+(Z-Taper*S*S/Lobe)/Length*Axis).GetSafeNormal();
-                Vertex(Center+X*Width*Lobe*Across+Y*Height*Lobe*Up+Z*Length*Axis,Normal,C);
-            }
-        }
-        Grid(Start,M,K);
-    }
-    void Thread(FVector Head,FVector Tail,double Thickness,FColor C)
-    {
-        FVector E=(Tail-Head).GetSafeNormal(),Side,Up;
-        if(E.IsNearlyZero()) return;
-        E.FindBestAxisVectors(Side,Up);
-        int Start=P.Num();
-        for(int J=0;J<=12;J++)
-        {
-            double V=J/12.;
-            FVector Mid=FMath::Lerp(Head,Tail,V)+FVector(0,0,-3*V*(1-V));
-            for(int I=0;I<=6;I++)
-            {
-                double A=I*2*UE_DOUBLE_PI/6;
-                FVector N0=Side*FMath::Cos(A)+Up*FMath::Sin(A);
-                Vertex(Mid+Thickness*(1+2*FMath::Pow(FMath::Abs(2*V-1),6))*N0,N0,C);
-            }
-        }
-        Grid(Start,6,12);
+            Mesh->UpdateMeshSection(Index,P,N,UV,Gauge,Empty,Empty,Color,TArray<FProcMeshTangent>());
     }
 };
 }
@@ -134,28 +142,44 @@ void AStockingStage::SetupView()
 {
     using namespace Knit;
     Surface->ClearAllMeshSections();
-    SurfaceMats.Reset();Masks.Reset();
+    SurfaceMats.Reset(); Masks.Reset(); SpanMats.Reset(); SoakMaps.Reset();
+    Liquid->SetTranslucentSortPriority(2);
     for(int I=0;I<4;I++)
     {
         Shell(I/2,I%2==1,true);
-        auto* Mat=LoadObject<UMaterialInterface>(nullptr,I%2?TEXT("/Game/Materials/M_Form.M_Form"):TEXT("/Game/Materials/M_Knit.M_Knit"));
+        auto* Mat=LoadObject<UMaterialInterface>(nullptr,I%2?TEXT("/Game/Materials/Nylon/M_Form.M_Form"):TEXT("/Game/Materials/Nylon/M_Knit.M_Knit"));
         Surface->SetMaterial(I,Mat);
         if(I%2) Surface->SetMeshSectionVisible(I,false);
         if(GetWorld()->IsGameWorld())
         {
-            UTexture2D* Texture=UTexture2D::CreateTransient(W,H,PF_B8G8R8A8);
-            Texture->SRGB=false;
-            Texture->AddressX=TA_Wrap;
-            Texture->AddressY=TA_Clamp;
-            Texture->NeverStream=true;
-            Texture->Filter=TF_Bilinear;
-            Texture->UpdateResource();
+            UTexture2D* Texture=nullptr;
+            if(I%2==0)
+            {
+                Sim.Paint[I].Allocate(W,H);
+                Sim.Paint[I].Soak.Allocate(Wales,Courses);
+                Texture=NewMask(Sim.Paint[I]);
+                SoakMaps.Add(NewMask(Sim.Paint[I].Soak));
+            }
             Masks.Add(Texture);
             auto* Instance=Surface->CreateDynamicMaterialInstance(I,Mat);
             SurfaceMats.Add(Instance);
+            if(I%2==0)
+            {
+                auto* Source=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Materials/Nylon/M_Spanned.M_Spanned"));
+                // Precompile this permutation before the first drag can ask for it.
+                if(I==0 && Source) Source->EnsureIsComplete();
+                auto* Span=Source ? UMaterialInstanceDynamic::Create(Source,this) : nullptr;
+                SpanMats.Add(Span);
+                if(Span)
+                {
+                    Span->SetTextureParameterValue(TEXT("TraceMap"),Texture);
+                    Span->SetTextureParameterValue(TEXT("SoakMap"),SoakMaps[I/2]);
+                }
+                if(Instance) Instance->SetTextureParameterValue(TEXT("SoakMap"),SoakMaps[I/2]);
+            }
             if(Instance)
             {
-                Instance->SetTextureParameterValue(TEXT("TraceMap"),Texture);
+                if(Texture) Instance->SetTextureParameterValue(TEXT("TraceMap"),Texture);
                 Instance->SetVectorParameterValue(TEXT("Options"),FLinearColor(bIvory?1:0,1,0));
             }
         }
@@ -175,65 +199,38 @@ void AStockingStage::SetupView()
         const double Radius[]={.01,27,27.35,27.35,27.05};
         const double Z[]={.12,.12,-.13,-1.8,-2.05};
         FVector Radial(FMath::Cos(A),FMath::Sin(A),0);
-        Room.Vertex(Radial*Radius[J]+FVector(-3,0,Z[J]),J<=1?FVector::UpVector:Radial,FColor::Black);
+        const FVector Position=Radial*Radius[J]+FVector(-3,0,Z[J]);
+        Room.Vertex(Position,J<=1?FVector::UpVector:Radial,FColor::Black,FVector2D(Position.X,Position.Y));
     }
     Room.Grid(Base,96,4);
     Room.Upload(Surface,4);
-    Surface->SetMaterial(4,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Materials/M_Studio.M_Studio")));
-    Liquid->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Materials/M_Liquid.M_Liquid")));
+    Surface->SetMaterial(4,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Materials/Nylon/M_Studio.M_Studio")));
+    auto* Caps=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Materials/Nylon/M_Liquid.M_Liquid"));
+    if(Caps && GetWorld()->IsGameWorld()) Caps->EnsureIsComplete();
+    Liquid->SetMaterial(0,Caps);
 }
 void AStockingStage::Shell(int32 Leg,bool Inner,bool Create)
 {
     using namespace Knit;
     const auto& F=Sim.Cloth[Leg];
     FBatch B;
+    constexpr int Count=(Around+1)*(Down+1);
+    B.P.Reserve(Count); B.N.Reserve(Count); B.UV.Reserve(Count); B.Color.Reserve(Count);
+    if(Create) B.Tri.Reserve(6*Around*Down);
+    if(!Inner) B.Gauge.Reserve(Count);
     for(int Y=0;Y<=Down;Y++) for(int X=0;X<=Around;X++)
     {
         int I=FFabric::Index(X,Y);
         FVector2D UV(double(X)/Around,double(Y)/Down);
-        FVector P=Inner?F.Rest[I]-F.Normal[I]*.14:F.Nodes[I];
-        uint8 Stretch=uint8(FMath::Clamp((P-F.Rest[I]).Size()*27.,0.,255.));
-        B.Vertex(P,F.Normal[I],FColor(Stretch,0,0),UV);
+        const FVector P=Inner?F.Backing[I]:F.Nodes[I];
+        const uint8 Lift=uint8(FMath::Clamp((P-F.Rest[I]).Size()*27.,0.,255.));
+        const uint8 RelativeArea=uint8(FMath::Clamp(FMath::RoundToInt(F.RelativeArea[I]*48.f),0,255));
+        if(!Inner) B.Gauge.Emplace(1.+F.Extension[I].X,1.+F.Extension[I].Y);
+        const uint8 Fit=uint8(FMath::Clamp(FMath::RoundToInt(127.5+(Leg==0?-1.:1.)*F.Perimeter[Y]*(127.5/80.)),0,255));
+        B.Vertex(P,Inner?F.RestNormal[I]:F.Normal[I],FColor(Lift,RelativeArea,Fit),UV);
     }
     if(Create) B.Grid(0,Around,Down);
     B.Upload(Surface,Leg*2+int(Inner),Create);
-}
-void AStockingStage::DrawDrops()
-{
-    using namespace Knit;
-    FBatch B;
-    for(auto& D:Sim.Drops)
-    {
-        // A droplet on the backing is visible only through the opening in the knit.
-        if(D.Inner && !D.Air && !Sim.Cloth[D.Leg].InOpening(D.UV)) continue;
-        FVector Axis=D.Velocity.GetSafeNormal();
-        if(Axis.IsNearlyZero()) Axis=FVector::DownVector;
-        FVector N=D.Air?-Lens->GetForwardVector():D.Outward;
-        Axis=FVector::VectorPlaneProject(Axis,N).GetSafeNormal();
-        if(Axis.IsNearlyZero()) Axis=(N^FVector::RightVector).GetSafeNormal();
-        const FColor C=D.Type==ELiquid::Water?FColor::Red:(D.Type==ELiquid::Ink?FColor::Green:FColor::Blue);
-        double Speed=FMath::Min(1.,D.Velocity.Size()/23.);
-        double Stretch=D.Air?1.27:(1+Speed*(D.Type==ELiquid::Gel?1.1:.39));
-        B.Bead(D.P,Axis,N,D.Radius*.86,D.Radius*Stretch,D.Radius*(D.Air?.82:.69),C,Speed*(D.Type==ELiquid::Gel?.46:.24));
-        if(D.Thread)
-        {
-            auto Contact=Sim.Cloth[D.Leg].Sample(D.UV);
-            B.Thread(Contact.P,D.P,FMath::Max(.038,.118*(1-D.AirTime/.21)),FColor::White);
-        }
-    }
-    if(Sim.Grip.Valid())
-    {
-        auto Base=Sim.Cloth[Sim.Grip.Leg].Sample(Sim.Grip.UV);
-        FVector Center=Base.P-Lens->GetForwardVector()*.65;
-        FVector Right=Lens->GetRightVector(),Up=Lens->GetUpVector();
-        for(int I=0;I<24;I++)
-        {
-            double A=UE_DOUBLE_PI*I/12;
-            FVector O=Right*FMath::Cos(A)+Up*FMath::Sin(A);
-            B.Bead(Center+O*.86,(O^Lens->GetForwardVector()).GetSafeNormal(),-Lens->GetForwardVector(),.085,.175,.06,FColor::Yellow,0);
-        }
-    }
-    B.Upload(Liquid,0);
 }
 void AStockingStage::Upload()
 {
@@ -246,20 +243,29 @@ void AStockingStage::Upload()
             Shell(L,false,false);
             F.Dirty=false;
         }
-        if(Surface->IsMeshSectionVisible(2*L+1)!=(F.Size>0)) Surface->SetMeshSectionVisible(2*L+1,F.Size>0);
+        const bool NeedsBacking=F.Size>0 || F.Recover>0;
+        if(Surface->IsMeshSectionVisible(2*L+1)!=NeedsBacking) Surface->SetMeshSectionVisible(2*L+1,NeedsBacking);
         if(SurfaceMats.IsValidIndex(2*L) && SurfaceMats[2*L])
-            SurfaceMats[2*L]->SetVectorParameterValue(TEXT("Opening"),FLinearColor(F.Opening.X,F.Opening.Y,F.Size));
+        {
+            auto* Current=SurfaceMats[2*L].Get();
+            if(F.Recover>0 && SpanMats.IsValidIndex(L) && SpanMats[L]) Current=SpanMats[L].Get();
+            if(Surface->GetMaterial(2*L)!=Current) Surface->SetMaterial(2*L,Current);
+            const FLinearColor Opening(F.Opening.X,F.Opening.Y,F.Size);
+            Current->SetVectorParameterValue(TEXT("Opening"),Opening);
+            if(SurfaceMats[2*L+1]) SurfaceMats[2*L+1]->SetVectorParameterValue(TEXT("Opening"),Opening);
+        }
     }
     for(int I=0;I<Masks.Num();++I)
     {
         auto& Paint=Sim.Paint[I];
-        if(!Paint.Dirty) continue;
-        auto* Region=new FUpdateTextureRegion2D(0,0,0,0,W,H);
-        uint8* Pixels=static_cast<uint8*>(FMemory::Malloc(W*H*4));
-        FMemory::Memcpy(Pixels,Paint.Pixels.GetData(),W*H*4);
-        Masks[I]->UpdateTextureRegions(0,1,Region,W*4,4,Pixels,[](uint8* Bytes,const FUpdateTextureRegion2D* Area)
-        { FMemory::Free(Bytes);delete Area; });
-        Paint.Dirty=false;
+        // A backing texture is needed only when liquid actually reaches a tear.
+        if(!Masks[I] && !Paint.Changed.IsEmpty() && SurfaceMats[I])
+        {
+            Masks[I]=NewMask(Paint);
+            SurfaceMats[I]->SetTextureParameterValue(TEXT("TraceMap"),Masks[I]);
+        }
+        UploadMask(Masks[I],Paint);
+        if(I%2==0) UploadMask(SoakMaps[I/2],Paint.Soak);
     }
     DrawDrops();
 }
