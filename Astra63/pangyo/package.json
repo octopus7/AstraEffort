@@ -1,0 +1,13 @@
+{
+  "name": "pangyo-last-bus", "version": "0.1.0", "private": true, "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "test": "node --test tests/*.test.js",
+    "build": "vite build --base=./ && node scripts/size.mjs && node scripts/standalone.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "test:browser": "node scripts/check.mjs && node scripts/play.mjs",
+    "bench": "node scripts/bench.mjs"
+  },
+  "dependencies": {"three":"0.180.0"},
+  "devDependencies": {"vite":"7.3.1","playwright-core":"1.57.0"}
+}

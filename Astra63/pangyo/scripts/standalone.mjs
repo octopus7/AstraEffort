@@ -1,0 +1,22 @@
+// An optional local copy for desktop Chrome. The deployable dist/ stays split.
+import fs from 'node:fs'
+const read=name=>fs.readFileSync('dist/'+name,'utf8')
+const data=(mime,bytes)=>'data:'+mime+';base64,'+Buffer.from(bytes).toString('base64')
+const asset=(mime,name)=>data(mime,fs.readFileSync('dist/'+name))
+const icon=asset('image/svg+xml','signal.svg')
+const cover=asset('image/webp','title.webp')
+let html=read('index.html')
+const entry=html.match(/<script type="module" crossorigin src="\.\/([^"]+)"><\/script>/)
+const style=html.match(/<link rel="stylesheet" crossorigin href="\.\/([^"]+)">/)
+if(!entry||!style)throw Error('Missing built Vite modules')
+const wrapped=read(entry[1]).replace(/import\("\.\/(main-[\w-]+\.js)"\)/g,
+ (_,name)=>'import("'+asset('text/javascript','assets/'+name)+'")')
+const css=read(style[1]).replaceAll('../title.webp',cover)
+if(!wrapped.includes('data:text/javascript;base64,')||!css.includes('data:image/webp'))throw Error('Missing embedded assets')
+html=html.replace(entry[0],()=>'<script type="module">'+wrapped+'</script>')
+ .replace(style[0],()=>'<style>'+css+'</style>')
+ .replaceAll('./signal.svg',icon)
+ .replace(/예상 다운로드 [\d.]+ MiB/,'오프라인 실행')
+ .replace('</html>',()=>'<!-- '+read('THREE-LICENSE.txt')+' -->\n</html>')
+fs.writeFileSync('Pangyo-Play.html',html)
+console.log('Offline copy',Buffer.byteLength(html),'bytes')

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#08131b"><meta name="description" content="비 내리는 판교역, 마지막 대피 버스를 출발시켜라. 1인칭 웹 게임.">
+<title>판교  —  마지막 버스</title>
+<link rel="icon" href="./signal.svg">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="world" aria-label="판교역 게임 화면"></canvas>
+<section id="gate">
+ <div class="weather"></div>
+ <header>
+  <div class="brand"><img src="./signal.svg" alt="">PANGYO<span></span><small>판교</small></div>
+  <div class="utilities">
+   <button id="sound" aria-label="소리 켜기 또는 끄기" title="소리"><svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2Z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
+   <button id="settings" aria-label="설정" title="설정"><svg viewBox="0 0 24 24"><path d="M2 6h6m4 0h10M2 12h12m4 0h4M2 18h3m4 0h13"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg></button>
+  </div>
+ </header>
+ <main>
+  <div class="eyebrow"><i></i> OPERATION &nbsp; 01</div>
+  <h1>마지막 버스</h1>
+  <p class="eng">THE LAST BUS</p>
+  <p id="story">통신이 끊긴 판교역. 남은 대피 버스는 한 대.<br>해병대 박대박 병장과 함께 마지막 승객을 구출하라.</p>
+  <div class="launch">
+   <button id="start" class="primary"><b id="startText">임무 시작</b><svg viewBox="0 0 32 20"><path d="M1 10h28m-8-8 8 8-8 8"/></svg></button>
+   <button id="explore" class="minor"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17"/></svg>자유 탐색</button>
+  </div>
+  <div id="gateNote"><span></span>데스크톱 브라우저 &nbsp; / &nbsp; 예상 다운로드 __SIZE__</div>
+  <div id="loading" hidden><i></i></div>
+ </main>
+ <footer><button id="how"><svg viewBox="0 0 28 22"><rect x="1" y="4" width="26" height="15" rx="2"/><path d="M5 8h2m2 0h2m2 0h2m2 0h2m2 0h2M5 11h2m2 0h2m2 0h2m2 0h2m2 0h2M9 15h10"/></svg>조작법</button><span class="sep"></span><button id="credits">제작 정보</button>
+ <div class="place"><span class="signal">▮▮▮</span> 성남시 &nbsp;·&nbsp; 판교역 &nbsp; / &nbsp; 18:47</div></footer>
+</section>
+<section id="hud" hidden>
+ <div class="vignette"></div><div id="injury"></div>
+ <div id="objectives"><small id="mission"></small><strong id="task"></strong></div>
+ <div id="heading"></div>
+ <div id="radar"><canvas id="mini" width="286" height="286"></canvas><div><kbd>M</kbd> 지도</div></div>
+ <div id="indicator"><b>◇</b><span></span></div>
+ <div id="cross"><em></em></div><div id="hit">╳</div>
+ <div id="status"><label>박대박 병장 <b id="number"></b></label><div class="track"><i id="health"></i></div></div>
+ <div id="gauge"><label>펄스 <b>◈</b></label><div class="track"><i id="power"></i></div></div>
+ <div id="toast"></div><div id="use"></div>
+ <div id="caption"><b></b><span></span></div>
+ <div id="save"></div>
+</section>
+<div class="overlay" id="overlay" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></section></div>
+<script type="module" src="./src/entry.js"></script>
+</body>
+</html>
