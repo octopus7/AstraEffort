@@ -360,7 +360,8 @@ export function facadeMaterial(fog,lights){
     float seed=params.x,height=params.y,span=params.w;
     int kind=int(params.z+.5);
     bool apt=kind==11;
-    bool vertical=kind==5||kind==1;
+    bool vertical=kind==1;
+    bool curtain=kind==5||kind==6||kind==7||kind==9||kind>=12;
     bool bands=kind==4||kind==3||kind==8;
     vec3 V=p-cameraPosition;
     float d=length(V);
@@ -372,7 +373,7 @@ export function facadeMaterial(fog,lights){
     // The entry bay is centred on the canopy, independent of pane grouping.
     float local=metres.x-entrance;
     float vestibule=lobby*step(abs(local),4.);
-    float width=apt?3.1:vertical?1.30:kind==6?1.54:1.79;
+    float width=apt?3.1:vertical?1.30:kind==6?1.54:kind==7?2.:kind==9?1.4:1.79;
     float pitch=span/max(1.,floor(span/mix(width,2.15,lobby)+.5));
     pitch=mix(pitch,8./3.,vestibule);
     float floors=max(1.,floor((height-6.83)/(apt?3.04:3.92)+.5));
@@ -385,7 +386,7 @@ export function facadeMaterial(fog,lights){
     float row=hash(vec2(cell.y,seed*190.));
     float roll=hash(vec2(floor(cell.x/bay)+seed*514.,cell.y));
     float pane=hash(cell+seed*531.);
-    float occupied=max(vestibule,step(.5-.23*lobby,.62*roll+.38*row));
+    float occupied=max(vestibule,step((kind==14?.775:curtain?.602:.5)-.23*lobby,.62*roll+.38*row));
     float warm=step(.37,hash(vec2(row,seed+floor(cell.x/(bay*3.)))));
     vec3 tint=mix(vec3(.57,.81,1.),vec3(1.,.60,.278),warm);
     tint=mix(tint,vec3(1.,.705,.413),vestibule);
@@ -429,6 +430,11 @@ export function facadeMaterial(fog,lights){
     if(kind==8||kind==3)glass+=vec3(.019,.009,.002);
     glass+=reflection*fresnel*vec3(.75,.92,1.)*(.81+.28*pane);
     glass+=inside*(1.-fresnel);
+    if(curtain&&lobby<.5){
+     vec3 tint=kind==7||kind==6?vec3(.33,.87,.86):vec3(.35,.69,1.);
+     if(kind==13)tint=vec3(.22,.39,.54);
+     glass=glass*vec3(.76,.86,.86)+tint*(.025+.031*pane+.22*reflection);
+    }
     if(vestibule>.5){
      float frost=line(abs(p.y-1.29),.071,aa.y*5.52);
      float dots=line(repeatDist(local*2.),.108,aa.x*5.33);
@@ -462,7 +468,12 @@ export function facadeMaterial(fog,lights){
      col=mix(vec3(.252,.284,.283),vec3(.046,.061,.083),clamp(joint,0.,1.));
      col*=.87+.13*pane;
     }
-    if(kind!=11){
+    if(kind==14&&p.y>7.1){
+     vec3 reflected=glass*vec3(.79,1.01,1.14)+reflection*vec3(.19,.254,.35);
+     float joint=max(frame,line(repeatDist(f.y*2.),.021,2.*aa.y));
+     col=mix(reflected,vec3(.034,.058,.082),joint*.89);
+    }
+    if(kind!=11&&!curtain){
      vec3 led=kind==1?vec3(.46,1.04,1.65):kind==8?vec3(2.26,.47,.058):vec3(1.85,.89,.265);
      float px=aa.y*mix(pitchY,5.52,lobby);
      float roofBand=abs(roof-1.31);

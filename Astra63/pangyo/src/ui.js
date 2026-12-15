@@ -1,7 +1,8 @@
-import {map,stops,skylight,coachStop} from './streets.js'
+import {map,stops,skylight,coachStop,bounds} from './streets.js'
 import {sections,walkingRoute,spans} from './waterway.js'
 import {outline,halfDeck} from './valley.js'
 import {goal,aimTarget} from './game.js'
+import {crossings,fountain,stations,siteAt,parkWalk} from './officePlan.js'
 import {Vector3} from 'three'
 const $=id=>document.getElementById(id)
 const put=(el,t)=>{if(el.textContent!==t)el.textContent=t}
@@ -27,10 +28,21 @@ export function interfaceLayer(){
  stroke([-28,-147,-28,93],'#365856',38)
  for(const span of spans)stroke(span.path,'#b3bdac',span.half*2)
  for(const p of walkingRoute)stroke(p,'#76ddc2',4.4)
+ stroke(parkWalk,'#76ddc2',4.4)
+ stroke([-307,-774,-42,-774,-35,-765,-18,-765,18,-768,87,-767],'#76ddc2',4.4)
+ for(const {start,end,z,closed} of crossings){
+  stroke([start,z,end,z],'#f2d189',6.2)
+  if(closed)stroke([end,z-6,end,z+6],'#ff746b',4)
+ }
+ c.fillStyle='#67bbe8';c.beginPath();c.arc(...fountain,6,0,Math.PI*2);c.fill()
  for(const x of [-46,-18])stroke([x,76,x,-53,-27,-70],'#76ddc2',3.4)
  stroke([-151,-13,111,-13],'#76ddc2',3.4)
  c.fillStyle='#648da0';c.fillRect(skylight.x-skylight.w*.5,skylight.z-skylight.d*.5,skylight.w,skylight.d)
- for(const [name,,,p] of map.buildings)face(p,name?'#879ba4':'#4a616d')
+ for(const [name,,,p] of map.buildings)face(p,siteAt(name,...bounds(p))?'#879ba4':'#4a616d')
+ for(const {x,z,w,d} of stations){
+  c.fillStyle='#e8b263'
+  c.fillRect(x-w/2,z-d/2,w,d)
+ }
  stroke(outline(),'#91bec48c',2*halfDeck)
  for(const p of map.closed)face(p,'#a34939bb')
  c.strokeStyle='#93b7be';c.lineWidth=2;c.setLineDash([7,6]);c.strokeRect(-800,-1150,1000,1300)
@@ -70,9 +82,14 @@ export function interfaceLayer(){
   if(!mini){
    gc.font='bold 25px "Malgun Gothic"';gc.textAlign='center';gc.lineWidth=6;gc.strokeStyle='#07141a';gc.fillStyle='#e2f1ee'
    stops.forEach(([n,x,z])=>{
-    const dz=n==='판교역'?40:n==='운중천 보행교'?8:-28
-    if(n==='운중천 산책로')x+=40
-    gc.strokeText(n,x,z+dz);gc.fillText(n,x,z+dz)
+    const [dx,dz]=({
+     판교역:[0,40],'운중천 보행교':[-92,-13],'운중천 산책로':[50,-28],
+     스마일게이트:[65,52],위메이드:[67,-1],분수광장:[-26,-29],W스퀘어:[-37,60],
+     카페거리:[-136,-19],'동편 육교':[72,-23],엔씨소프트:[-48,-67],
+     광동주유소:[60,-26],서일주유소:[-37,-53],
+     '개나리교 남단':[76,23]
+    })[n]??[0,-28]
+    gc.strokeText(n,x+dx,z+dz);gc.fillText(n,x+dx,z+dz)
    })
   }
   gc.fillStyle='#ffce65';gc.fillRect(s.bus-6,coachStop.z-2.2,12,4.4)

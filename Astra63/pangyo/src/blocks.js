@@ -5,11 +5,14 @@ import {bridges} from './bridges.js'
 import {promenade} from './promenade.js'
 import {riverside} from './riverside.js'
 import {map,bounds,inside} from './streets.js'
-import {batch,rand,canvas,panel} from './kit.js'
+import {batch,rand,canvas,panel,group} from './kit.js'
 import {facadeMaterial} from './facade.js'
+import {siteAt} from './officePlan.js'
+import {landmark,officeStyles} from './offices.js'
+import {publicSpaces} from './publicSpaces.js'
 
-const profiles={tech:1,kraft:2,kakao:3,alpha:4,neowiz:5,nexon:6,nc:7,hanwha:8,wemade:9,store:10}
-const names={nc:'NC   R&D',wemade:'WEMADE',neowiz:'NEOWIZ',nexon:'NEXON',hanwha:'Hanwha Vision',tech:'PANGYO   TECH ONE',kakao:'kakao',alpha:'ALPHADOM',kraft:'KRAFTON',store:'HYUNDAI'}
+const profiles={tech:1,kraft:2,kakao:3,alpha:4,hanwha:8,store:10}
+const names={hanwha:'Hanwha Vision',tech:'PANGYO   TECH ONE',kakao:'kakao',alpha:'ALPHADOM',kraft:'KRAFTON',store:'HYUNDAI'}
 
 // Local horizontal axis along a wall, local depth out towards the street.
 // Relief is instanced with the other city pieces, not a draw per bay.
@@ -20,9 +23,9 @@ function structure(kit,id,a,b,x,z,h,entry){
  const beam=(mat,t,y,out,w,height,d)=>{
   kit.block(mat,a+dx*t-dz*out,y,b+dz*t+dx*out,w,height,d,yaw)
  }
- const office=id==='tech'||id==='neowiz'
+ const office=id==='tech'
  const ribbons=id==='kakao'||id==='alpha'||id==='hanwha'
- const silver=id==='nexon'||id==='neowiz'||id==='hanwha'
+ const silver=id==='hanwha'
  const trim=silver?0xabb8bf:ribbons?0x897e71:0x6b7e89
  const shade=0x1e303b,stone=0x53636b
  beam(shade,middle,h-.66,.065,span+.06,1.07,.43)
@@ -35,11 +38,11 @@ function structure(kit,id,a,b,x,z,h,entry){
   beam(shade,middle,5.49,.39,span+.04,.4,1.54)
   beam(trim,middle,5.56,1.16,span+.04,.085,.095)
  }
- if(ribbons||id==='nexon'){
+ if(ribbons){
   const floors=Math.max(1,Math.round((h-6.83)/3.92))
   for(let f=1;f<floors;f++){
    const y=5.52+f*(h-6.83)/floors
-   beam(f%3===0?trim:stone,middle,y,.15,span+.2,ribbons?.24:.102,.48)
+   beam(f%3===0?trim:stone,middle,y,.15,span+.2,.24,.48)
   }
  }
  if(span<3.95)return
@@ -52,13 +55,13 @@ function structure(kit,id,a,b,x,z,h,entry){
   beam(trim,k,2.68,.26,.22,5.36,.049)
   beam(shade,k,.32,.06,.394,.64,.45)
  }
- if(office||id==='kraft'||id==='nexon'||id==='wemade'){
-  const panes=Math.max(1,Math.round(span/(office?1.3:id==='nexon'?1.54:1.79)))
-  const step=id==='neowiz'?1:id==='tech'?2:id==='nexon'?6:4
+ if(office||id==='kraft'){
+  const panes=Math.max(1,Math.round(span/(office?1.3:1.79)))
+  const step=office?2:4
   for(let j=0;j<panes;j+=step){
    const t=j*span/panes
    const grouped=office&&j%(step*5)===0
-   const w=grouped?.34:id==='neowiz'?.185:.126
+   const w=grouped?.34:.126
    beam(grouped?stone:trim,t,(h+4.31)*.5,.23,w,h-7.04,.54)
    if(grouped)beam(trim,t+.105,(h+4.31)*.5,.52,.048,h-7.04,.056)
   }
@@ -68,28 +71,26 @@ function structure(kit,id,a,b,x,z,h,entry){
 // The lit lettering is aligned to the actual south/north wall. Inset wings
 // and recessed entries must not leave a placard floating over the plaza.
 function nameplate(scene,kit,id,x,z,h,p){
- const south=['tech','kakao','hanwha','nexon','wemade','nc','neowiz'].includes(id)
- const signX=({hanwha:-115,wemade:76,store:39})[id]??x
- const width=({kakao:14,nc:19,store:17,tech:27,hanwha:23,wemade:18})[id]??17
- const mid=id==='store'?11:id==='nc'?h-5:14.3
+ const south=['tech','kakao','hanwha'].includes(id)
+ const signX=({hanwha:-115,store:39})[id]??x
+ const width=({kakao:14,store:17,tech:27,hanwha:23})[id]??17
+ const mid=id==='store'?11:14.3
  let wx=signX,wz=z+15.75,dx=1,dz=0,best=Infinity
- if(id!=='nc'){
-  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
-   const sx=p[j],ex=p[i],sz=p[j+1],ez=p[i+1],vx=ex-sx,vz=ez-sz
-   const len=Math.hypot(vx,vz)
-   if(Math.abs(vx)<width*.82)continue
-   const margin=Math.min(.5,width*.51/len)
-   const u=Math.max(margin,Math.min(1.-margin,(signX-sx)/vx))
-   const px=sx+u*vx,pz=sz+u*vz
-   const error=Math.abs(px-signX)*2+(south?-pz:pz)
-   if(error>=best)continue
-   const flip=(south?1:-1)*Math.sign(vx)
-   best=error;dx=vx*flip/len;dz=vz*flip/len;wx=px;wz=pz
-  }
+ for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+  const sx=p[j],ex=p[i],sz=p[j+1],ez=p[i+1],vx=ex-sx,vz=ez-sz
+  const len=Math.hypot(vx,vz)
+  if(Math.abs(vx)<width*.82)continue
+  const margin=Math.min(.5,width*.51/len)
+  const u=Math.max(margin,Math.min(1.-margin,(signX-sx)/vx))
+  const px=sx+u*vx,pz=sz+u*vz
+  const error=Math.abs(px-signX)*2+(south?-pz:pz)
+  if(error>=best)continue
+  const flip=(south?1:-1)*Math.sign(vx)
+  best=error;dx=vx*flip/len;dz=vz*flip/len;wx=px;wz=pz
  }
  const yaw=Math.atan2(-dz,dx)
  const set=(out,y,w,hh,depth,col)=>kit.block(col,wx-out*dz,y,wz+out*dx,w,hh,depth,yaw)
- const lobby=id!=='nc'&&!['tech','kakao','kraft','alpha'].includes(id)
+ const lobby=!['tech','kakao','kraft','alpha'].includes(id)
  if(lobby){
   set(.99,4.14,14.5,.25,2.39,0x182833)
   set(2.15,4.16,14.6,.095,.12,0x96a8aa)
@@ -119,12 +120,32 @@ function nameplate(scene,kit,id,x,z,h,p){
  return lobby?{x:wx,z:wz}:null
 }
 
+// The large shared glass mesh remains continuous into the fog. Avoid submitting
+// isolated relief, the park, and small shop lettering to every reflection pass
+// once they are past the useful viewing distance.
+function detailRanges(root,fog){
+ const ranges=[]
+ const fogRange=Math.sqrt(-Math.log(.021))/fog.density
+ for(const g of root.children){
+  const sphere=new T.Box3().setFromObject(g).getBoundingSphere(new T.Sphere())
+  ranges.push([g,sphere.center,(fogRange+sphere.radius)**2])
+  g.traverse(o=>{
+   if(o.geometry?.type!=='PlaneGeometry'||!o.material.map||o.scale.x>7.5)return
+   ranges.push([o,o.getWorldPosition(new T.Vector3()),(170+o.scale.x*17)**2])
+  })
+ }
+ return eye=>{
+  for(const [o,center,range] of ranges)o.visible=center.distanceToSquared(eye)<range
+ }
+}
+
 export function blocks(scene,lights){
- const kit=batch(scene),{block,strip}=kit
+ const details=group(scene)
+ const kit=batch(scene),{block}=kit
  const geo=new T.BufferGeometry(),verts=[],uv=[],norm=[],front=[]
  const entries=[]
  let profile=0,entry=null
- function wall(x,z,u,w,h,style,base=0){
+ function wall(x,z,u,w,h,style,base=0,relief){
   const len=Math.hypot(x-u,z-w)
   if(len<.05)return
   const dx=(u-x)/len,dz=(w-z)/len
@@ -133,46 +154,45 @@ export function blocks(scene,lights){
    const t=(entry.x-x)*dx+(entry.z-z)*dz
    if(t>4&&t<len-4)vestibule=t
   }
-  for(const [cx,cz,y,tx] of [[x,z,base,0],[u,w,base,len],[u,w,h,len],[x,z,base,0],[u,w,h,len],[x,z,h,0]]){
-   verts.push(cx,y,cz);uv.push(tx,y,style,h);norm.push(-dz,0,dx)
+  // Mill the river elevation in short strips without resetting the window UVs.
+  const emit=(tx,y,out,ny,k)=>{
+   verts.push(x+dx*tx-dz*out,y,z+dz*tx+dx*out)
+   uv.push(tx,y,style,h);norm.push(-dz*k,ny,dx*k)
    front.push(profile,len,vestibule)
+  }
+  const cuts=relief?Math.ceil((h-base)/1.48):1
+  let y=base,out=relief?.(base)??0
+  for(let i=1;i<=cuts;i++){
+   const to=base+(h-base)*i/cuts,tip=relief?.(to)??0
+   const slope=(out-tip)/(to-y),k=1/Math.hypot(1,slope),ny=slope*k
+   emit(0,y,out,ny,k);emit(len,y,out,ny,k);emit(len,to,tip,ny,k)
+   emit(0,y,out,ny,k);emit(len,to,tip,ny,k);emit(0,to,tip,ny,k)
+   y=to;out=tip
   }
  }
 
  for(const [id,levels,apt,p] of map.buildings){
-  let [a,b,c,d]=bounds(p)
+  const [a,b,c,d]=bounds(p)
   const x=(a+c)/2,z=(b+d)/2
   const h=levels?(levels*(apt?3.04:3.92)+2):Math.min(52,Math.sqrt((c-a)*(d-b))*(.6+rand()*.92)+1.5)
   const style=id==='neowiz'?.89:apt?.24+.53*(Math.abs(x*.71+z*.43)%1):rand()*.76+.015
-  profile=profiles[id]??(apt?11:0)
-  entry=id?nameplate(scene,kit,id,x,z,h,p):null
+  const site=siteAt(id,a,b)
+  profile=officeStyles[site]??profiles[id]??(apt?11:0)
+  entry=null
+  if(officeStyles[site]){
+   landmark(details,wall,entries,site,a,b,c,d,h,p)
+   continue
+  }
+  if(id)entry=nameplate(scene,kit,id,x,z,h,p)
   if(entry)entries.push([entry.x,entry.z])
-  if(id==='nc'){
-   for(const [cx,cz] of [[x-39,z+3],[x+39,z-3]]){
-    const q=[cx-15,cz-15,cx+15,cz-15,cx+15,cz+15,cx-15,cz+15]
-    for(let i=0,j=6;i<8;j=i,i+=2){
-     wall(q[i],q[i+1],q[j],q[j+1],h,style)
-     structure(kit,id,q[i],q[i+1],q[j],q[j+1],h)
-    }
-   }
-   block(0x8b969f,x,h-5,z,c-a,10,31)
-   for(let j=-10;j<=10;j+=5)strip(0xffba68,x,h-10,z+j,50,.24,.38)
-   for(let j=-52;j<=52;j+=4)block(0x546571,x+j,h-5,z+15.54,.08,9.93,.14)
-   for(let j=0;j<5;j++)block(0x475969,x,h-1.2-j*1.95,z+15.6,c-a,.18,.3)
-   for(let j=1;j<5;j++)strip(0x736547,x,h-1.31-j*1.95,z+15.56,c-a,.071,.07)
-   block(0x495866,x,3,z,c-a,6,d-b)
-   wall(a,d+.08,c,d+.08,7.1,style)
-   structure(kit,id,a,d+.08,c,d+.08,7.1)
-  }else{
-   // OSM polygon winding is mixed. Orient the outside towards the street.
-   let area=0
-   for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)area+=p[j]*p[i+1]-p[i]*p[j+1]
-   for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
-    const ax=p[j],az=p[j+1],bx=p[i],bz=p[i+1]
-    const face=area>0?[bx,bz,ax,az]:[ax,az,bx,bz]
-    wall(...face,h,style)
-    if(id)structure(kit,id,...face,h,entry)
-   }
+  // OSM polygon winding is mixed. Orient the outside towards the street.
+  let area=0
+  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)area+=p[j]*p[i+1]-p[i]*p[j+1]
+  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+   const ax=p[j],az=p[j+1],bx=p[i],bz=p[i+1]
+   const face=area>0?[bx,bz,ax,az]:[ax,az,bx,bz]
+   wall(...face,h,style)
+   if(id)structure(kit,id,...face,h,entry)
   }
  }
  geo.setAttribute('position',new T.Float32BufferAttribute(verts,3))
@@ -191,7 +211,10 @@ export function blocks(scene,lights){
   const [a,b,c,d]=bounds(p)
   for(let i=0;i<Math.min(750,(c-a)*(d-b)/100);i++){
    const x=a+(c-a)*rand(),z=b+(d-b)*rand()
-   if(inside(x,z,p))tree(x,z,rand()*5+4)
+   if(inside(x,z,p)){
+    const height=rand()*5+4
+    if(a!==-45||b!==-849.5)tree(x,z,height)
+   }
   }
  }
  for(const [width,p] of map.roads){
@@ -222,11 +245,14 @@ export function blocks(scene,lights){
   tree(x,-1196-(j*57.7)%47,8.3+3.91*Math.sin(j*83.37))
  }
  bridges(scene)
+ const water=publicSpaces(details,avenue,entries)
+ const ranges=detailRanges(details,scene.fog)
+ function update(t,eye){ranges(eye);water(t)}
  const {lamps,trees}=avenue.finish()
  promenade(scene,kit,lamps)
  kit.finish()
  for(const [x,z] of shopLights)if(z< -70)entries.push([x,z])
  const banks=riverside(scene)
  lamps.push(...banks.lamps)
- return {lamps,trees,entries,banks:banks.root}
+ return {lamps,trees,entries,banks:banks.root,update}
 }

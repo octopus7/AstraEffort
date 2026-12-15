@@ -70,6 +70,7 @@ export function create(canvas,prefs,ctx,open,save,lock){
   // Reflect only the world, never the first-person hands.
   lights.update(cam,s)
   cam.visible=false
+  district.update(s.time,cam.position)
   sky.render(cam,s.time,low)
   cam.visible=true
   post.render(scene,prefs.exposure,s.time,prefs.rain)

@@ -29,7 +29,7 @@ function timber(){
 
 // Orient each box along the 3D line from a to b. All the metalwork for
 // one crossing is batched, so distant spans can be culled independently.
-function members(kit){
+export function members(kit){
  return (col,a,b,w,h=w,light=false)=>{
   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2]
   const yaw=-Math.atan2(dz,dx),pitch=Math.atan2(dy,Math.hypot(dx,dz))
@@ -155,7 +155,7 @@ export function bridges(scene){
    const x=-21.65,z=-376
    kit.post(blue,x,1.27,z,.142,2.54,.142)
    kit.block(blue,x,2.14,z,3.16,.857,.136)
-   lettering(root,x,2.14,z+.07,3.1,.805,0,'운중천  ↑  테크노밸리','#134943','#f6fff1','UNJUNGCHEON   /   TECHNO VALLEY')
+   lettering(root,x,2.14,z+.07,3.1,.805,0,'개나리교  ↑  테크노밸리','#134943','#f6fff1','GAENARI BRIDGE   /   TECHNO VALLEY')
    lettering(root,x,2.14,z-.07,3.1,.805,Math.PI,'판교역  ↑','#174267','#ffffee','PANGYO STATION')
   }
   kit.finish()

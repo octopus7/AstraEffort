@@ -33,6 +33,19 @@ export function promenade(scene,kit,lamps){
   if(i%3!==1)continue
   for(let k=-1;k<=1;k++)kit.block(0x956445,a-sign*.13*k,.459,z,.133,.066,3.02)
  }
+ // Hedges on either side of the brick walk leave the central commute
+ // unobstructed. Keep gaps at the lobby, cross street and park entrances.
+ for(const [x,z,n,dx,dz] of [[-42,-586,24,0,-1.23],[-42,-635,31,0,-1.19],
+  [-22.6,-584,19,0,-1.27],[-22.6,-635,28,0,-1.22],[-44,-710,35,0,-1.24],
+  [-15,-722,14,.98,-1.2],[-14,-797,16,1,0],[-17,-384,18,1.1,-.366],
+  [-710,-783.12,8,.73,0],[-673,-581.5,11,.85,0],[-650,-581.5,15,.82,0]]){
+  for(let i=0;i<n;i++)grove.plant(x+dx*i,.072,z+dz*i,1.13,.84+.207*Math.sin(i*2.1+x))
+ }
+ for(const [x,z] of [[-18,-583],[-21,-596],[-25,-627],[-23,-656],[-40,-662],[-40,-610],
+  [-42,-589],[-40,-638],[-49,-347],[-11,-379],[4,-383],[-712,-781.55],[-723,-779],[-665,-581],
+  [-650,-581],[-638,-581],[-14,-748],[-39,-732],[-9,-833],[-33,-838],[-7,-842]]){
+  grove.plant(x,.05,z,2.97,7.77+.69*Math.sin(x),1)
+ }
  grove.finish()
  for(const [z,center] of [[-153,-27.5],[-177,-27.5],[-263,-27.5],[-278,-27.5],[-351,-32],[-581,-28]]){
   for(const sign of [-1,1])for(let j=0;j<3;j++){
@@ -42,7 +55,7 @@ export function promenade(scene,kit,lamps){
    for(const h of [.572,.655])kit.strip(0xc89a39,x,h,z,.186,.045,.185)
   }
  }
- for(const [x,z,title,sub] of [[-18,-40,'북편 정류장  ↑','BUS STOP  ·  NORTH'],[-21,-185,'운중천  ↑','UNJUNGCHEON'],[-38,-344,'테크노밸리  ↑','TECHNO VALLEY']]){
+ for(const [x,z,title,sub] of [[-18,-40,'북편 정류장  ↑','BUS STOP  ·  NORTH'],[-21,-185,'개나리교  ↑','GAENARI BRIDGE'],[-38,-344,'테크노밸리  ↑','TECHNO VALLEY']]){
   kit.post(steel,x,1.58,z,.148,3.16,.148)
   kit.block(steel,x,2.68,z,2.46,.76,.158)
   kit.strip(0xffdd98,x,3.071,z,2.36,.043,.199)

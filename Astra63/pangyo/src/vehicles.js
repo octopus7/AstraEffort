@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {canvas,group} from './kit.js'
+import {canvas,group,lettering} from './kit.js'
 import {parked} from './streets.js'
 
 const sides=[-1,1],pi=Math.PI
@@ -712,5 +712,10 @@ export function parkedCars(scene,kit){
  f.plates=skin(new T.MeshBasicMaterial({map:plates,vertexColors:true}),'plates')
  const colors=[0x355665,0xb8b6b0,0xd2d9df,0x813d35,0xbeaa91,0x364451]
  for(const [i,[x,z,tall]] of parked.entries())streetCar(f,x,z,!!tall,colors[i%colors.length],i)
+ for(const [x,z] of parked.slice(0,2)){
+  kit.block(0x212732,x-.19,1.484,z,.53,.075,.31)
+  kit.strip(0xffc54c,x-.19,1.591,z,.45,.166,.247)
+  for(const d of sides)lettering(scene,x-.19,1.591,z+.127*d,.42,.153,d===1?0:pi,'TAXI','#ffd740','#222822')
+ }
  f.finish(scene);f.plates.finish(scene)
 }

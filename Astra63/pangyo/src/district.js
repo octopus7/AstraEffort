@@ -1,6 +1,7 @@
 import {canvas} from './kit.js'
 import {map,trees,coachStop} from './streets.js'
 import {greenway,officeWalk,northLink,sections} from './waterway.js'
+import {fountain,stations,parkWalk} from './officePlan.js'
 
 // Offset each polyline in metres. A bounded miter keeps stripes together on bends.
 function parallel(p,distance){
@@ -97,6 +98,30 @@ export function districtSurface(){
    line(parallel(p,-1.42),1.7,'#705455')
    line(parallel(p,-.5),.27,'#abb2ad')
   }
+  // Warm brick bands lead to the park. The two bridge landings sit on
+  // this paving, while the carriageways are painted independently below.
+  function bricks(a,b,cEnd,d){
+   box('#845e53',a,b,cEnd-a,d-b)
+   for(let x=a;x<cEnd;x+=5.2)box('#b39983',x,b,.45,d-b)
+   for(let z=b;z<d;z+=5.2)box('#b6998a',a,z,cEnd-a,.42)
+   for(let z=b+1.3;z<d;z+=2.6)box('#603d3c70',a,z,cEnd-a,.25)
+  }
+  bricks(-320,-792,-190,-753)
+  bricks(-139,-806,-45,-740.5)
+  bricks(-46,-781,17,-765)
+  bricks(24,-779,116,-758)
+  plaza(47,-720,26,35)
+  line(parkWalk,9.2,'#715956')
+  line(parkWalk,7.8,'#ac8b76')
+  line([-28,-717,-12,-732,4,-758,6,-821,-4,-842],4.6,'#ad917e')
+  oriented(...fountain,0,()=>{
+   for(const [r,col] of [[18.3,'#6c6160'],[17.6,'#aea29c'],[15,'#827778'],[14.6,'#bba5a1'],[10.2,'#817773'],[9,'#b8a9a0'],[5.8,'#6b6465']]){
+    c.fillStyle=col;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fill()
+   }
+   for(let i=0;i<24;i++)oriented(0,0,i*Math.PI/12,()=>box('#6e635f',5,-.15,13,.3))
+  })
+  box('#9b8d77',-35.5,-836.5,25,37)
+  box('#908885',-10,-830,10,28)
   // Broad paved pedestrian axes. Motor lanes and their crossings are painted last.
   for(const [p,w] of [[greenway,15.6],[northLink,7.5],[officeWalk,13]]){
    line(p,w+1.1,'#384950')
@@ -110,6 +135,23 @@ export function districtSurface(){
   for(const [z,x] of [[-112,-27],[-212,-27.5],[-248,-27.5],[-316,-29.5],[-619,-29]]){
    for(const d of sides)box('#304835',x+9*d,z-9,3.5*d,18)
   }
+  for(const {x,z,w,d,islands,gs} of stations)oriented(x,z,0,()=>{
+   box('#a4a29a',-w/2-6,-d/2-4,w+13,d+9)
+   for(const u of islands){
+    box('#5b5a56',u-.87,-d/2+3,1.74,d-6)
+    for(const s of sides){
+     line([u+s*2,-d/2,u+s*2,d/2],.22,'#babcae')
+     box(gs?'#238581':'#c69247',u+s*2.78-.59,d/2-1.6,1.18,2.65)
+    }
+   }
+  })
+  // The north crossing feeds directly into the red brick paths between
+  // the glazed offices, the filling station and the wedding hall.
+  bricks(-43,-684,-21,-575)
+  for(const x of [-36,-28])box('#654b46',x,-681,.89,101)
+  line([-28.5,-578,-28.5,-683],.57,'#c69b55')
+  line([-44,-579,15,-579],.64,'#deb154')
+  line([-43,-582,-43,-680],4.2,'#38533b')
   box('#72777c',-46,-144,38,54)
   for(let z=-141;z<=-90;z+=6)box('#4b525e88',-46,z,38,.65)
   for(const x of [-46.4,-17.6])line([x,-140,x,-80],.44,'#bf9348')
@@ -195,10 +237,29 @@ export function districtSurface(){
    })
   }
   // Signalised footpaths opposite the river walk and office blocks.
-  oriented(-27.5,-165.5,0,()=>cross(14,0))
+  oriented(-27.5,-165.5,0,()=>{
+   box(asphalt,-6.2,-7.2,12.4,14.4)
+   for(let i=0;i<10;i++)box(paint,-5.92,-6.85+i*1.45,11.84,.86)
+   for(const d of sides){
+    box(gold,-5.43,d*8.33-.44,10.86,.88)
+    box(paint,d*7.6,-d*6.7,.76,d*6.2)
+   }
+  })
+  box('#8c352d',-20.3,-161.81,46.1,3.11)
+  box('#85362e',-72,-172.11,37.3,2.92)
+  box('#46464a',-61.5,-161.87,18.3,3.27)
+  line([-61.5,-161.8,-43,-161.8,-43,-158.6,-61.5,-158.6,-61.5,-161.8],.32,gold)
+  for(const [s,x,z] of [['BUS',7,-160],['BUS',-52,-170.41],['TAXI',-40,-160]]){
+   c.font='bold 2.59px Arial';c.textAlign='center';c.textBaseline='middle';c.fillStyle=paint;c.fillText(s,x,z,5.26)
+  }
   oriented(-27.5,-270.5,0,()=>cross(9,0))
   oriented(-32,-362.5,-.35,()=>cross(9,0))
-  oriented(-28,-569.5,0,()=>cross(14,0))
+  oriented(-28,-569.5,0,()=>{
+   cross(14,0)
+   box(asphalt,-6.4,-6.93,12.8,13.86)
+   for(let i=0;i<10;i++)box(paint,-6.2,-6.53+i*1.38,12.4,.767)
+   for(const s of sides)box(gold,-5.6,8.71*s-.39,11.2,.78)
+  })
   oriented(coachStop.x,coachStop.z,0,()=>{
    box('#90383186',-9,-1.56,18,3.19)
    line([-9,-1.59,-9,1.61,9,1.61,9,-1.59],.32,gold)
@@ -207,7 +268,7 @@ export function districtSurface(){
   })
   oriented(-609,-571,0,()=>cross(14,0))
   oriented(-132,-1029,-.055,()=>cross(9,0))
-  oriented(20,-736,Math.PI/2,()=>cross(9,0))
+  for(const z of [-736,-769,-848])oriented(20,z,Math.PI/2,()=>cross(9,0))
   for(const [s,p] of map.bridges)if(s<=5){
    line(p,s,'#949b9d');line(p,s-.88,'#607177')
    line(p,.31,'#d1d4c9',[3,3])

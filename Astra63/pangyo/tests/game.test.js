@@ -4,6 +4,7 @@ import {newGame,goal,tick,travel,interact,dist} from '../src/game.js'
 import {barrier,map,stops,inside,bounds,boarding,coachStop,parked,walkingLevel,beds} from '../src/streets.js'
 import {sections,walkingRoute,spans,spanX,widthAt,section} from '../src/waterway.js'
 import {walk as gallery,halfDeck,cores,pillars} from '../src/valley.js'
+import {crossings,deckHeight,rail,fountain,siteAt,stations} from '../src/officePlan.js'
 
 function simulate(s,seconds,input){
  for(let i=0;i<Math.round(seconds*60);i++)tick(s,1/60,input)
@@ -145,6 +146,61 @@ test('walk from the station through the shops, both decks and the office promena
    assert.equal(barrier(x,z),'')
    for(const d of [-1,1])assert.equal(barrier(x+d*widthAt(span,z),z),'prop')
   }
+ }
+})
+test('the north shelter leaves a direct walking route to the coach door',()=>{
+ const s=Object.assign(newGame(0,true),{x:-28,z:-126})
+ walk(s,...boarding)
+ assert.equal(barrier(-16,-153),'prop')
+})
+test('the park path continues to the fountain, offices and both cafe blocks',()=>{
+ const s=Object.assign(newGame(0,true),{x:-32.5,z:-692.5})
+ for(const [x,z] of [[-32.5,-725],[-35,-746],[-37,-769],[-44,-774],[-90,-774],
+   [-163,-774],[-225,-774],[-300,-774],[-165,-774],[-65,-774],[-37,-774],[-37,-792],[-39,-820],[-35,-849]]){
+  walk(s,x,z)
+  if(x===-163||x===-165)assert(s.level>6)
+  else assert.equal(s.level,0)
+ }
+ assert.equal(barrier(...fountain),'prop')
+ for(const [x,z] of [[-39,-820],[-37,-792],[-37,-774],[-35,-765],[-17,-765],[20,-768],
+   [74,-767],[112,-767],[148,-767]])walk(s,x,z)
+ assert(s.level>6)
+ s.yaw=-Math.PI/2
+ simulate(s,1,{f:1,run:true,jump:true})
+ assert(s.x<149&&s.x>148)
+ assert.equal(barrier(148.92,-767,s.bus,s.level),'closed')
+ assert.match(s.tip,/주거단지/)
+ walk(s,77,-767)
+ assert.equal(s.level,0)
+})
+test('walkers stay on their level under or over the two arterial roads',()=>{
+ for(const span of crossings){
+  const x=(span.a+span.b)/2,z=span.z,h=deckHeight(span,x)
+  const s=Object.assign(newGame(0,true),{x,z:z-16})
+  walk(s,x,z+16)
+  assert.equal(s.level,0)
+  assert.equal(walkingLevel(x,z,h),h)
+  assert.equal(barrier(x,z,s.bus,h),'')
+  for(const sign of [-1,1]){
+   assert.equal(barrier(x,z+rail*sign,s.bus,h),'prop')
+   assert.equal(barrier(x,z+rail*sign,s.bus,0),'')
+  }
+ }
+})
+test('the mapped office wings and main street frontages resolve once each',()=>{
+ const tags=map.buildings.map(([id,,,p])=>siteAt(id,...bounds(p)))
+ for(const name of ['nc','nexon','neowiz','wemade','court','idis','smile','smileSouth','annex',
+   'square','hotel','pangyoTower','restaurants','skOffice','terrace','terraceTop','westGlass','carwash']){
+  assert.equal(tags.filter(t=>t===name).length,1,name)
+ }
+})
+test('both canopies have clear aisles at grade, with solid islands',()=>{
+ for(const {x,z,d,islands} of stations){
+  for(const u of islands)assert.equal(barrier(x+u,z),'prop')
+  const lane=x+(islands[0]+islands[1])/2
+  const s=Object.assign(newGame(0,true),{x:lane,z:z+d*.5+3})
+  walk(s,lane,z-d*.45)
+  assert.equal(s.level,0)
  }
 })
 test('the lower path passes under the deck while the stream and handrails block movement',()=>{
