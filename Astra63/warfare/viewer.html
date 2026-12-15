@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172039">
+<title>WARFARE · 3D 모델 뷰어</title>
+<link rel="stylesheet" href="src/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect fill='%232452e8' width='40' height='40' rx='9'/%3E%3Cpath fill='white' d='M14 10h6l-7 20H7zm10 0h6l-7 20h-6z'/%3E%3C/svg%3E">
+</head>
+<body>
+<header>
+  <a class="identity" href="index.html" title="게임으로 돌아가기" aria-label="WARFARE 게임으로 돌아가기"><span class="emblem" aria-hidden="true"></span>WARFARE <span class="subbrand">MODEL LAB</span></a>
+  <nav class="views" aria-label="표시 방법">
+    <button id="single" aria-pressed="true"><i data-icon="cube"></i>개별 모델</button>
+    <button id="base" aria-pressed="false"><i data-icon="base"></i>기지 배치</button>
+  </nav>
+  <div class="team"><span>진영 색상</span><div id="swatches"></div>
+    <label class="custom" title="직접 색상 선택"><i data-icon="picker"></i><input type="color" id="color" aria-label="진영 색상 직접 선택" value="#2354de"></label>
+  </div>
+</header>
+<main>
+  <section id="stage" aria-label="모델 미리보기">
+    <canvas id="screen" tabindex="0" aria-label="3D 모델. 드래그로 회전, 휠로 확대, 오른쪽 드래그로 이동"></canvas>
+    <div class="title">
+      <div class="code"><span id="code"></span><span id="en"></span></div>
+      <h1 id="title"></h1>
+      <div class="facts" id="stats"></div>
+      <div id="basePages" hidden>
+        <button id="core" aria-pressed="true">기본</button>
+        <button id="expansion" aria-pressed="false">확장</button>
+        <button id="outpost" aria-pressed="false">전초</button>
+      </div>
+    </div>
+    <div class="files">
+      <button id="art"><i data-icon="image"></i>시안 비교</button>
+      <a id="glb" href="#" download><i data-icon="download"></i>GLB</a>
+    </div>
+    <div id="camera" class="tools">
+      <button id="fit" title="기본 시점으로 복원 (R)" aria-label="기본 시점으로 복원"><i data-icon="fit"></i></button>
+      <button id="rotate" title="자동 회전" aria-label="자동 회전" aria-pressed="false"><i data-icon="rotate"></i></button>
+      <button id="overhead" title="위에서 보기" aria-label="위에서 보기" aria-pressed="false"><i data-icon="top"></i></button>
+      <hr>
+      <button id="grid" title="격자 표시" aria-label="격자 표시" aria-pressed="true"><i data-icon="grid"></i></button>
+      <button id="wire" title="와이어프레임" aria-label="와이어프레임" aria-pressed="false"><i data-icon="wire"></i></button>
+    </div>
+    <div id="player">
+      <div class="playrow">
+        <button id="play" title="애니메이션 일시정지 (Space)" aria-label="애니메이션 일시정지"><i data-icon="pause"></i></button>
+        <button id="replay"><i data-icon="replay"></i><span id="replayLabel">건설 재생</span></button>
+        <input type="range" id="scrub" min="0" max="1000" value="1000" aria-label="건설 진행률">
+        <output id="progress" for="scrub">100%</output>
+        <button id="reverse" title="건설 역재생" aria-label="건설 역재생"><i data-icon="rewind"></i></button>
+        <button id="motion" aria-pressed="true" hidden>가동</button>
+        <button id="speed" aria-label="재생 속도" title="재생 속도 변경">1×</button>
+      </div>
+    </div>
+    <div class="hint"><span><i data-icon="mouse"></i>드래그 회전</span><span>우클릭 이동</span><span>휠 확대</span></div>
+    <div id="loading">3D 모델 불러오는 중…</div>
+  </section>
+  <aside>
+    <div class="tabs">
+      <button id="buildings" aria-pressed="true"><i data-icon="building"></i>건물 <b id="bc"></b></button>
+      <button id="units" aria-pressed="false"><i data-icon="unit"></i>유닛 <b id="uc"></b></button>
+    </div>
+    <div id="list" aria-label="모델 목록"></div>
+    <div class="aside-footer"><button id="prev" aria-label="이전 모델" title="이전 모델 (←)"><i data-icon="left"></i></button>
+      <span id="counter"></span><button id="next" aria-label="다음 모델" title="다음 모델 (→)"><i data-icon="right"></i></button>
+    </div>
+  </aside>
+</main>
+<dialog id="compare">
+  <div class="dialog-title"><h2 id="compareTitle">시안 비교</h2><button id="close" aria-label="닫기"><i data-icon="close"></i></button></div>
+  <div class="compare-grid">
+    <figure><div class="square"><img id="reference" alt="B안 원화"></div><figcaption>B안 원화</figcaption></figure>
+    <figure><div class="square result"><img id="render" alt="뷰어에서 캡처한 현재 3D"></div><figcaption>현재 3D 모델</figcaption></figure>
+  </div>
+</dialog>
+<noscript>3D 모델을 보려면 JavaScript를 켜 주세요.</noscript>
+<script src="public/viewer.js"></script>
+</body>
+</html>

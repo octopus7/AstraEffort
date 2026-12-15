@@ -1,0 +1,1691 @@
+{
+  "verifiedAt": "2026-12-15T17:44:52.885Z",
+  "status": "passed",
+  "tools": {
+    "node": "v22.18.0",
+    "threeRevision": "180",
+    "blender": "5.0.0"
+  },
+  "totals": {
+    "models": 42,
+    "buildings": 21,
+    "units": 21,
+    "clips": 76,
+    "triangles": 445257,
+    "bytes": 15226780
+  },
+  "checks": {
+    "three": [
+      "GLB 2 header",
+      "triangle positions, normals, UVs and materials",
+      "face area and normal orientation",
+      "material roughness, metalness, opacity, sidedness and emission",
+      "independent team colours",
+      "sampled local transforms",
+      "reverse construction",
+      "animation loop endpoints"
+    ],
+    "blender": [
+      "import",
+      "file hash",
+      "mesh count",
+      "action names",
+      "team material names"
+    ],
+    "fps": 30,
+    "clipSeconds": 6,
+    "localPoseTolerance": 0.001
+  },
+  "models": [
+    {
+      "id": "airfield",
+      "label": "비행장",
+      "kind": "building",
+      "file": "airfield.glb",
+      "bytes": 305332,
+      "sha256": "e05a527e0589f9cda7be98e5eda3b3e5364d4d37fc44143b3ef75b2864b2bb04",
+      "triangles": 12420,
+      "meshes": 158,
+      "restSizeXYZ": [
+        7.43385,
+        4.8465,
+        8.21
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.51108
+        },
+        {
+          "progress": 0.25,
+          "height": 1.38663
+        },
+        {
+          "progress": 0.5,
+          "height": 2.81638
+        },
+        {
+          "progress": 0.75,
+          "height": 3.95346
+        },
+        {
+          "progress": 1,
+          "height": 4.8465
+        }
+      ],
+      "maxLocalPoseError": 0.00021921306520520392,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 76,
+        "Active": 15
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "ambulance",
+      "label": "구급차",
+      "kind": "unit",
+      "file": "ambulance.glb",
+      "bytes": 517912,
+      "sha256": "1f562327dfbcaa2b2355489f11f06af791a52a8e7ea3c95f22e4d5ec337f8b4f",
+      "triangles": 14576,
+      "meshes": 64,
+      "restSizeXYZ": [
+        2.43811,
+        2.6015,
+        4.0365
+      ],
+      "maxLocalPoseError": 0.000199527286499103,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Active"
+      ],
+      "tracks": {
+        "Active": 36
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "apc",
+      "label": "병력 수송차",
+      "kind": "unit",
+      "file": "apc.glb",
+      "bytes": 514336,
+      "sha256": "ab514ed97e1e5439d85d57641a93f465e04b164a25a2e53cee4ae6199550db09",
+      "triangles": 14912,
+      "meshes": 62,
+      "restSizeXYZ": [
+        2.634,
+        2.9905,
+        4.395
+      ],
+      "maxLocalPoseError": 0.00026688835702229536,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Active"
+      ],
+      "tracks": {
+        "Active": 22
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "barracks",
+      "label": "병영",
+      "kind": "building",
+      "file": "barracks.glb",
+      "bytes": 239292,
+      "sha256": "af9cf427d70c554e5c21c7748e179726e7b413ed0b118e25ae708279265f99b2",
+      "triangles": 9664,
+      "meshes": 147,
+      "restSizeXYZ": [
+        5.49,
+        4.235,
+        4.952
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.21719
+        },
+        {
+          "progress": 0.25,
+          "height": 1.14806
+        },
+        {
+          "progress": 0.5,
+          "height": 2.43604
+        },
+        {
+          "progress": 0.75,
+          "height": 2.62595
+        },
+        {
+          "progress": 1,
+          "height": 4.235
+        }
+      ],
+      "maxLocalPoseError": 0.00027058788036028313,
+      "teamMaterials": [
+        "team"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 28,
+        "Active": 12
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "bike",
+      "label": "정찰 바이크",
+      "kind": "unit",
+      "file": "bike.glb",
+      "bytes": 378468,
+      "sha256": "ec23d502f006459d9aa0f875311304363f3a1c846a9618a9c33b7f0754d1740c",
+      "triangles": 11854,
+      "meshes": 136,
+      "restSizeXYZ": [
+        0.993,
+        1.90829,
+        2.4
+      ],
+      "maxLocalPoseError": 0.000293221235779998,
+      "teamMaterials": [
+        "team"
+      ],
+      "clips": [
+        "Active"
+      ],
+      "tracks": {
+        "Active": 33
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "buggy",
+      "label": "정찰 버기",
+      "kind": "unit",
+      "file": "buggy.glb",
+      "bytes": 311992,
+      "sha256": "ec97b46ee51e1adea254131bbe617ecdfe1797576d8d8f61f56f9f8a6f019b31",
+      "triangles": 15174,
+      "meshes": 133,
+      "restSizeXYZ": [
+        2.088,
+        2.37818,
+        2.9565
+      ],
+      "maxLocalPoseError": 0.0002772471394320163,
+      "teamMaterials": [
+        "team"
+      ],
+      "clips": [
+        "Active"
+      ],
+      "tracks": {
+        "Active": 18
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "bunker",
+      "label": "벙커",
+      "kind": "building",
+      "file": "bunker.glb",
+      "bytes": 296976,
+      "sha256": "24a22d4ac3faab5cbcc00aa325d77c41a75b666ee3fa5be9f255d8632564dce4",
+      "triangles": 11000,
+      "meshes": 142,
+      "restSizeXYZ": [
+        4.144,
+        2.448,
+        4.32
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.27858
+        },
+        {
+          "progress": 0.25,
+          "height": 0.53761
+        },
+        {
+          "progress": 0.5,
+          "height": 1.60613
+        },
+        {
+          "progress": 0.75,
+          "height": 2.44186
+        },
+        {
+          "progress": 1,
+          "height": 2.448
+        }
+      ],
+      "maxLocalPoseError": 0.00024680056290110516,
+      "teamMaterials": [
+        "team"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 49,
+        "Active": 32
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "clinic",
+      "label": "의무소",
+      "kind": "building",
+      "file": "clinic.glb",
+      "bytes": 282356,
+      "sha256": "7539316e1613f14cbe1bdf4e4ab742a4a4c4eeb8432fced5a328dcd764085480",
+      "triangles": 10344,
+      "meshes": 136,
+      "restSizeXYZ": [
+        5.5,
+        5.1105,
+        4.9225
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.21978
+        },
+        {
+          "progress": 0.25,
+          "height": 0.82933
+        },
+        {
+          "progress": 0.5,
+          "height": 3.63752
+        },
+        {
+          "progress": 0.75,
+          "height": 4.25
+        },
+        {
+          "progress": 1,
+          "height": 5.1105
+        }
+      ],
+      "maxLocalPoseError": 0.0002757346662008885,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 30,
+        "Active": 8
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "dozer",
+      "label": "불도저",
+      "kind": "unit",
+      "file": "dozer.glb",
+      "bytes": 532428,
+      "sha256": "10f2636cb241a36e1a227ecfa7ffc6d26a5253b1f55caa1fa6366f116a739bd2",
+      "triangles": 11474,
+      "meshes": 102,
+      "restSizeXYZ": [
+        2.911,
+        3.0885,
+        3.845
+      ],
+      "maxLocalPoseError": 0.0001998759947753864,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Idle",
+        "Active"
+      ],
+      "tracks": {
+        "Idle": 2,
+        "Active": 110
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "drone",
+      "label": "작업 드론",
+      "kind": "unit",
+      "file": "drone.glb",
+      "bytes": 289292,
+      "sha256": "d3e9a062b2e356b8143daa605a6b8faafcb870f21bd2cd928b02f29ce0f4a370",
+      "triangles": 9176,
+      "meshes": 82,
+      "restSizeXYZ": [
+        1.54543,
+        1.4465,
+        0.90261
+      ],
+      "maxLocalPoseError": 0.0003664793136285609,
+      "teamMaterials": [
+        "team"
+      ],
+      "clips": [
+        "Active"
+      ],
+      "tracks": {
+        "Active": 15
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "dropship",
+      "label": "수송선",
+      "kind": "unit",
+      "file": "dropship.glb",
+      "bytes": 624520,
+      "sha256": "03c704a3737d49bb984a5fa15cf18e13307e33a1a649ce06e695681ee66789f9",
+      "triangles": 10686,
+      "meshes": 23,
+      "restSizeXYZ": [
+        6.2,
+        3.231,
+        6.22144
+      ],
+      "maxLocalPoseError": 0.00025302252618666135,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Active"
+      ],
+      "tracks": {
+        "Active": 6
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "engineer",
+      "label": "공병",
+      "kind": "unit",
+      "file": "engineer.glb",
+      "bytes": 337112,
+      "sha256": "b982eb7538f8dc79359c2455c90cca0c737fde7ba3e783ad35c5c43f4e77024e",
+      "triangles": 8494,
+      "meshes": 104,
+      "restSizeXYZ": [
+        1.11416,
+        1.73709,
+        0.96483
+      ],
+      "maxLocalPoseError": 0.00027925017012374645,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Idle",
+        "Active"
+      ],
+      "tracks": {
+        "Idle": 13,
+        "Active": 24
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "factory",
+      "label": "차량 공장",
+      "kind": "building",
+      "file": "factory.glb",
+      "bytes": 267884,
+      "sha256": "ed8ab07691a2e9eadbfbf6478b44c8a6b81954b1f5f1ef012715b9664722d00b",
+      "triangles": 9982,
+      "meshes": 150,
+      "restSizeXYZ": [
+        6.427,
+        4.989,
+        6.70022
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.20653
+        },
+        {
+          "progress": 0.25,
+          "height": 2.5078
+        },
+        {
+          "progress": 0.5,
+          "height": 4.38207
+        },
+        {
+          "progress": 0.75,
+          "height": 3.71443
+        },
+        {
+          "progress": 1,
+          "height": 4.989
+        }
+      ],
+      "maxLocalPoseError": 0.00019937925176195136,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 38,
+        "Active": 7
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "gate",
+      "label": "기지 관문",
+      "kind": "building",
+      "file": "gate.glb",
+      "bytes": 225972,
+      "sha256": "2171ac85daaaeab9f9f334dd38d6ba6cecc64e80c851e4e56c556038cfa3420a",
+      "triangles": 10130,
+      "meshes": 111,
+      "restSizeXYZ": [
+        7.45504,
+        4.902,
+        2.5785
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.26987
+        },
+        {
+          "progress": 0.25,
+          "height": 2.05011
+        },
+        {
+          "progress": 0.5,
+          "height": 4.08878
+        },
+        {
+          "progress": 0.75,
+          "height": 4.33255
+        },
+        {
+          "progress": 1,
+          "height": 4.902
+        }
+      ],
+      "maxLocalPoseError": 0.0002160515484253361,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 20,
+        "Active": 6
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "harvester",
+      "label": "자원 채집차",
+      "kind": "unit",
+      "file": "harvester.glb",
+      "bytes": 331264,
+      "sha256": "1e1fd9aa73c878bed75d6a99b92f268680e71508cc5935975cbc2e72ac480b37",
+      "triangles": 14874,
+      "meshes": 64,
+      "restSizeXYZ": [
+        2.628,
+        3.02816,
+        4.185
+      ],
+      "maxLocalPoseError": 0.00024626691281958227,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Idle",
+        "Active"
+      ],
+      "tracks": {
+        "Idle": 2,
+        "Active": 14
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "heavy",
+      "label": "중전차",
+      "kind": "unit",
+      "file": "heavy.glb",
+      "bytes": 493004,
+      "sha256": "db170af729da76acec15fdf7496c50edc26cb0c35b3bf2e0651957f0a1d42f79",
+      "triangles": 17944,
+      "meshes": 73,
+      "restSizeXYZ": [
+        3.481,
+        3.37028,
+        4.65471
+      ],
+      "maxLocalPoseError": 0.00026248350950429736,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Idle",
+        "Active"
+      ],
+      "tracks": {
+        "Idle": 4,
+        "Active": 66
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "helipad",
+      "label": "헬리패드",
+      "kind": "building",
+      "file": "helipad.glb",
+      "bytes": 258096,
+      "sha256": "f129b44baec0acaf2f53a97fb556378aba31957ecbc7983c69b7d5cf914dacf9",
+      "triangles": 6652,
+      "meshes": 95,
+      "restSizeXYZ": [
+        5.838,
+        5.048,
+        6.203
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.28633
+        },
+        {
+          "progress": 0.25,
+          "height": 2.10314
+        },
+        {
+          "progress": 0.5,
+          "height": 3.82042
+        },
+        {
+          "progress": 0.75,
+          "height": 2.84597
+        },
+        {
+          "progress": 1,
+          "height": 5.048
+        }
+      ],
+      "maxLocalPoseError": 0.00021707152597427913,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 23,
+        "Active": 7
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "hive",
+      "label": "드론 격납고",
+      "kind": "building",
+      "file": "hive.glb",
+      "bytes": 217780,
+      "sha256": "e00c5c578d9d6456566ae0f367eea8b55241999305e8d2eb269f4909fa40820a",
+      "triangles": 9888,
+      "meshes": 151,
+      "restSizeXYZ": [
+        5.083,
+        3.866,
+        3.901
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.18921
+        },
+        {
+          "progress": 0.25,
+          "height": 0.89646
+        },
+        {
+          "progress": 0.5,
+          "height": 2.29874
+        },
+        {
+          "progress": 0.75,
+          "height": 3.49048
+        },
+        {
+          "progress": 1,
+          "height": 3.866
+        }
+      ],
+      "maxLocalPoseError": 0.0002418812370779819,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 56,
+        "Active": 21
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "hq",
+      "label": "건설 본부",
+      "kind": "building",
+      "file": "hq.glb",
+      "bytes": 318080,
+      "sha256": "194966de1de275ad18bba1ff57ebe6d0230d561a362feeb72b4d9b2dd7fe6491",
+      "triangles": 4342,
+      "meshes": 151,
+      "restSizeXYZ": [
+        5.88,
+        5.1599,
+        6.05459
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.55137
+        },
+        {
+          "progress": 0.25,
+          "height": 0.84264
+        },
+        {
+          "progress": 0.5,
+          "height": 2.58134
+        },
+        {
+          "progress": 0.75,
+          "height": 4.74349
+        },
+        {
+          "progress": 1,
+          "height": 5.1599
+        }
+      ],
+      "maxLocalPoseError": 0.00023254749436047445,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 87,
+        "Active": 4
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "jet",
+      "label": "요격기",
+      "kind": "unit",
+      "file": "jet.glb",
+      "bytes": 215484,
+      "sha256": "67d33455aad4f105cccb8ad304c5a1fe66de7e9f9e00fcbd07ef8489a633d9f9",
+      "triangles": 3309,
+      "meshes": 15,
+      "restSizeXYZ": [
+        4.9,
+        2.104,
+        5
+      ],
+      "maxLocalPoseError": 0.00019967882711790477,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Active"
+      ],
+      "tracks": {
+        "Active": 7
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "jetpack",
+      "label": "비행 보병",
+      "kind": "unit",
+      "file": "jetpack.glb",
+      "bytes": 643468,
+      "sha256": "e90d90abfdf8a91792def99ed485bc6042f0ff4e28ad08078e47be5e1f3d6576",
+      "triangles": 10496,
+      "meshes": 99,
+      "restSizeXYZ": [
+        1.33142,
+        1.78249,
+        0.83504
+      ],
+      "maxLocalPoseError": 0.00029506830531378624,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Idle",
+        "Active"
+      ],
+      "tracks": {
+        "Idle": 22,
+        "Active": 43
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "lab",
+      "label": "연구소",
+      "kind": "building",
+      "file": "lab.glb",
+      "bytes": 567208,
+      "sha256": "46e6c09172195d580c5e3c36b2e16932f6b56e9c61c82f388a56932040b0b5a4",
+      "triangles": 8460,
+      "meshes": 139,
+      "restSizeXYZ": [
+        4.884,
+        3.337,
+        5.32424
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.4709
+        },
+        {
+          "progress": 0.25,
+          "height": 0.58105
+        },
+        {
+          "progress": 0.5,
+          "height": 1.62518
+        },
+        {
+          "progress": 0.75,
+          "height": 2.89314
+        },
+        {
+          "progress": 1,
+          "height": 3.337
+        }
+      ],
+      "maxLocalPoseError": 0.0002789696856766725,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 103,
+        "Active": 6
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "mech",
+      "label": "정찰 보행기",
+      "kind": "unit",
+      "file": "mech.glb",
+      "bytes": 491976,
+      "sha256": "220c3025e51c5699f58755753ee5d2b1a1e1203c5640ddef07b8b4c0caf95f89",
+      "triangles": 9580,
+      "meshes": 55,
+      "restSizeXYZ": [
+        2.282,
+        3.481,
+        1.84146
+      ],
+      "maxLocalPoseError": 0.0003135550496688533,
+      "teamMaterials": [
+        "team"
+      ],
+      "clips": [
+        "Idle",
+        "Active"
+      ],
+      "tracks": {
+        "Idle": 13,
+        "Active": 18
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "medic",
+      "label": "의무병",
+      "kind": "unit",
+      "file": "medic.glb",
+      "bytes": 675760,
+      "sha256": "6368daca70b3c478e11003ad92a21aed820c032b591d0acc28a7e990cadf969b",
+      "triangles": 9526,
+      "meshes": 70,
+      "restSizeXYZ": [
+        1.31741,
+        1.74512,
+        0.86345
+      ],
+      "maxLocalPoseError": 0.0002768175810730293,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Idle",
+        "Active"
+      ],
+      "tracks": {
+        "Idle": 25,
+        "Active": 30
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "orb",
+      "label": "보호막 생성기",
+      "kind": "building",
+      "file": "orb.glb",
+      "bytes": 390096,
+      "sha256": "74eaeb45679b771979fed48dc836100b372e681b2f6a24b831160f61ab9ac3dd",
+      "triangles": 7348,
+      "meshes": 113,
+      "restSizeXYZ": [
+        4.9767,
+        3.2855,
+        5.53003
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.65683
+        },
+        {
+          "progress": 0.25,
+          "height": 0.94291
+        },
+        {
+          "progress": 0.5,
+          "height": 3.20698
+        },
+        {
+          "progress": 0.75,
+          "height": 3.1115
+        },
+        {
+          "progress": 1,
+          "height": 3.2855
+        }
+      ],
+      "maxLocalPoseError": 0.00029929644028632937,
+      "teamMaterials": [
+        "team"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 49,
+        "Active": 6
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "pod",
+      "label": "에너지 포드",
+      "kind": "unit",
+      "file": "pod.glb",
+      "bytes": 404484,
+      "sha256": "4d753f6051e4ef73cee09ca825480e39afd91e4c576c9e69c4e1902d8d75ea20",
+      "triangles": 16452,
+      "meshes": 74,
+      "restSizeXYZ": [
+        2.923,
+        4.83506,
+        3.9385
+      ],
+      "maxLocalPoseError": 0.00020901394942682644,
+      "teamMaterials": [
+        "team"
+      ],
+      "clips": [
+        "Idle",
+        "Active"
+      ],
+      "tracks": {
+        "Idle": 10,
+        "Active": 60
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "power",
+      "label": "발전소",
+      "kind": "building",
+      "file": "power.glb",
+      "bytes": 291412,
+      "sha256": "2132bd3f5cb040aca30c5cd840270be762a226ec69a631a3350bb1d4990b476d",
+      "triangles": 6416,
+      "meshes": 114,
+      "restSizeXYZ": [
+        4.91812,
+        2.942,
+        4.56606
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.22297
+        },
+        {
+          "progress": 0.25,
+          "height": 1.07265
+        },
+        {
+          "progress": 0.5,
+          "height": 1.84383
+        },
+        {
+          "progress": 0.75,
+          "height": 2.88718
+        },
+        {
+          "progress": 1,
+          "height": 2.942
+        }
+      ],
+      "maxLocalPoseError": 0.0001988508034117851,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 40,
+        "Active": 2
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "pylon",
+      "label": "전력탑",
+      "kind": "building",
+      "file": "pylon.glb",
+      "bytes": 219772,
+      "sha256": "b9d9f099927ad08ef482bb55f60196ea66c75d43b3901f05f5163a6a7abb4ef6",
+      "triangles": 6020,
+      "meshes": 58,
+      "restSizeXYZ": [
+        3.62284,
+        3.72935,
+        3.69045
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.30947
+        },
+        {
+          "progress": 0.25,
+          "height": 1.63917
+        },
+        {
+          "progress": 0.5,
+          "height": 2.63606
+        },
+        {
+          "progress": 0.75,
+          "height": 3.53578
+        },
+        {
+          "progress": 1,
+          "height": 3.72935
+        }
+      ],
+      "maxLocalPoseError": 0.00029755353746673436,
+      "teamMaterials": [
+        "team"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 45,
+        "Active": 21
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "radar",
+      "label": "레이더 기지",
+      "kind": "building",
+      "file": "radar.glb",
+      "bytes": 278092,
+      "sha256": "4bd079e2b32fd8aabdd5b9f5705c6e8f8461fcd6f6c747b8eb7572d61960c62a",
+      "triangles": 9604,
+      "meshes": 156,
+      "restSizeXYZ": [
+        4.73463,
+        4.94526,
+        4.204
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.13981
+        },
+        {
+          "progress": 0.25,
+          "height": 1.03958
+        },
+        {
+          "progress": 0.5,
+          "height": 2.448
+        },
+        {
+          "progress": 0.75,
+          "height": 4.69747
+        },
+        {
+          "progress": 1,
+          "height": 4.94526
+        }
+      ],
+      "maxLocalPoseError": 0.0002332042526303116,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 56,
+        "Active": 2
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "refinery",
+      "label": "광석 정제소",
+      "kind": "building",
+      "file": "refinery.glb",
+      "bytes": 339940,
+      "sha256": "f8554db834a663d1536e69c7567a57b4fa1525171b073c7d39d2156be62cbc55",
+      "triangles": 8814,
+      "meshes": 131,
+      "restSizeXYZ": [
+        6.36913,
+        4.49903,
+        6.48393
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.18637
+        },
+        {
+          "progress": 0.25,
+          "height": 1.09625
+        },
+        {
+          "progress": 0.5,
+          "height": 3.0441
+        },
+        {
+          "progress": 0.75,
+          "height": 4.08178
+        },
+        {
+          "progress": 1,
+          "height": 4.49903
+        }
+      ],
+      "maxLocalPoseError": 0.0003376591247537282,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 55,
+        "Active": 27
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "repair",
+      "label": "정비소",
+      "kind": "building",
+      "file": "repair.glb",
+      "bytes": 313484,
+      "sha256": "834b506268c3776a7880f36335d900b236d37f2d667f3a96a918f2b7b114e2a3",
+      "triangles": 10632,
+      "meshes": 148,
+      "restSizeXYZ": [
+        6.645,
+        5.158,
+        6.24894
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.13181
+        },
+        {
+          "progress": 0.25,
+          "height": 3.95384
+        },
+        {
+          "progress": 0.5,
+          "height": 3.91313
+        },
+        {
+          "progress": 0.75,
+          "height": 4.10268
+        },
+        {
+          "progress": 1,
+          "height": 5.158
+        }
+      ],
+      "maxLocalPoseError": 0.00025856352865309933,
+      "teamMaterials": [
+        "team"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 45,
+        "Active": 21
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "rig",
+      "label": "이동 건설차",
+      "kind": "unit",
+      "file": "rig.glb",
+      "bytes": 614104,
+      "sha256": "78e294afa595ddcfa70d3d6fdac771b46be1a38fbad20d553a5c3231e59f7891",
+      "triangles": 37938,
+      "meshes": 145,
+      "restSizeXYZ": [
+        2.945,
+        5.22949,
+        6.1762
+      ],
+      "maxLocalPoseError": 0.00021563496256071918,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Idle",
+        "Active"
+      ],
+      "tracks": {
+        "Idle": 2,
+        "Active": 35
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "scout",
+      "label": "정찰 보병",
+      "kind": "unit",
+      "file": "scout.glb",
+      "bytes": 522608,
+      "sha256": "2586b764facc0ab6f5eb2f24df3e5b9de95b37f83dbc02a111cdfe49a1823aef",
+      "triangles": 6980,
+      "meshes": 62,
+      "restSizeXYZ": [
+        1.05219,
+        1.74362,
+        0.82992
+      ],
+      "maxLocalPoseError": 0.000256688780143314,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Idle",
+        "Active"
+      ],
+      "tracks": {
+        "Idle": 21,
+        "Active": 28
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "shield",
+      "label": "방패병",
+      "kind": "unit",
+      "file": "shield.glb",
+      "bytes": 497964,
+      "sha256": "7b762246de8b0093878e670353357fe560299c9b53ac1cf326019c07df37a7e2",
+      "triangles": 11996,
+      "meshes": 155,
+      "restSizeXYZ": [
+        1.49674,
+        1.94143,
+        1.1494
+      ],
+      "maxLocalPoseError": 0.0003053280797787948,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Idle",
+        "Active"
+      ],
+      "tracks": {
+        "Idle": 19,
+        "Active": 31
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "silo",
+      "label": "자원 저장고",
+      "kind": "building",
+      "file": "silo.glb",
+      "bytes": 271752,
+      "sha256": "b1766843e055a41af169edc8766e70f8683ca694f2ef6cb516a319061a320127",
+      "triangles": 9548,
+      "meshes": 114,
+      "restSizeXYZ": [
+        4.324,
+        4.411,
+        3.335
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.1595
+        },
+        {
+          "progress": 0.25,
+          "height": 0.94266
+        },
+        {
+          "progress": 0.5,
+          "height": 2.36091
+        },
+        {
+          "progress": 0.75,
+          "height": 3.89949
+        },
+        {
+          "progress": 1,
+          "height": 4.411
+        }
+      ],
+      "maxLocalPoseError": 0.0002969925016937714,
+      "teamMaterials": [
+        "team"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 70,
+        "Active": 13
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "solar",
+      "label": "태양광 발전소",
+      "kind": "building",
+      "file": "solar.glb",
+      "bytes": 243848,
+      "sha256": "9415ae5dd2fbd8eb1d483f9b4acbbcf9531107fae925a53263a849e00b6a06a3",
+      "triangles": 8268,
+      "meshes": 163,
+      "restSizeXYZ": [
+        5.83,
+        3.99559,
+        4.6545
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.3496
+        },
+        {
+          "progress": 0.25,
+          "height": 1.99951
+        },
+        {
+          "progress": 0.5,
+          "height": 4.02008
+        },
+        {
+          "progress": 0.75,
+          "height": 4.335
+        },
+        {
+          "progress": 1,
+          "height": 3.99559
+        }
+      ],
+      "maxLocalPoseError": 0.00025644115810789504,
+      "teamMaterials": [
+        "team"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 51,
+        "Active": 2
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "tank",
+      "label": "경전차",
+      "kind": "unit",
+      "file": "tank.glb",
+      "bytes": 277944,
+      "sha256": "64432cb484777767508b211747fe3fef7b68746cc2b1f20ec556922d78117066",
+      "triangles": 13084,
+      "meshes": 68,
+      "restSizeXYZ": [
+        2.558,
+        3.05065,
+        3.31839
+      ],
+      "maxLocalPoseError": 0.00021780976409884476,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Idle",
+        "Active"
+      ],
+      "tracks": {
+        "Idle": 3,
+        "Active": 58
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "tower",
+      "label": "감시탑",
+      "kind": "building",
+      "file": "tower.glb",
+      "bytes": 220496,
+      "sha256": "89e05187b49ddde1192a926bb613e325a89a69f0d49ca2bb8e9ca22879efd573",
+      "triangles": 9576,
+      "meshes": 135,
+      "restSizeXYZ": [
+        3.485,
+        5.9685,
+        3.476
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.12358
+        },
+        {
+          "progress": 0.25,
+          "height": 0.96679
+        },
+        {
+          "progress": 0.5,
+          "height": 3.48904
+        },
+        {
+          "progress": 0.75,
+          "height": 4.81651
+        },
+        {
+          "progress": 1,
+          "height": 5.9685
+        }
+      ],
+      "maxLocalPoseError": 0.00035497257223263677,
+      "teamMaterials": [
+        "team"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 48,
+        "Active": 2
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "turret",
+      "label": "방어 포탑",
+      "kind": "building",
+      "file": "turret.glb",
+      "bytes": 209304,
+      "sha256": "e76898f94e529f6962035910d8da00a9eb0f1eaf137b391ef3ec516c232cce01",
+      "triangles": 4502,
+      "meshes": 70,
+      "restSizeXYZ": [
+        2.95767,
+        2.54903,
+        3.171
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.11744
+        },
+        {
+          "progress": 0.25,
+          "height": 0.41186
+        },
+        {
+          "progress": 0.5,
+          "height": 1.28813
+        },
+        {
+          "progress": 0.75,
+          "height": 2.38895
+        },
+        {
+          "progress": 1,
+          "height": 2.54903
+        }
+      ],
+      "maxLocalPoseError": 0.0002830446388190078,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 36,
+        "Active": 3
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "vtol",
+      "label": "수직이착륙기",
+      "kind": "unit",
+      "file": "vtol.glb",
+      "bytes": 328556,
+      "sha256": "440d8bfbac06992c48ecd5cfb5b4afabd6c5b250c4c86830ac386b34486f1034",
+      "triangles": 6496,
+      "meshes": 27,
+      "restSizeXYZ": [
+        4.25,
+        2.296,
+        4.3
+      ],
+      "maxLocalPoseError": 0.0002443880577925047,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Active"
+      ],
+      "tracks": {
+        "Active": 6
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "walker",
+      "label": "운반 보행기",
+      "kind": "unit",
+      "file": "walker.glb",
+      "bytes": 304716,
+      "sha256": "a69e550ee11d6cf710721c5889f9abb959d825f53cf434f3a3ef2d05a033dedf",
+      "triangles": 11566,
+      "meshes": 142,
+      "restSizeXYZ": [
+        3.01593,
+        2.84901,
+        3.61868
+      ],
+      "maxLocalPoseError": 0.0002798210005915569,
+      "teamMaterials": [
+        "team"
+      ],
+      "clips": [
+        "Idle",
+        "Active"
+      ],
+      "tracks": {
+        "Idle": 17,
+        "Active": 35
+      },
+      "blenderImport": "passed"
+    },
+    {
+      "id": "wall",
+      "label": "방벽",
+      "kind": "building",
+      "file": "wall.glb",
+      "bytes": 162216,
+      "sha256": "04c3a3f4fc34fc2b500994efc2f8b567239cf98d50b3fbb63fb6647de6c31302",
+      "triangles": 5060,
+      "meshes": 81,
+      "restSizeXYZ": [
+        5,
+        3.369,
+        1.299
+      ],
+      "construction": [
+        {
+          "progress": 0,
+          "height": 0.21204
+        },
+        {
+          "progress": 0.25,
+          "height": 1.15809
+        },
+        {
+          "progress": 0.5,
+          "height": 2.64128
+        },
+        {
+          "progress": 0.75,
+          "height": 2.79864
+        },
+        {
+          "progress": 1,
+          "height": 3.369
+        }
+      ],
+      "maxLocalPoseError": 0.00023125016425537784,
+      "teamMaterials": [
+        "team",
+        "teamDark"
+      ],
+      "clips": [
+        "Build",
+        "Active"
+      ],
+      "tracks": {
+        "Build": 51,
+        "Active": 4
+      },
+      "blenderImport": "passed"
+    }
+  ]
+}

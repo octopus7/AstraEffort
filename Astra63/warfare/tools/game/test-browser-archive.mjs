@@ -1,0 +1,52 @@
+import {openBrowser,createPage,out} from './browser-shell.mjs';
+import {CameraRig} from '../../src/game/camera.js';
+import {createMap} from '../../src/game/maps.js';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+
+const browser=await openBrowser(),first=await createPage(browser,1280,720);
+const filePath=out+'/progress.json';
+try{
+  const {page,q,action,click,snap,load,playing}=first;
+  await load();await action('launch');await playing();
+  const map=createMap(1),rig=new CameraRig(map,1280,720),site=rig.project(map.suggested.x,map.suggested.z);
+  await click('#dock [data-kind="refinery"]');await page.mouse.click(site.x,site.y);
+  await page.keyboard.press('KeyQ');await page.keyboard.press('Control+3');
+  await q('.task.done').first().waitFor({timeout:50000});
+  await page.keyboard.press('Escape');await action('home','#popup');
+  await action('operations');await action('archive');
+  await snap('archive');
+  const downloaded=page.waitForEvent('download');await action('exportSave');
+  const file=await downloaded;await file.saveAs(filePath);
+  assert.match(file.suggestedFilename(),/^Warfare.*\.json/);
+  const saved=JSON.parse(readFileSync(filePath,'utf8'));
+  assert.equal(saved.saves.length,1);
+  assert.equal(saved.saves[0].sim.built.refinery,1);
+  assert.equal(saved.saves[0].groups[0][0],'3');
+  await q('#archivePicker').setInputFiles(filePath);
+  await q('.slotPreview .overlap').waitFor();await snap('archive-overwrite');
+  await action('back','#popup');
+  await q('#archivePicker').setInputFiles({name:'broken.json',mimeType:'application/json',buffer:Buffer.from('{"bad":1}')});
+  await q('.archiveWarning').waitFor();assert.equal(await q('.slotPreview').count(),0);
+  first.check();
+  await page.close();
+  const other=await createPage(browser,390,844,{hasTouch:true});
+  await other.load();await other.action('operations');await other.action('archive');
+  assert.equal(await other.q('[data-action="exportSave"]').count(),0);
+  await other.q('#archivePicker').setInputFiles(filePath);
+  await other.q('.slotPreview').waitFor();
+  assert.equal(await other.q('.slotPreview .overlap').count(),0);
+  await other.snap('archive-mobile');await other.action('confirmImport');
+  await other.q('.opCard [data-action="fresh"]').waitFor();
+  await other.page.reload();await other.action('launch');await other.playing();
+  await other.q('.task.done').first().waitFor();
+  await other.page.keyboard.press('Escape');
+  if(await other.q('#popup').isVisible())await other.page.keyboard.press('Escape');
+  await other.page.keyboard.press('Digit3');
+  assert.match(await other.q('.selectionTop').innerText(),/2/);
+  await other.snap('archive-restored');other.check();
+  console.log('PASS portable progress, file download, retry, overlap prompt, mobile import, reload and control group');
+} catch(e){
+  if(!first.page.isClosed())await first.snap('archive-failure');
+  throw e;
+} finally {await browser.close();}

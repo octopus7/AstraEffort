@@ -1,0 +1,34 @@
+{
+  "name": "warfare-cobalt-front",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "models": "node tools/export.mjs",
+    "verify": "node tools/verify-glb.mjs",
+    "audit": "node tools/verify-glb.mjs --blender",
+    "plates": "node tools/plates.mjs && node tools/sheets.mjs",
+    "reel": "node tools/reel.mjs",
+    "test": "npm run build && npm run test:game && npm run test:models",
+    "portraits": "node tools/game/portrait-atlas.mjs",
+    "gameplay": "node tools/game/record.mjs",
+    "package": "npm run build && node tools/game/package.mjs",
+    "test:unit": "node --test tools/game/test-camera.mjs tools/game/test-profile.mjs tools/game/test-archive.mjs tools/game/test-validate-save.mjs tools/game/test-rotation.mjs tools/game/test-waypoints.mjs",
+    "test:game": "npm run test:unit && node tools/game/test-maps.mjs && node tools/game/test-navigation.mjs && node tools/game/test-campaign.mjs --variants && node tools/game/test-fleet.mjs --missions && node tools/game/test-freeplay.mjs --showcase --deplete",
+    "test:models": "node tools/verify-glb.mjs && node tools/test-optimization.mjs && node tools/browser-test.mjs",
+    "test:ui": "npm run build && node tools/game/test-menu.mjs && node tools/game/test-settings.mjs && node tools/game/test-play.mjs && node tools/game/test-field.mjs && node tools/game/test-touch.mjs && node tools/game/test-browser-archive.mjs && node tools/game/test-plans.mjs && node tools/game/test-recovery.mjs && node tools/game/test-runtime.mjs && node tools/game/test-browser-campaign.mjs",
+    "test:touch": "npm run build && node tools/game/test-touch.mjs --all",
+    "test:placements": "node tools/game/test-construction.mjs 1 2 3 4 && node tools/game/test-construction.mjs --raw 1 2 3 4",
+    "test:endurance": "node tools/game/test-freeplay.mjs --showcase && node tools/game/test-endurance.mjs",
+    "test:showcase": "node tools/game/test-freeplay.mjs --showcase && node tools/game/test-showcase.mjs && node tools/game/test-photo.mjs",
+    "test:package": "npm run package && node tools/game/test-package.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.25.11",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.62.1"
+  }
+}

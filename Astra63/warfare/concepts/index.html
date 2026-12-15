@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Warfare · 건물과 유닛 시안</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#16181a; color:#f7f5f0; font:15px/1.55 "Segoe UI","Malgun Gothic",sans-serif; word-break:keep-all }
+  main { width:min(94%,1760px); margin:clamp(24px,5vh,68px) auto }
+  header,nav,.choices,h2,footer { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+  header { padding-bottom:22px; border-bottom:1px solid #414346; gap:18px }
+  strong { font:italic 1000 26px/1 Arial,sans-serif; letter-spacing:-1.6px }
+  strong::before { content:""; display:inline-block; width:5px; height:18px; background:#f4b23a; box-shadow:8px 0 #f4b23a,16px 0 #f4b23a; transform:skew(-19deg); margin:0 24px 0 4px }
+  h1 { font-size:16px; font-weight:500; margin:0; color:#cfd2d2 }
+  nav,footer { justify-content:space-between; gap:16px; margin:24px 0 }
+  button,select { font:inherit; color:inherit; cursor:pointer; border:1px solid #46484a; background:#202326; padding:8px 13px; border-radius:5px }
+  button:hover,select:hover { border-color:#c6c5bf }
+  button[aria-pressed=true] { color:#131517; background:#f4b23a; border-color:#f4b23a; font-weight:700 }
+  label,footer { color:#b4b9bd; font-size:14px }
+  select { color:white; margin-left:8px }
+  #board { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(12px,1.5vw,24px) }
+  h2 { font-size:19px; margin:0 0 14px; letter-spacing:-.5px; gap:10px }
+  h2 b { font:bold 17px/29px Arial; text-align:center; width:29px; color:white; border-radius:3px; background:var(--team) }
+  h2 a { margin-left:auto; font-size:13px; font-weight:400; color:#c5c8ca; text-decoration:none; padding:5px 0 }
+  a:hover { text-decoration:underline }
+  .sheet { display:grid; place-items:center; min-height:198px; background:#222529; border-radius:6px; overflow:hidden }
+  svg { display:block; width:min(100%,var(--width,100%)); overflow:hidden }
+  p { color:#d1d3d3; font-size:15px; margin:14px 0 0 }
+  footer { padding-top:18px; border-top:1px solid #414346 }
+  @media(max-width:900px) {
+    main { width:min(92%,620px) }
+    #board { grid-template-columns:1fr; gap:32px }
+    .choices { gap:6px }
+    button { font-size:14px; padding:7px 10px }
+    h2 { margin-bottom:8px }
+    p { margin-top:8px }
+  }
+</style>
+<main>
+  <header><strong>WARFARE</strong><h1>건물과 유닛 시안</h1></header>
+  <nav aria-label="시안 보기 설정">
+    <div class="choices" role="group" aria-label="비교할 대상"></div>
+    <label>칸 크기<select id="size">
+      <option value="0">화면 맞춤</option>
+      <option value="96">96 px</option>
+      <option value="64">64 px</option>
+      <option value="32">32 px</option>
+    </select></label>
+  </nav>
+  <section id="board" aria-label="세 가지 디자인 비교"></section>
+  <footer><span>윗줄　건설 본부 · 발전소 · 차량 공장<br>아랫줄　정찰 보병 · 자원 채집 유닛 · 경전차</span>
+    <span>각 대상을 칸에 맞춰 확대한 콘셉트 이미지입니다. 게임 내 상대 크기와 다릅니다.</span>
+  </footer>
+</main>
+<script>
+  const styles = [
+    ['A', '야전 기지', '#aa4334', 'A-field.avif', '붉은 두 줄과 빛바랜 철판, 육중한 궤도와 바퀴가 특징입니다.'],
+    ['B', '코발트 부대', '#2a56d6', 'B-cobalt.avif', '파란 지붕과 장갑판을 크게 잡고 윤곽을 단순하게 다듬었습니다.'],
+    ['C', '궤도 개척단', '#bf510f', 'C-orbital.avif', '고리형 발전소와 다리로 걷는 채집기, 공중에 뜨는 전차를 배치했습니다.']
+  ];
+  // Each view points into the original sheet. Allow for the off-centre scoops and antennas.
+  const views = [
+    ['전체', '0 0 1536 1024'],
+    ['건설 본부', '0 0 512 512', '0 0 512 512', '0 0 512 512'],
+    ['발전소', '512 0 512 512', '512 0 512 512', '503 0 502 502'],
+    ['차량 공장', '1024 0 512 512', '1024 0 512 512', '1006 -33 530 530'],
+    ['정찰 보병', '-38 512 512 512', '-26 512 512 512', '-42 480 512 512'],
+    ['자원 채집 유닛', '467 482 542 542', '474 493 530 530', '465 460 543 543'],
+    ['경전차', '1024 512 512 512', '1024 512 512 512', '1010 470 526 526']
+  ];
+  const board = document.querySelector('#board');
+  const choices = document.querySelector('.choices');
+  const size = document.querySelector('#size');
+  let active = 0;
+  for (const [key, name, team, src, desc] of styles) {
+    board.insertAdjacentHTML('beforeend', `<article style="--team:${team}">
+      <h2><b>${key}</b>${name}<a href="${src}" target="_blank" rel="noopener" aria-label="${key}안 전체 이미지 열기">전체 크기 ↗</a></h2>
+      <a class="sheet" href="${src}" target="_blank" rel="noopener">
+        <svg role="img"><image href="${src}" width="1536" height="1024"/></svg>
+      </a><p>${desc}</p></article>`);
+  }
+  function render() {
+    const [subject, ...rects] = views[active];
+    const width = Number(size.value) * (active ? 1 : 3);
+    board.style.setProperty('--width', width ? width+'px' : '100%');
+    board.querySelectorAll('svg').forEach((svg,i) => {
+      svg.setAttribute('viewBox', rects[i] || rects[0]);
+      svg.style.background = ['#ded2ca','#e3d6d2','#e4d7cf'][i];
+      svg.setAttribute('aria-label', styles[i][1]+' · '+subject+' 전체 이미지 열기');
+    });
+    choices.querySelectorAll('button').forEach((button,i) => button.setAttribute('aria-pressed', i===active));
+  }
+  views.forEach(([label],i) => {
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.onclick = () => { active = i; render(); };
+    choices.append(button);
+  });
+  size.onchange = render;
+  render();
+</script>
+</html>
