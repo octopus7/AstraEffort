@@ -144,9 +144,19 @@ export function createBridge(scene) {
     state = (Math.imul(state,1664525)+1013904223)>>>0
     return state / 4294967296
   }
+  const atlas=weathering(random)
   const surface = new THREE.MeshStandardMaterial({
-    map: weathering(random), vertexColors:true, roughness:.84, metalness:.07
+    map:atlas,bumpMap:atlas,bumpScale:.007,vertexColors:true,roughness:.84
   })
+  surface.onBeforeCompile=s=>{
+    s.fragmentShader=s.fragmentShader
+      .replace('#include <roughnessmap_fragment>',`
+        float ironMask=step(.5,vMapUv.y);
+        float oxide=smoothstep(.093,.32,sampledDiffuseColor.r-sampledDiffuseColor.b);
+        float roughnessFactor=clamp(roughness-(.226-.245*oxide)*ironMask+.14*(.66-sampledDiffuseColor.g),.208,.97);
+      `)
+      .replace('#include <metalnessmap_fragment>','float metalnessFactor=ironMask*(.581-.415*oxide);')
+  }
   const {beam,block,flush} = builder(random,surface,root)
   const blocks=[]
   const both=[-1,1]

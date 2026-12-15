@@ -66,9 +66,18 @@ function input(e){
    else if(['KeyE','Enter','Space'].includes(k))advance()
    return
  }
+ if(k==='Escape'&&world.inspecting&&!ui.pause){world.inspect(s);return}
  if(k==='Escape'){menu(!ui.pause);return}
  if(ui.pause)return
  if(ui.climb&&['KeyE','KeyF','KeyH'].includes(k))return
+ if(k==='KeyZ'&&!ui.climb){
+   if(world.inspect(s)){
+     if(ui.photo)ui.hide=false
+     ui.photo=false
+   }
+   else toast('클로버 곁에 멈추면 가까이 볼 수 있습니다')
+   return
+ }
  keys.add(k)
  if(k==='KeyF'){
   const before={...s}
@@ -86,6 +95,11 @@ function input(e){
  if(k==='KeyM'||k==='KeyJ')book(k==='KeyM')
 }
 function bind(){
+ const quality=$('quality')
+ quality.value=world.quality
+ quality.disabled=!world.canHDR
+ quality.onchange=()=>{world.setQuality(quality.value);wasIdle=false}
+ addEventListener('resize',()=>{wasIdle=false})
  for(const k of ['sens','volume']){
   const el=$(k);el.value=localStorage.getItem('mc-'+k)??el.value
   el.oninput=()=>localStorage.setItem('mc-'+k,el.value)
@@ -132,7 +146,7 @@ function simulate(dt){
 }
 let prev,wasIdle=false
 function frame(now){
- const interval=now-prev,dt=Math.max(0,Math.min(.1,interval*.001));prev=now
+ const interval=Math.max(0,now-prev),dt=Math.min(.1,interval*.001);prev=Math.max(prev,now)
  if(!idle()){simulate(dt);if(loaded&&frames.length<10000)frames.push(interval)}
  if(!idle()||!wasIdle||ui.talk){
    const data=world.draw(dt,s,ui)
@@ -146,9 +160,14 @@ export async function boot(note){
  note('넬과 클로버, 초원을 준비합니다')
  world=await createWorld($('game'))
  if(s.time>0)world.reset(s.yaw)
- world.draw(0,s,ui)
  note('철교와 마을을 불러옵니다')
- await world.preload()
+ await world.preload(note)
+ // The first pass creates the shadow maps used by the reflected view.
+ world.draw(0,s,ui)
+ const view=world.draw(0,s,ui)
+ hud(s,world,view.yaw,ui)
+ $('gate').classList.add('present')
+ await world.present()
  bind()
  audio.start()
  const ready=performance.now();prev=ready

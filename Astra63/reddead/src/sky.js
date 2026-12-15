@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { seeded } from './land.js'
+import { sunAxis } from './daylight.js'
 
 const tau = Math.PI*2
 
@@ -25,7 +26,7 @@ void main() {
   sky += vec3(1.0,.59,.214)*shaft;
   // Low sun with a forward-scattering aureole.
   float disc = 1.-smoothstep(.011,.0135,a);
-  sky += vec3(1.,.674,.235)*(.009/(.0015+a*a) + 25.*disc);
+  sky += vec3(1.,.674,.235)*(.009/(.0015+a*a) + 34.*disc);
   vec2 drift = vec2(.143*sin(t*.012),.071*sin(t*.009)) + cameraPosition.xz*.00029;
   vec2 cloudUV = polar(normalize(d+vec3(drift.x,.0,drift.y)*h));
   cloudUV.x += t*.00029;
@@ -38,12 +39,15 @@ void main() {
   vec3 shade = mix(vec3(.115,.129,.152),vec3(.41,.322,.275),fog);
   shade += vec3(.12,.075,.048)*alignment;
   vec3 rim = vec3(1.35,.842,.369)*(.81+shaft*1.32);
-  sky = mix(sky,shade,cloud*.988) + rim*direct;
+  sky = mix(sky,shade,cloud*.981) + rim*direct;
+  sky += vec3(1.,.737,.411)*(.031/(.012+a*a)+21.*disc)*exp(-cloud*3.2);
   sky += vec3(.70,.438,.172)*max(.0,clouds.r-cloud)*shaft;
   // Rain fronts draw over the clear sky in the same air mass.
   float front = textureLod(transport,polar(d)+vec2(.336-t*.00067,.04),.33).r;
   vec3 overcast = mix(vec3(.108,.134,.183),vec3(.523,.553,.57),exp(-h*3.4));
-  overcast += vec3(.097,.109,.113)*(direct-.84*cloud+.53*veil-.81*front+.67*alignment);
+  overcast += vec3(.149,.172,.199)*(direct-.79*cloud+.63*veil-.73*front+.94*alignment);
+  overcast += vec3(.31,.36,.42)*pow(alignment,12.)*(1.-.76*cloud);
+  overcast=max(vec3(.054,.073,.094),overcast);
   sky = mix(sky,overcast,smoothstep(-.03,1.,weather + .13*front*(1.-weather)*weather));
   sky = mix(sky,mix(noon,vec3(.502,.541,.57),weather),fog*.72);
   gl_FragColor=vec4(sky,1.);
@@ -289,7 +293,7 @@ function swallows(scene) {
 export function createSky(scene) {
   const uniforms = {
     weather:{value:0}, t:{value:0}, morning:{value:0},
-    sun:{value:new T.Vector3(.78,.39,-.49).normalize()},
+    sun:{value:sunAxis},
     transport:{value:null},rockNoise:{value:grainTexture()},
   }
   const ready = new T.TextureLoader().loadAsync('./sky.webp').then(map=>{
@@ -302,7 +306,7 @@ export function createSky(scene) {
   scene.add(ridges)
   const flock = swallows(scene)
   return {
-    ready,
+    ready,cloud:uniforms.transport,
     update(dt,{time,wet,ending}) {
       uniforms.weather.value=wet
       uniforms.t.value=time

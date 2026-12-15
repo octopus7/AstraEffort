@@ -47,7 +47,7 @@ def surfaces():
     return im
 texture=surfaces()
 mats={}
-for typ in ('timber','print','glow'):
+for typ in ('timber','print','glow','glass'):
     mat=bpy.data.materials.new(typ)
     mat.use_nodes=True
     mats[typ]=mat
@@ -67,6 +67,9 @@ for typ in ('timber','print','glow'):
     tree.links.new(src,shader.inputs['Base Color'])
     if typ=='glow':
         tree.links.new(src,shader.inputs['Emission Color']); shader.inputs['Emission Strength'].default_value=1.5
+    if typ=='glass':
+        shader.inputs['Roughness'].default_value=.16
+        shader.inputs['Metallic'].default_value=.36
 
 cells={};poses={};blocks=[]
 def cell(name,x=0,y=2,z=0,angle=0):
@@ -153,6 +156,12 @@ def lamp(x,h,z):
     for s in (-1,1):box(x+s*.071,h,z+.066,.014,.29,.015,METAL)
     box(x,h+.157,z,.12,.062,.12,COPPER)
 
+def pane(x,y,z,w,h,lit):
+    # A whole window shares a single perspective behind the mullions. Give
+    # the external face its own material and local coordinates in metres.
+    pts=[V((x+w*u,y+h*v,z)) for u,v in [(-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)]]
+    face(pts,0xa36f43 if lit else 0x364250,'glass',[(0,0),(w,0),(w,h),(0,h)])
+
 def sash(x,y,z,w,h,trim,shutters=False):
     # Dark inset, windowpanes, bright reflected upper sky, divided lights, sills.
     box(x,y,z,w+.22,h+.23,.085,DARK)
@@ -160,8 +169,12 @@ def sash(x,y,z,w,h,trim,shutters=False):
         box(x+s*(w/2+.046),y,z+.058,.102,h+.13,.075,trim)
         box(x,y+s*(h/2+.055),z+.066,w+.26,.11,.118,trim)
     box(x,y-h/2-.12,z+.095,w+.37,.074,.235,trim)
+    lit=False
     for a,col in ((-1,0x463a2d),(1,0x687780)):
-        box(x,y+a*h*.25,z+.052,w,h*.5,.035,col if rng.random()>.16 else 0xbe8952)
+        lamp=rng.random()<=.16
+        lit=lit or lamp
+        box(x,y+a*h*.25,z+.052,w,h*.5,.035,0xbe8952 if lamp else col)
+    pane(x,y,z+.072,w,h,lit)
     for s in (-.25,.25):box(x+w*s,y,z+.08,.034,h,.04,trim)
     box(x,y,z+.08,w,.049,.05,trim)
     if shutters:
@@ -178,6 +191,7 @@ def door(x,w,t):
     for s in [-1,1]:box(x+s*w*.44,1.285,.2,.118,2.27,.061,DARK)
     for h in (.23,1,2.32):box(x,h,.2,w-.1,.13,.061,DARK)
     box(x,1.7,.195,w*.78,1.03,.024,0x43494c)
+    pane(x,1.7,.21,w*.78,1.03,False)
     box(x,1.7,.217,w*.78,.044,.038,PINE);box(x,1.7,.217,.04,1,.038,PINE)
     rod((x+w*.34,1.09,.23),(x+w*.34,1.09,.32),.053,COPPER)
     box(x,.132,.33,w+.26,.09,.58,DARK)

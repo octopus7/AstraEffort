@@ -18,8 +18,7 @@ function sandstone(rand) {
     const cloud = noise(x/32,y/32,8)
     const crack = noise(x/8,y/8,32)
     const band = Math.cos(y*Math.PI/8+cloud*5+crack*1.8)
-    const grain = 169+cloud*32+crack*24+rand()*30+band*6-(band>.96?14:0)
-    bytes.set([grain,grain,grain-3,255],offset)
+    bytes.set([255*cloud,255*crack,255*rand(),127+126*band],offset)
   }
   const map = new THREE.DataTexture(bytes,n,n)
   map.wrapS = map.wrapT = THREE.RepeatWrapping
@@ -28,6 +27,61 @@ function sandstone(rand) {
   map.magFilter = THREE.LinearFilter
   map.needsUpdate = true
   return map
+}
+
+// The same mineral layers continue around the broken edges. Rain fills
+// small depressions first. River gravel stays dark even in dry weather.
+function rubble(map,clock){
+  const mat=new THREE.MeshStandardMaterial({vertexColors:true})
+  mat.customProgramCacheKey=()=>'bank stone'
+  mat.onBeforeCompile=s=>{
+    s.uniforms.sandGrain={value:map}
+    s.uniforms.outdoors=clock
+    s.vertexShader='varying vec3 strata,stoneAxis;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      strata=position;
+      stoneAxis=normal;
+    `)
+    s.fragmentShader=`
+      varying vec3 strata,stoneAxis;
+      uniform sampler2D sandGrain;
+      uniform vec4 outdoors;
+      vec4 mineral(vec3 p,vec3 w){
+        return texture2D(sandGrain,p.zy)*w.x+texture2D(sandGrain,p.xz)*w.y+texture2D(sandGrain,p.xy)*w.z;
+      }
+    `+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec3 axis=normalize(stoneAxis);
+      vec3 w=axis*axis;
+      w=w*w/max(.001,dot(w,w));
+      vec3 p=strata;
+      p.y+=.16*p.x+.11*p.z;
+      vec4 broad=mineral(p*.51,w);
+      vec4 grains=mineral(p*1.39+.031*broad.r,w);
+      vec4 dust=mineral(4.2*p,w);
+      float layers=.33*(broad.a-.5)+.12*(grains.a-.5);
+      float fissure=1.-smoothstep(.016,.081,abs(broad.r-.52+.22*(grains.g-.5)));
+      float mica=smoothstep(.78,.93,dust.b);
+      float erosion=.42*broad.r+.24*grains.r+.16*grains.g+.18*dust.g;
+      float wetRock=max(outdoors.y*(.91-.21*erosion),1.-smoothstep(.018,.28,strata.y+.067*(grains.r-.5)));
+      float patina=smoothstep(.51,.85,broad.g+.19*(grains.r-.48))*smoothstep(.12,.85,axis.y);
+      vec3 face=mix(diffuseColor.rgb,vec3(.14,.123,.067),patina*.53);
+      diffuseColor.rgb=face*max(.13,.17+1.27*erosion+layers-.36*fissure+.24*(dust.b-.5)+.22*mica);
+      diffuseColor.rgb*=1.-.45*wetRock;
+      float micro=.0064*(erosion+layers-.42*fissure)+.00063*(grains.b-.5)+.0004*dust.b;
+    `).replace('#include <roughnessmap_fragment>',`
+      float roughnessFactor=clamp(.86-.47*wetRock+.26*(grains.r-.41)-.19*mica,.235,.97);
+    `).replace('#include <normal_fragment_maps>',`
+      vec3 dpdx=dFdx(-vViewPosition),dpdy=dFdy(-vViewPosition);
+      vec3 plane=normalize(cross(dpdx,dpdy));
+      normal=normalize(mix(normal,plane,.28+.22*grains.r));
+      vec3 a=cross(dpdy,normal),b=cross(normal,dpdx);
+      float det=dot(dpdx,a);
+      vec3 slope=(a*dFdx(micro)+b*dFdy(micro))*sign(det)/max(.00000001,abs(det));
+      normal=normalize(normal-slope*inversesqrt(1.+dot(slope,slope)*2.2));
+    `)
+  }
+  return mat
 }
 
 // Several articulated twigs on each tuft. Dense silver tips grow in the sun,
@@ -80,35 +134,34 @@ function batch() {
       return points.length/3-1
     },
     tri(a,b,c) {faces.push(a,b,c)},
-    build(scene,name,map,cutout=false) {
+    build(scene,name,mat) {
       const geo = new THREE.BufferGeometry()
       geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3))
       geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3))
       geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2))
       geo.setIndex(faces)
       geo.computeVertexNormals()
-      const mat = new THREE.MeshLambertMaterial({
-        vertexColors:true, map, side:cutout?THREE.DoubleSide:THREE.FrontSide,
-        alphaTest:cutout ? .37 : 0, flatShading:!cutout
-      })
       const mesh = new THREE.Mesh(geo,mat)
       mesh.name = name
       mesh.receiveShadow = true
+      mesh.castShadow = !!mat.isMeshStandardMaterial
       scene.add(mesh)
     }
   }
 }
 
-export function addStones(scene) {
+export function addStones(scene,clock) {
   const rand = seeded(0xa835094)
+  const chip = seeded(39065)
   const tau = Math.PI*2
   const stones = batch(), bushes = batch()
   const sand = [0x998975,0x857364,0xaf906e,0x766558,0x988679,0xb5a186]
   const shale = [0x615750,0x736a5f,0x625e59,0x59534c,0x8a7c6f]
   const pick = arr => arr[Math.floor(rand()*arr.length)]
+  const budget = 86000
   let cost = 0
   function rock(x,z,r,damp,verge=false) {
-    if(cost>75600 || (!verge&&clear(x,z))) return
+    if(cost>budget || (!verge&&clear(x,z))) return
     const base = ground(x,z)-.25*r
     const sides = r>.42 ? 8 : r>.14 ? 5 : 4
     const tint = new THREE.Color(pick(damp?shale:sand))
@@ -116,7 +169,7 @@ export function addStones(scene) {
     const side = (.46+rand()*.51)*r
     const tilt = rand()*.41-.2
     const a = rand()*tau, u = Math.cos(a), v = Math.sin(a)
-    const bottom=[],top=[]
+    const bottom=[],top=[],belt=[]
     // Stratification aligns with the top edge of each fractured block.
     const vertex = (lx,h,lz,b) => stones.point(
       x+lx*u-lz*v,base+h+tilt*lx,z+lx*v+lz*u,tint,b,lx*.6+lz*.12,h*.6+lz*.29)
@@ -129,15 +182,22 @@ export function addStones(scene) {
         ? Math.min(-r*.2,ground(x+px*u-pz*v,z+px*v+pz*u)-base-tilt*px-.1)
         : -r*.2
       bottom.push(vertex(px,foot,pz,.27+rand()*.15))
-      if(sides>4) top.push(vertex(px*(.51+rand()*.43),rise*(.59+rand()*.4),pz*(.54+rand()*.33),.7+rand()*.31))
+      if(sides>4) {
+        const waist=1.+.17*(chip()-.5)
+        belt.push(vertex(px*waist,rise*(.31+chip()*.18),pz*waist,.475+.29*chip()))
+        const taper=damp?.74:1
+        top.push(vertex(px*(.51+rand()*.43)*taper,rise*(.59+rand()*.4),pz*(.54+rand()*.33)*taper,.7+rand()*.31))
+      }
     }
     for(let i=0;i<sides;i++) {
       const j=(i+1)%sides
       if(sides>4) {
-        stones.tri(bottom[i],top[i],bottom[j])
-        stones.tri(bottom[j],top[i],top[j])
+        stones.tri(bottom[i],belt[i],bottom[j])
+        stones.tri(bottom[j],belt[i],belt[j])
+        stones.tri(belt[i],top[i],belt[j])
+        stones.tri(belt[j],top[i],top[j])
         stones.tri(top[i],crown,top[j])
-        cost+=3
+        cost+=5
       } else {
         stones.tri(bottom[i],crown,bottom[j])
         cost++
@@ -145,7 +205,7 @@ export function addStones(scene) {
     }
   }
   function scrub(x,z,r) {
-    if(cost>75600 || clear(x,z) || road(x,z)<3.4 || Math.abs(z-river(x))<6.1) return
+    if(cost>budget || clear(x,z) || road(x,z)<3.4 || Math.abs(z-river(x))<6.1) return
     const y=ground(x,z)-r*.09
     const tone = new THREE.Color().setRGB(.68+rand()*.38,.71+rand()*.32,.62+rand()*.29)
     for(let i=0;i<10;i++) {
@@ -183,7 +243,7 @@ export function addStones(scene) {
       if(road(px,pz)>3.1) rock(px,pz,j===0 ? .15+rand()*.52 : .043+.19*rand()**3,reach<5)
     }
   }
-  for(let i=0;i<4200 && cost<75600;i++) {
+  for(let i=0;i<4200 && cost<budget;i++) {
     const x=rand()*160-80,z=rand()*390-205
     if(clear(x,z)) continue
     const d=road(x,z)
@@ -205,6 +265,8 @@ export function addStones(scene) {
     const z=yard?-178+rand()*14:98+rand()*79
     for(let j=0;j<7;j++)rock(x+rand()*.55,z+rand()*1.15,.027+rand()**2*.10,yard,true)
   }
-  stones.build(scene,'Scree and gravel',sandstone(rand))
-  bushes.build(scene,'Silver sage',sage(rand),true)
+  stones.build(scene,'Scree and gravel',rubble(sandstone(rand),clock))
+  bushes.build(scene,'Silver sage',new THREE.MeshLambertMaterial({
+    vertexColors:true,map:sage(rand),side:THREE.DoubleSide,alphaTest:.37,alphaToCoverage:true
+  }))
 }

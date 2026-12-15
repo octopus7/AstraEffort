@@ -14,7 +14,7 @@ const v = (x,y,z) => new T.Vector3(x,y,z)
 // Batch small details, including transformed normals, without creating a node per part.
 class Forge {
   constructor() {
-    this.v = []; this.n = []; this.c = []; this.i = []
+    this.v = []; this.n = []; this.c = []; this.i = []; this.alloy = []
   }
   add(g, at, size, color, rotation = new T.Quaternion()) {
     const m = new T.Matrix4().compose(at, rotation, size)
@@ -29,6 +29,8 @@ class Forge {
       // Accumulated soot in the underframe and subtle oxide variation.
       const stain = Math.min(1, .79 + .072*position.getY(i) + .074*Math.sin(4.6*pt.x + 23.56*pt.z + 3.83*pt.y))
       this.c.push(c.r*(.2+.8*stain),c.g*stain,c.b*stain)
+      const finish=color===brass||color===edge?1:color===iron||color===black?.61:color===enamel?.36:.085
+      this.alloy.push(finish,c.r>2?1:color===0xcf9351?.095:0)
     }
     for (let i=0;i<(g.index?.count ?? position.count);i++) this.i.push(off + (g.index ? g.index.getX(i) : i))
   }
@@ -38,8 +40,13 @@ class Forge {
     const dir = b.clone().sub(a)
     this.add(box,a.clone().lerp(b,.5),v(w,dir.length(),h),c,new T.Quaternion().setFromUnitVectors(Y,dir.normalize()))
   }
+  pipe(a,b,r,c) {
+    const dir=b.clone().sub(a)
+    this.add(cyl,a.clone().lerp(b,.5),v(r,dir.length(),r),c,new T.Quaternion().setFromUnitVectors(Y,dir.normalize()))
+  }
   cast(mat) {
     const g = new T.BufferGeometry()
+    g.setAttribute('finish',new T.Float32BufferAttribute(this.alloy,2))
     for (const [k,a] of [['position',this.v],['normal',this.n],['color',this.c]]) {
       g.setAttribute(k, new T.Float32BufferAttribute(a,3))
     }
@@ -158,6 +165,25 @@ function engine(mat) {
     for (let i=0;i<7;i++) f.drum(.854*s,2.31,-2.56-.77*i,.041,.205,brass,qX)
     f.drum(s*.997,.887,-3.46,.321,.958,iron,qZ)
     for (const z of [-3.95,-3]) f.drum(s*.997,.887,z,.339,.07,brass,qZ)
+    // Cylinder drains, a feed pipe with union nuts, and two rows of rivets.
+    const elbow=[v(s*1.114,1.135,-3.237),v(s*1.114,1.51,-3.237),
+      v(s*1.114,1.61,-3.334),v(s*1.114,1.61,-4.35),v(s*.961,1.61,-4.526),
+      v(s*.961,1.61,-6.914),v(s*.961,1.912,-7.21),v(s*.961,2.089,-7.21)]
+    for(let i=1;i<elbow.length;i++) f.pipe(elbow[i-1],elbow[i],.048,edge)
+    for(const z of [-3.519,-4.145,-5.516,-6.174,-6.74])
+      f.drum(s*(z< -4.4?.961:1.114),1.61,z,.065,.096,brass,qZ)
+    f.drum(s*1.169,.624,-3.358,.048,.193,edge)
+    f.drum(s*1.234,.564,-3.358,.054,.178,brass,qX)
+    for(let i=0;i<22;i++){
+      const z=-2.228-.225*i
+      f.drum(s*1.264,1.792,z,.021,.024,edge,qX)
+      const r=z< -3.68?.84:.858
+      f.drum(s*r*.882,2.26+r*.472,z,.022,.034,edge,qX)
+    }
+    for(let i=0;i<10;i++){
+      const a=tau*i/10
+      f.drum(s*.997+.284*Math.cos(a),.887+.284*Math.sin(a),-2.952,.025,.04,edge,qZ)
+    }
     f.box(.934*s,.71,-6,.2,.2,3.88,black)
     for (let k=0;k<9;k++) f.box(s*1.303,2.026,-9.762+k*.29,.036,1.098,.024,wine)
     for (const y of [1.6,2.589,2.728,3.769]) f.box(s*1.307,y,-8.59,.068,.044,2.608,brass)
@@ -232,8 +258,9 @@ function wagon(mat,tender) {
 // at its emission point, drifting overhead after the engine has passed.
 function exhaust() {
   const g = new T.BufferGeometry()
-  const count=80, p = new T.BufferAttribute(new Float32Array(count*12),3)
-  const uv=[], index=[], params = new T.BufferAttribute(new Float32Array(count*12),3)
+  const stack=70, jets=116, count=stack+jets
+  const p = new T.BufferAttribute(new Float32Array(count*12),3).setUsage(T.DynamicDrawUsage)
+  const uv=[], index=[], params = new T.BufferAttribute(new Float32Array(count*16),4).setUsage(T.DynamicDrawUsage)
   for (let i=0; i<count; i++) {
     const k=i*4
     uv.push(-1,-1,1,-1,1,1,-1,1)
@@ -243,30 +270,55 @@ function exhaust() {
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.setAttribute('life',params)
   g.setIndex(index)
+  // Filterable noise keeps the cost per fragment low when looking up the
+  // stack. Each emission has a fixed seed, even as it moves within the pool.
+  const field=new Uint8Array(128*128*4)
+  let seed=37559
+  for(let i=0;i<field.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    field[i]=seed>>>24
+  }
+  const noise=new T.DataTexture(field,128,128)
+  noise.wrapS=noise.wrapT=T.RepeatWrapping
+  noise.generateMipmaps=true
+  noise.minFilter=T.LinearMipmapLinearFilter
+  noise.magFilter=T.LinearFilter
+  noise.needsUpdate=true
+  const uniforms=T.UniformsUtils.clone(T.UniformsLib.fog)
+  uniforms.swirl={value:noise}
   const mat = new T.ShaderMaterial({
-    transparent:true, depthWrite:false, fog:true, uniforms:T.UniformsUtils.clone(T.UniformsLib.fog),
+    transparent:true, depthWrite:false, fog:true, uniforms,
     vertexShader:`
-      attribute vec3 life;
+      attribute vec4 life;
       varying vec2 q;
-      varying vec3 state;
+      varying vec4 state;
       #include <fog_pars_vertex>
       void main(){
         vec4 mvPosition = modelViewMatrix * vec4(position,1.);
         mvPosition.xy += uv * life.x;
         gl_Position = projectionMatrix * mvPosition;
-        q=uv; state=life;
+        float a=life.w*13.4+life.x*(life.w-.42);
+        q=mat2(cos(a),sin(a),-sin(a),cos(a))*uv;
+        state=life;
         #include <fog_vertex>
       }`,
     fragmentShader:`
       varying vec2 q;
-      varying vec3 state;
+      varying vec4 state;
+      uniform sampler2D swirl;
       #include <fog_pars_fragment>
       void main(){
-        vec2 uv=q*5. + state.x;
-        uv+=sin(uv.yx*1.97 + state.x)*.4;
-        float turbulence=.11*sin(uv.x)*cos(uv.y)+.05*sin(uv.x*2.3)*cos(uv.y*2.1);
-        float alpha=(1.-smoothstep(.07, 1., length(q)+turbulence))*state.y;
-        vec3 color = vec3(1.,.92,.81) * state.z * (1.+q.y*.43 + turbulence);
+        float r2=dot(q,q);
+        if(r2>1.)discard;
+        vec2 offset=state.w*vec2(.857,1.6)+state.x*vec2(.008,-.004);
+        vec2 p=q*.027;
+        vec2 billow=texture2D(swirl,p+offset).rg-.5;
+        p+=.006*billow;
+        float n=billow.r+.59*texture2D(swirl,2.34*p+offset).b+
+                .3*texture2D(swirl,5.56*p+offset).a+.16*texture2D(swirl,10.17*p+offset).r-.525;
+        float density=clamp(.78-1.05*r2+.46*n+.32*billow.g,0.,1.);
+        float alpha=state.y*density*(1.-smoothstep(.58,.96,r2));
+        vec3 color=vec3(1.,.957,.901)*state.z*(.88+.23*n+.42*r2);
         gl_FragColor = vec4(color,alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -277,17 +329,21 @@ function exhaust() {
   root.frustumCulled=false
   function update(t,railY) {
     for (let i=0;i<count;i++) {
-      const steam = i>=52, freq=steam?21:12
-      const n=Math.floor(t*freq)-(steam ? 79-i : 51-i)
-      const age=t-n/freq, z=-100+13*n/freq-(steam?3.4:2.86)
-      const side = steam ? (n%2 ? -1:1) : .3*Math.sin(n*3.45)
-      const x=30+(steam?side*(1.23+age):side+age*.86)
-      const y=railY(Math.min(260,Math.max(-300,z)))+(steam?.7+age*.69:4.59+age*2.11+Math.sin(n*4.8)*age*.52)
-      const r=steam?.215+age*.67:.49+age*(1.01+.22*Math.sin(n*1.37))
-      const a=steam?.56*(1-age*1.05):.75*Math.pow(Math.max(0,1-age*.23),1.54)
+      const steam=i>=stack, freq=steam?96:17
+      const n=Math.floor(t*freq)-(steam?count-1-i:stack-1-i)
+      const age=t-n/freq, z=-100+13*n/freq-(steam?3.358:2.86)
+      const side=n%2?-1:1, w=Math.sin(n*2.465), j=Math.cos(n*4.759)
+      const pulse=.5+.5*Math.cos(z/.779*2+side*1.57)
+      const fade=Math.max(0,1-age*freq/(steam?jets:stack))
+      const x=30+(steam?side*(1.261+age*(.903+.44*w)):.115*w+age*(.917+.284*j))
+      const h=steam?.548+age*(.691+.457*j):4.679+age*(3.83+w*.67)
+      const y=railY(Math.min(260,Math.max(-300,z)))+h
+      const r=steam?.258+age*(.947+.253*w):.634+age*(1.16+.28*j)
+      const a=steam?(.089+.191*pulse)*fade**2.1:(.83+.135*w)*fade**1.38
+      const light=steam?.974:.012+.019*pulse+.026*age
       for (let k=4*i;k<4*i+4;k++) {
-        p.setXYZ(k,x,y,z+age*(steam?5.25:1.52))
-        params.setXYZ(k,r,Math.max(0,a),steam?.88:.09+age*.08)
+        p.setXYZ(k,x,y,z+age*(steam?5.66+.63*w:4.86+.56*j))
+        params.setXYZW(k,r,a*Math.min(1,age*freq),light,.5+.5*Math.sin(n*153.131))
       }
     }
     p.needsUpdate=params.needsUpdate=true
@@ -297,6 +353,21 @@ function exhaust() {
 
 export function createTrain(scene,railY) {
   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.612,metalness:.29})
+  mat.onBeforeCompile=s=>{
+    s.vertexShader='attribute vec2 finish; varying vec2 vFinish; varying vec3 vRest;\n'+s.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvFinish=finish;vRest=position;')
+    s.fragmentShader='varying vec2 vFinish; varying vec3 vRest;\n'+s.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec2 here=vec2(vRest.z+vRest.x*.63,vRest.y);
+        float stain=sin(26.*here.x+1.2*sin(here.y*5.))+sin(41.*here.x+here.y*2.)+.7*sin(93.*here.x);
+        float streak=.065*stain+.081*sin(here.y*8.-sin(here.x*5.));
+        diffuseColor.rgb*=1.+streak*(.74-.52*vFinish.x);
+      `)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(roughness+.091-.41*vFinish.x+.14*streak,.184,.85);')
+      .replace('#include <metalnessmap_fragment>','float metalnessFactor=.83*vFinish.x;')
+      .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=diffuseColor.rgb*vFinish.y*2.18;')
+  }
   const train=new T.Group()
   train.name='C & W 39'
   scene.add(train)

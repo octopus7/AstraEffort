@@ -18,6 +18,17 @@ export async function openGame({w=1280,h=720,save,fixed=false,path='dist',init}=
  const address='http://127.0.0.1:'+server.httpServer.address().port+'/?measure'
  async function ready(){
   if(await page.locator('#enter').isVisible())await page.locator('#enter').click()
+  // Let GPU fences finish even when the test has paused the page clock.
+  // Advance a single display tick at a time and stop before gameplay.
+  if(fixed){
+   const deadline=Date.now()+30000
+   while(Date.now()<deadline){
+    await page.waitForTimeout(25)
+    if(await page.evaluate(()=>!!window.mercy))return
+    await page.clock.fastForward(16)
+   }
+   throw new Error('Timed out preparing a fixed-clock view')
+  }
   await page.waitForFunction(()=>window.mercy,null,{timeout:25000,polling:100})
  }
  const close=async()=>{await browser.close();await server.close()}

@@ -51,6 +51,8 @@ kbd{color:var(--bone);min-width:1.7em;font:600 12px/1.6 Georgia;display:inline-b
 .guide b{color:var(--brass);font-family:Georgia,"Malgun Gothic",serif}
 label{display:flex;justify-content:space-between;gap:22px;margin:12px 0}
 input{width:65%}
+select{width:65%;padding:.35em .6em;font:inherit;font-size:14px;color:var(--bone);background:#26231c;border:1px solid #ebcb8e88;cursor:pointer}
+select:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
 .actions{display:flex;gap:9px;margin:23px 0 13px}
 .sheet button{flex:1;font-weight:bold;padding:11px 20px;border:1px solid #ebcb8e88}
 .sheet button:first-child,#retry{color:var(--ink);background:var(--brass)}

@@ -8,7 +8,9 @@ sys.path.insert(0,str(ROOT/'art'))
 random.seed(1894)
 rng=random.uniform
 bpy.ops.wm.read_factory_settings(use_empty=True)
-verts=[]; colors=[]; skin=[]; faces=[]; groups={}; shaders=[]
+verts=[]; colors=[]; skin=[]; faces=[]; groups={}; surfaces=[]
+volumes=set()
+lock=False
 def lin(c):
     if type(c)!=str:return c
     h=c.lstrip('#')
@@ -18,10 +20,23 @@ def blenderpos(p):
     return x,-z,y
 def put(p,color,bone):
     p=V(p)
+    if color is coat:volumes.add(len(verts))
     verts.append(blenderpos(p))
     colors.append(lin(color(p) if callable(color) else color))
     w=bone(p) if callable(bone) else bone
     skin.append({w:1} if type(w)==str else w)
+    # A compact material ID independent of the actual coat/stripe colour.
+    # Separate the hair from the brass and tack even in the dark bay variant.
+    if color is coat or color in ('#e7dfd1','#6d6964'): kind=1
+    elif color=='#26150f':kind=9
+    elif lock: kind=2 if p.z<0 else 3
+    elif color in ('#bd8e4f','#b58848','#dfba78','#877057'):kind=4
+    elif type(w)==str and w.startswith('lid'):kind=5
+    elif color in ('#584c40','#302925'):kind=6
+    elif color in ('#c7ae83','#283639','#6c3027','#89332a','#b39a73') or getattr(color,'wool',False):kind=7
+    elif color in ('#53433d','#75675d','#1e1817'):kind=8
+    else:kind=0
+    surfaces.append(kind)
 def joint(name,pos,parent='body'):groups[name]=(pos,parent)
 joint('body',(0,1.2,0),None)
 joint('tag',(-.39,1.28,.56))
@@ -34,8 +49,12 @@ joint('ends',(0,.596,1.145),'swing')
 def hull(rows,color,bone,flip=False):
     base=len(verts)
     n=len(rows[0])
-    for row in rows:
-        for p in row:put(p,color,bone)
+    for j,row in enumerate(rows):
+        for p in row:
+            put(p,color,bone)
+            # The low bits identify rings on an individual guide lock.
+            # The runtime expands these into finer, bone-weighted strands.
+            if lock and n<=4:surfaces[-1]+=(j+1)/64
     for j in range(len(rows)-1):
         a=base+j*n
         for i in range(n):
@@ -93,16 +112,46 @@ def interp(rows,s=3):
             t=j/s
             out.append(tuple(b+.5*t*((c-a)+t*((2*a-5*b+4*c-d)+t*(3*(b-c)+d-a))) for a,b,c,d in zip(*xx[i-1:i+3])))
     return out+[rows[-1]]
+
+def strap(path,side,color,width,wrap=False):
+    # A rolled edge and two fine waxed linen seams follow the same curved
+    # leather blank. Transport its cross section around the cheek and nose.
+    points=[V(p) for p in interp(path,5)]
+    rings=[]
+    edge=[[],[]]
+    seams=[[],[]]
+    shape=circle(12,.425)
+    for i,p in enumerate(points):
+        axis=(points[min(len(points)-1,i+1)]-points[max(0,i-1)]).normalized()
+        if wrap:
+            n=axis.cross(V((0,1,0))).normalized()*side
+        else:
+            radial=V((side,0,-.044))
+            n=(radial-axis*axis.dot(radial)).normalized()
+        w=axis.cross(n)
+        height=.0064 if wrap else .0055
+        rings.append([p+n*(u*height)+w*(v*width) for u,v in shape])
+        for j,s in enumerate((-1,1)):
+            edge[j].append(p+w*(width*s)+n*.0021)
+            seams[j].append(p+w*(width*s*.728)+n*height)
+    hull(rings,color,'head')
+    for bevel,stitch in zip(edge,seams):
+        tube(bevel,.0017,'#673724','head',5)
+        for a,b in zip(stitch,stitch[1:]):
+            count=max(1,round((b-a).length/.0093))
+            for j in range(count):
+                tube([a.lerp(b,(j+.094)/count),a.lerp(b,(j+.82)/count)],.00079,'#c7ae83','head',4)
+
 def coat(p):
     x,y,z=p
     q=V((x,y*.95,z*.96))
-    light=.446+.204*noise.noise(q*4)+.087*noise.noise(q*17)+rng(-.022,.022)
+    light=.388+.218*noise.noise(q*4)+.061*noise.noise(q*17)+rng(-.011,.011)
     # Soot and iron grey along the dorsal stripe, liver and shoulders
     light*=1-.32*clamp(1-abs(x)*3)*clamp((y-1.33)*4)
     light*=1-.32*clamp(1-abs(x)*4)*clamp((z-.77)*5)
     light*=1-.21*clamp((-z-.62)*2)
     light*=.44+.56*clamp((y-.81)*1.6)
-    light*=1-.6*clamp((-z-1.3)*5)
+    light*=1-.72*clamp((-z-1.3)*5)
     # Softer winter coat on the rear legs
     light*=.38+.62*clamp((y-.35)*2.4)
     if y<.34+noise.noise(q*9)*.05 and (x>0)==(z<0):light=.64
@@ -120,45 +169,94 @@ loft(interp([(0,1.11,-.699,.119,.19),(0,1.259,-.665,.235,.275),
  (0,2.035,-1.139,.064,.083)],3),coat,lambda p:blend('body','neck',(p.y-1.14)*2.1+(-.64-p.z)*.86),axis='y',n=26)
 # Profile from upper skull to lips
 loft(interp([(0,2.035,-1.163,.035,.05),(0,2.008,-1.18,.088,.11),
- (0,1.948,-1.205,.125,.154),(0,1.877,-1.23,.134,.168),(0,1.812,-1.257,.123,.164),
- (0,1.746,-1.285,.117,.148),(0,1.672,-1.345,.096,.113),(0,1.584,-1.405,.084,.095),
- (0,1.518,-1.441,.088,.112),(0,1.458,-1.468,.083,.104),(0,1.427,-1.472,.051,.077)],
- 3),coat,'head',axis='y',n=24)
-loft([(0,1.493,-1.423,.093,.091),(0,1.457,-1.463,.088,.104),(0,1.43,-1.477,.078,.099),
- (0,1.408,-1.496,.063,.072),(0,1.398,-1.49,.041,.045)],'#53433d','head',axis='y')
-# Irregular white blaze
-tube([(0,1.958,-1.343),(.003,1.882,-1.394),(-.01,1.77,-1.424),(0,1.659,-1.474),(.003,1.524,-1.552)],
- [.008,.025,.014,.01,.021],'#e7dfd1','head')
+ (0,1.948,-1.205,.125,.154),(0,1.877,-1.23,.134,.168),(0,1.812,-1.251,.13,.168),
+ (0,1.766,-1.263,.121,.159),(0,1.705,-1.31,.102,.14),(0,1.663,-1.35,.093,.119),
+ (0,1.584,-1.405,.084,.095),(0,1.546,-1.427,.088,.106),(0,1.507,-1.446,.101,.117),
+ (0,1.473,-1.456,.096,.117),(0,1.455,-1.463,.087,.107),(0,1.438,-1.466,.085,.106),
+ (0,1.417,-1.468,.077,.091),(0,1.402,-1.461,.058,.068),(0,1.395,-1.46,.022,.02)],
+ 3),coat,'head',axis='y',n=36)
+# The white blaze is pigment in the hair, evaluated on the skull in bind space.
 for s,side in [(-1,'L'),(1,'R')]:
     joint('ear'+side,(s*.067,1.988,-1.13),'head')
     joint('grip'+side,(s*.10,1.975,-.4))
     joint('lid'+side,(s*.134,1.873,-1.3),'head')
     joint('nose'+side,(s*.08,1.505,-1.503),'head')
-    loft([(s*.061,1.965,-1.126,.036,.041),(s*.074,2.032,-1.129,.04,.047),(s*.098,2.093,-1.14,.035,.033),
-      (s*.119,2.154,-1.158,.014,.018),(s*.121,2.167,-1.17,.002,.004)],'#6d6964','ear'+side,axis='y',n=10)
-    loft([(s*.073,2.022,-1.167,.009,.014),(s*.089,2.064,-1.172,.026,.009),
-       (s*.114,2.143,-1.175,.004,.004)],'#4b3731','ear'+side,axis='y',n=8)
+    ear='ear'+side
+    def pinna(u,t):
+        x=.061+.062*t
+        y=1.97+.199*t
+        z=-1.129-.042*t*t
+        w=.037*(1.-t**3.14)+.007*sin(pi*t)+.001
+        h=.042*(1.-t**2.76)+.002
+        bowl=.034*max(0,-sin(u))**4*sin(pi*t)**1.56
+        return (s*(x+w*cos(u)),y,z+h*sin(u)+bowl)
+    hull([[pinna(tau*i/24,j/14) for i in range(24)] for j in range(15)],
+          '#6d6964',ear,flip=s>0)
+    inner=[]
+    for j in range(12):
+        t=.232+.681*j/11
+        width=.184+.92*sin(pi*j/11)**.62
+        row=[]
+        for k in range(16):
+            a=k*pi/8
+            x,y,z=pinna(1.5*pi+cos(a)*width,t)
+            row.append((x,y,z-.0017-.00084*sin(a)))
+        inner.append(row)
+    hull(inner,'#53433d',ear,flip=s>0)
+    for sign in [-1,1]:
+        tube([pinna(1.5*pi+sign*1.14,.205+.77*j/12) for j in range(13)],
+             [.0031*(1.-.67*j/12) for j in range(13)],'#6d6964',ear,6)
+        for j in range(32):
+            t=.232+.671*(j+.48*sin(j*3.2))/32
+            x,y,z=pinna(1.5*pi+sign*(.91+.15*sin(j*2)),t)
+            dx=-sign*s*(.011+.005*sin(j*2.15))*(1-t*t)
+            tube([(x,y,z-.002),(x+.56*dx,y+.005,z-.005),(x+dx,y+.012,z-.006)],
+                 [.00086,.00057,.00011],'#947b68',ear,3)
     # Jaw arch, orbital socket, wet eyelid, highlights
-    ell((s*.085,1.791,-1.212),(.052,.116,.103),coat,'head',14,9)
-    ell((s*.117,1.877,-1.301),(.026,.036,.047),'#6a6053','head',14,8)
-    ell((s*.134,1.875,-1.308),(.018,.021,.028),'#211a16','lid'+side)
-    ell((s*.146,1.877,-1.312),(.009,.014,.019),'#120c0b','lid'+side)
-    ell((s*.154,1.884,-1.318),(.002,.004,.005),'#ecd8bb','lid'+side,6,4)
-    tube([(s*.133,1.868,-1.35),(s*.145,1.89,-1.318),(s*.14,1.898,-1.3),(s*.124,1.89,-1.26)],
-         [.002,.005,.006,.002],hair,'lid'+side)
-    ell((s*.067,1.51,-1.504),(.034,.041,.056),'#75675d','nose'+side,10,7,(.28,0,0))
-    ell((s*.086,1.51,-1.521),(.017,.017,.033),'#1e1817','nose'+side,12,6,(.65,-s*.44,0))
-    tube([(s*.035,1.434,-1.57),(s*.074,1.439,-1.539),(s*.088,1.452,-1.476),(s*.086,1.48,-1.422)],.004,'#1a1414','head')
+    def eye(u,r=1.):
+        q=cos(u)
+        z=-1.302+.035*q*r
+        y=1.875+.007*q*r+sin(u)*(.020 if sin(u)>0 else .015)*(.81+.19*(1-abs(q)**2))*r
+        x=.121+.014*q*r+.0126*(1-r*r)-.002*q*q*r
+        return (s*x,y,z)
+    # Convex cornea bounded by the tear line, with an angled almond profile.
+    hull([[eye(i*tau/36,j/11) for i in range(36)] for j in range(1,13)],
+         '#26150f','lid'+side,flip=s<0)
+    tube([eye(i*tau/36) for i in range(37)],.00265,'#34211c','lid'+side,8)
+    for k,sign in enumerate([-1,1]):
+        path=[eye(sign*pi*i/16,1.133) for i in range(17)]
+        tube(path,[(.0031+.002*sin(i*pi/16))*(.75+.32*k) for i in range(17)],
+             '#5b4940','lid'+side,8)
+    for i in range(23):
+        q=i/22
+        x,y,z=eye(.24+q*2.43)
+        length=.013+.003*sin(2.45*i)
+        tube([(x,y,z),(x+s*.008,y+.003,z+.001),(x+s*length,y+.006,z+.006-.005*q)],
+            [.00081,.00053,.00012],hair,'lid'+side,3)
+    for i in range(19):
+        # Short curved sensory hairs around each side of the muzzle.
+        q=i/18
+        x=.027+.051*q
+        y=1.445+.009*cos(3.73*i)
+        z=-1.546+.072*q
+        tube([(s*x,y,z),(s*(x+.012),y-.007,z-.014),(s*(x+.017+.006*sin(i)),y-.017,z-.021-.01*cos(i))],
+             [.00078,.00056,.0001],'#947b68','head',3)
     # Bridle
-    path=[(s*.063,2.021,-1.065),(s*.121,1.938,-1.135),(s*.145,1.808,-1.21),(s*.118,1.726,-1.306),
-          (s*.091,1.623,-1.391),(s*.1,1.53,-1.445),(s*.092,1.458,-1.449)]
-    tube(path,.014,hide,'head',8)
-    tube([(x+s*.011,y,z) for x,y,z in path],.004,saddle,'head')
-    for x,y,z in path[1:4]:
-        ell((x+s*.011,y,z),(.007,.018,.017),brass,'head',9,5)
-    tube([(s*.12,1.944,-1.167),(s*.108,1.942,-1.298),(s*.053,1.934,-1.359),(0,1.929,-1.37)],.014,saddle,'head')
-    tube([(s*.096,1.552,-1.408),(s*.081,1.566,-1.49),(s*.045,1.586,-1.511),(0,1.596,-1.511)],.018,hide,'head')
-    tube([(s*.097,1.454+.031*u,-1.448+.031*v) for u,v in circle(14)+[(1,0)]],.005,brass,'head')
+    path=[(s*.063,2.021,-1.065),(s*.128,1.938,-1.135),(s*.149,1.808,-1.21),(s*.121,1.726,-1.306),
+          (s*.096,1.623,-1.391),(s*.11,1.53,-1.445),(s*.097,1.479,-1.449)]
+    strap(path,s,hide,.0147)
+    strap([(s*.134,1.941,-1.139),(s*.129,1.943,-1.218),(s*.109,1.942,-1.298),
+           (s*.053,1.934,-1.359),(0,1.929,-1.37)],s,saddle,.016,True)
+    strap([(s*.104,1.566,-1.415),(s*.072,1.572,-1.475),(s*.044,1.582,-1.493),
+           (0,1.586,-1.504)],s,hide,.0178,True)
+    for j,(x,y,z) in enumerate(path[1:4]):
+        radius=.022 if not j else .013
+        ell((x+s*.007,y,z),(.0054,radius,radius),brass,'head',16,5)
+        tube([(x+s*.012,y+radius*.77*u,z+radius*.77*v) for u,v in circle(20)+[(1,0)]],
+             .0013,'#dfba78','head',5)
+        ell((x+s*.0118,y,z),(.0034,radius*.5,radius*.5),'#4c291b','head',10,5)
+        ell((x+s*.0149,y,z),(.0019,.0038,.0038),brass,'head',9,4)
+    tube([(s*.097,1.454+.031*u,-1.448+.031*v) for u,v in circle(24)+[(1,0)]],.0047,brass,'head',8)
     # The rein lengths can follow the bit and hands independently when drinking.
     tube(interp([(s*.098,1.454,-1.448),(s*.169,1.511,-1.339),(s*.242,1.6,-1.121),(s*.271,1.702,-.931),
           (s*.260,1.803,-.757),(s*.177,1.922,-.49),(s*.10,1.975,-.40)]),.009,hide,
@@ -189,8 +287,8 @@ for s,side in [(-1,'L'),(1,'R')]:
           (.576,-.599,.049,.056),(.52,-.60,.054,.062),(.478,-.596,.048,.059),(.397,-.589,.034,.047),
           (.287,-.583,.034,.042),(.225,-.58,.037,.045),(.178,-.581,.047,.053),(.135,-.612,.043,.049),(.077,-.655,.054,.061)
         ] if fore else [
-          (1.587,.629,.058,.083),(1.529,.676,.126,.174),(1.417,.686,.167,.247),
-          (1.285,.683,.173,.31),(1.153,.653,.173,.302),(1.033,.608,.163,.285),
+          (1.525,.618,.041,.079),(1.469,.64,.087,.134),(1.402,.65,.129,.219),
+          (1.285,.653,.17,.291),(1.153,.637,.173,.295),(1.033,.608,.163,.285),
           (.935,.574,.137,.237),(.862,.557,.117,.18),(.772,.602,.097,.143),
           (.674,.663,.071,.114),(.595,.715,.054,.09),(.531,.72,.055,.075),(.469,.705,.043,.057),
           (.323,.681,.038,.048),(.254,.672,.037,.044),(.189,.672,.047,.056),(.142,.643,.04,.05),(.077,.606,.055,.063)
@@ -201,6 +299,7 @@ for s,side in [(-1,'L'),(1,'R')]:
           (x,.017,hoofz-.026,.067,.081),(x,.009,hoofz-.026,.067,.081)],'#584c40',chain[-1],14,'y',.84)
         loft([(x,.018,hoofz-.026,.068,.082),(x,.002,hoofz-.026,.065,.081)],'#302925',chain[-1],14,'y',.83)
 # The locks follow the raised crest, flow over each shoulder and taper to wisps.
+lock=True
 def manebind(p):
     return blend('body','neck',(p.y-1.14)*2.1+(-.64-p.z)*.86)
 for j in range(6):
@@ -210,22 +309,25 @@ loft(interp([(0,2,-1.122,.028,.03),(0,1.99,-.998,.056,.066),
    (0,1.928,-.821,.061,.083),(0,1.817,-.698,.071,.079),
    (0,1.677,-.562,.061,.066),(0,1.569,-.449,.023,.025)],4),
    '#292220',manebind,n=10)
-for i in range(195):
+for i in range(310):
     a=rng(.006,.99)
     s=(-1,1)[i%2]
     z=-1.09+.62*a
     y=2.024-.411*a**1.77
-    x=.079+.065*a
-    l=rng(.135,.307)
-    spread=rng(-.017,.022)
-    path=[(0,y-.054,z),(s*.039,y+.024,z+.03),(s*x,y+.018,z+.06),
-          (s*(x+.046),y-l*.37,z+.09+spread),(s*(x+.069),y-l*.81,z+.106+spread),(s*(x+.073+spread),y-l,z+.122+spread)]
-    w=rng(.003,.014)
-    c=rng(.012,.06)
+    x=.067+.084*a
+    l=(.227+.048*sin(36*a)+rng(-.069,.091))*(1.136 if s<0 else .89)
+    spread=rng(-.042,.046)
+    bend=.021*sin(a*49)+spread
+    path=[(0,y-.054,z),(s*.036,y+.027,z+.017),(s*x,y+.013,z+.048),
+          (s*(x+.047+.27*bend),y-l*.37,z+.088+bend),
+          (s*(x+.067+.49*bend),y-l*.73,z+.134+spread+.021*cos(37*a)),
+          (s*(x+.084+.66*spread),y-l,z+.177+.82*bend+.018*sin(24*a))]
+    w=rng(.004,.0107) if i<170 else rng(.001,.0034)
+    c=rng(.011,.046)
     def maneweight(p):
         if a>.8:return manebind(p)
         return blend('neck','crest'+str(int(a*7.5)),(y-p.y)*10+.1)
-    tube(interp(path,2),[w*.7,w*.9,w,w,w,w*.95,w*.8,w*.68,w*.55,w*.4,.0005],(c*1.19,c*.942,c*.782),maneweight,4)
+    tube(interp(path,2),[w*.7,w*.9,w,w,w,w*.92,w*.78,w*.61,w*.38,w*.21,.00012],(c*1.19,c*.942,c*.782),maneweight,4 if i<170 else 3)
 for i in range(27):
     s=rng(-1,1)
     path=[(s*.043,2.01,-1.147),(s*.052,2.04,-1.222),(s*.055,2,-1.326),(s*.078,1.946,-1.369),(s*.09,rng(1.80,1.929),-1.406)]
@@ -240,18 +342,18 @@ loft(interp([(0,1.498,.914,.042,.046),(0,1.441,.984,.061,.071),
    (0,1.327,1.042,.07,.063),(.014,1.10,1.086,.084,.064),(.03,.872,1.118,.071,.059),
    (.012,.69,1.12,.063,.051),(-.016,.46,1.10,.042,.03),(-.017,.322,1.137,.002,.002)],3),
    '#292421',tailbind,12,axis='y')
-for i in range(137):
+for i in range(195):
     phi=i*2.39996
-    r=rng(.75,1.22)
+    r=rng(.75,1.22) if i<119 else rng(1.05,1.33)
     x=r*cos(phi)
     z=r*sin(phi)
     l=rng(.204,.526)
     if i%5==0:l=rng(.38,.95)
-    weight=rng(.004,.015)
+    weight=rng(.0036,.009) if i<119 else rng(.001,.0025)
     phase=rng(0,tau)
     offset=rng(-.044,.044)
-    pts=[(x*.032,1.484+.028*z,.872),
-        (x*.047,1.482+.044*z,.97+.008*z),(x*.061,1.431+.041*z,1.014+.026*z)]
+    pts=[(x*.028,1.516+.023*z,.84),
+        (x*.046,1.472+.038*z,.951+.009*z),(x*.061,1.428+.043*z,1.014+.026*z)]
     radii=[weight*.6,weight*.95,weight]
     for j in range(15):
         f=j/14
@@ -262,15 +364,28 @@ for i in range(137):
         pts.append((px,y,pz))
         radii.append(weight*(1.26-.2*wave)*(1-.98*f**3))
     c=rng(.014,.06)
-    tube(pts,radii,(c*1.14,c*.937,c*.782),tailbind,4)
+    # Interpolate the bend at the dock so the long silhouette stays soft.
+    first=interp(pts[:5],3)[:-1]
+    tube(first+pts[4:],[weight*min(1.,.56+.081*k) for k in range(len(first))]+radii[4:],
+         (c*1.14,c*.937,c*.782),tailbind,4 if i<119 else 3)
+lock=False
 import horse_tack
 horse_tack.build(ell,tube,loft,box)
+from equine import fuse_coat
+fuse_coat(verts,faces,colors,skin,surfaces,volumes,coat)
 # Build mesh, skin, rig and save the editable object
 me=bpy.data.meshes.new('Clove')
 me.from_pydata(verts,[],faces)
 me.validate()
 me.update()
 for poly in me.polygons:poly.use_smooth=True
+from bounce import cavity
+# Bake occlusion from the saddle, tack and mane onto the moving shell.
+ambient=cavity(me,{i for i,k in enumerate(surfaces) if k==1},.139,22)
+uv=me.uv_layers.new(name='Groom')
+for l in me.loops:
+    i=l.vertex_index
+    uv.data[l.index].uv=(surfaces[i]/16,1-ambient[i])
 attr=me.color_attributes.new(name='Color',type='BYTE_COLOR',domain='POINT')
 for a,cc in zip(attr.data,colors):a.color=(*cc,1.)
 mat=bpy.data.materials.new('Clove')
@@ -305,6 +420,5 @@ for idx,w in enumerate(skin):
 print('Vertices',len(verts),'faces',len(faces))
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'source-art/horse.blend'),compress=True)
-bpy.ops.export_scene.gltf(filepath=str(ROOT/'public/models/horse.glb'),export_format='GLB',export_animations=False,
- export_yup=True,export_skins=True,export_vertex_color='ACTIVE',export_materials='EXPORT')
-
+from packed import export_actor
+export_actor(ROOT,'horse')

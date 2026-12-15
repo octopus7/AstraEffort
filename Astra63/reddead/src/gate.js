@@ -18,6 +18,7 @@ start.onclick=async()=>{
    gate.hidden=true
  }catch(e){
    console.error(e)
+   gate.classList.remove('present')
    failed=true;start.disabled=false
    gate.removeAttribute('aria-busy')
    label.textContent='다시 시도'

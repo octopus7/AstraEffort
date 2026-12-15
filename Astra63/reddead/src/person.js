@@ -1,8 +1,11 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 
-let source, pending, cloth
+import {dress} from './fibers.js'
+
+let source, pending
 const outfits = new Map()
 const sin=Math.sin, cos=Math.cos, smooth=THREE.MathUtils.damp
 const unit = x => Math.min(1,Math.max(0,x))
@@ -37,26 +40,8 @@ const cast = {
 const appearances = {}
 let people = 0
 
-// Tiled linen slubs. Vertex colors carry leather, soil, skin and faded cloth.
-function weave() {
-  const n=128, pixels=new Uint8Array(n*n*4)
-  let seed=1894
-  function rng(){ seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296 }
-  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-    const v=208+36*rng()+6*((i+j)%2)+7*sin(i/8*Math.PI)
-    pixels.set([v,v,v,255],(j*n+i)*4)
-  }
-  const t=new THREE.DataTexture(pixels,n,n)
-  t.wrapT=t.wrapS=THREE.RepeatWrapping
-  t.generateMipmaps=true
-  t.magFilter=THREE.LinearFilter
-  t.minFilter=THREE.LinearMipmapLinearFilter
-  t.needsUpdate=true
-  return t
-}
 export function loadPerson(){
-  return pending??=new GLTFLoader().loadAsync('./models/person.glb').then(({scene})=>{
-    cloth=weave()
+  return pending??=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/person.glb').then(({scene})=>{
     source=scene
   })
 }
@@ -91,14 +76,16 @@ function outfit(mesh,role,look,key,male){
     if(area)tint.multiply(dyeValues[area===5 ? 1 : area-1])
     if(area===1 && role!=='nell'){
       const cap=role==='printer'
-      const brim = 1 + (cap?-.61:(role==='stable'?.28:longSkirt?.35:role==='merchant'?-.46:-.08))*unit((Math.hypot(x,z+.018)-.118)/.08)
+      const radius=Math.hypot(x,(z+.018)/1.13)
+      const brim=cap?1-.81*unit((radius-.107)/Math.max(radius,.001)):
+        1+(role==='stable'?.28:longSkirt?.35:role==='merchant'?-.37:-.08)*unit((radius-.118)/.08)
       x*=brim
       z=(z+.018)*brim-.018
-      if(role==='printer'||longSkirt)y=1.65+(y-1.65)*.9
+      if(role==='printer'||longSkirt)y=1.65+(y-1.65)*(cap?.81:.9)
       if(cap){
         // Visor on the printmaker's narrow work cap.
-        z-=.045*unit((-z-.126)/.048)
-        y-=.015*unit((1.706-y)/.052)
+        z-=.057*unit((-z-.08)/.061)*unit((radius-.106)/.082)
+        y-=.012*unit((1.706-y)/.052)
       }
       if(role==='merchant'&&male)y=1.65+(y-1.65)*1.28
       if(longSkirt)y-=.12*Math.abs(x)
@@ -137,9 +124,9 @@ function outfit(mesh,role,look,key,male){
     if(male&&y>1.485&&area===0){
       x*=1.045
       if(role==='stable') tint.multiplyScalar(.60)
-      if(role==='printer')x*=.96
+      if(role==='printer')x*=1+.065*unit((1.554-y)/.055)
       if(role==='sheriff'&&tint.r<.11)tint.lerp(gray,.43)
-      if(role==='printer'&&tint.r>.12)tint.multiplyScalar(1.16)
+      if(role==='printer'&&tint.r>.12)tint.multiplyScalar(.94)
     }
     if(role==='stable'&&area===2&&Math.abs(x)>.187)tint.lerp(worn,.42)
     if(role==='printer'&&area===2&&Math.abs(x)>.192&&y>1.12)tint.lerp(worn,.21)
@@ -155,17 +142,13 @@ function outfit(mesh,role,look,key,male){
     if(area===0&&y>1.6&&y<1.646)tint.multiplyScalar(1-(y-1.60)*5.2)
     c.setXYZ(i,Math.min(1,tint.r),Math.min(1,tint.g),Math.min(1,tint.b))
     p.setXYZ(i,x,y,z)
-    uv.setXY(i,(x+.66*z)*4,(y+.33*z)*4)
   }
   // Render the creased, printed sheet separately only when in use.
   const kept=[]
   for(let i=0;i<g.index.count;i+=3)if(joint.getX(g.index.getX(i))!==folded)
     kept.push(g.index.getX(i),g.index.getX(i+1),g.index.getX(i+2))
   g.setIndex(kept)
-  const material=mesh.material.clone()
-  material.map=cloth
-  material.side=THREE.DoubleSide
-  material.forceSinglePass=true
+  const material=dress(mesh.material,false,male)
   const o={geometry:g,material}
   outfits.set(key,o)
   return o
@@ -279,7 +262,10 @@ export function makePerson(role='nell'){
   const scale=look?.[5]??({sheriff:1.076,stable:1.026})[role]??1
   const breadth=look?.[4]??({sheriff:1.193,stable:1.14,printer:.975})[role]??1
   avatar.scale.set(breadth,scale,scale)
-  if(role!=='nell')B.Bag.scale.setScalar(.0001)
+  if(role!=='nell'){
+    B.Bag.scale.setScalar(.0001)
+    B.Sling.scale.setScalar(.0001)
+  }
   if(role!=='sheriff')B.Badge.scale.setScalar(.0001)
   if(male)B.Braid.scale.setScalar(.0001)
   else B.Beard.scale.setScalar(.0001)
@@ -323,8 +309,9 @@ export function makePerson(role='nell'){
     const cadence=hoofPhase!=null?hoofPhase*2*Math.PI:stride
     const ripple=sin(t*2.13), nod=sin(cadence-.56)
     const step=motion*sin(stride), lift=motion*(1+cos(2*stride))*.5
-    mat.color.setScalar(1-wet*.13)
-    mat.roughness=.79-wet*.4
+    mat.userData.rainOnCoat.value=wet
+    const eyelid=Math.abs((t+.21*sin(t*.93))%4.43-2.13)
+    mat.userData.blink.value=1-THREE.MathUtils.smoothstep(eyelid,.015,.109)
     B.Hips.position.y=mounted?.112+.023*(1+nod)*riding:.932-motion*(.022+.062*run)+lift*(.025+.026*run)
     if(mountLift!=null)B.Hips.position.y=.932-.82*mountLift
     B.Hips.position.x=mounted?-.034*steer*(.4+riding):.022*motion*cos(stride)+.032*shift

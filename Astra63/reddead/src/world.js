@@ -7,9 +7,13 @@ import {topics,dir,distance,angle} from './game.js'
 import {createBridge} from './bridge.js'
 import {createValley} from './valley.js'
 import {createSky} from './sky.js'
+import {daylight} from './daylight.js'
+import {cinema} from './cinema.js'
+import {reflection} from './reflection.js'
 import {createFlora} from './flora.js'
 const {sin,cos,abs,hypot,min,max,PI}=Math
 const v=new T.Vector3(),look=new T.Vector3()
+const portrait=k=>['proof','stable','law','witness'].includes(k)
 function actor(scene,m){scene.add(m.root);return m}
 function place(m,x,z,yaw,y=floorY(x,z)){
  m.root.position.set(x,y,z);m.root.rotation.y=-yaw
@@ -23,7 +27,9 @@ function cast(scene,camera){
  return (dt,s,ui)=>{
   const {horseX:x,horseZ:z,horseYaw:a,time,wet,mounted,ending}=s
   const high=floorY(x,z)
-  horse.root.visible=nell.root.visible=!ui.photo
+  // Keep the foreground clear when cutting to a conversation. At short
+  // distances the mare's nose can otherwise obscure the speaker and page.
+  horse.root.visible=nell.root.visible=!ui.photo&&!portrait(ui.talk)
   place(horse,x,z,a,high)
   const near=abs(z)<9&&high<.98
   horse.update(dt,{...s,speed:mounted?s.speed:s.call?5:0,drink:near&&abs(s.speed)<.12,tag:ending!=='law',ear:time>5&&time<12,
@@ -95,8 +101,9 @@ function cast(scene,camera){
    const opts={time:time+i,wet,mounted:true,speed:s.speed}
    person.update(dt,opts);mare.update(dt,opts)
   }
-  effects(dt,s,citizens,pack,nell)
-  return {stridePhase:horse.root.userData.stride,pursuer: [pack[1].mare.root.position.x,pack[1].mare.root.position.z]}
+  const impacts=effects(dt,s,citizens,pack,nell)
+  return {impacts,muzzle:horse.root.visible?horse.muzzle:null,
+    stridePhase:horse.root.userData.stride,pursuer: [pack[1].mare.root.position.x,pack[1].mare.root.position.z]}
  }
 }
 export async function createWorld(canvas){
@@ -105,38 +112,70 @@ export async function createWorld(canvas){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
  const gl=renderer.getContext(),dbg=gl.getExtension('WEBGL_debug_renderer_info')
  const gpu=dbg?gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL):'unknown'
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(55,1,.05,1800)
- function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
- renderer.setPixelRatio(min(devicePixelRatio,1.5,1920/innerWidth));renderer.setSize(innerWidth,innerHeight,false)}
- addEventListener('resize',resize);resize()
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(55,1,.095,1800)
  const assets=Promise.all([loadHorse(),loadPerson()])
  scene.background=new T.Color(0xffdfb9);scene.fog=new T.FogExp2(0xffdfb9,.0034)
- const hemi=new T.HemisphereLight(0xfff5ee,0xb89984,1.65), sun=new T.DirectionalLight(0xffdfaa,3.25)
- sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
- Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:185})
- sun.shadow.normalBias=.027;sun.shadow.bias=-.00015;sun.shadow.camera.updateProjectionMatrix()
- scene.add(hemi,sun,sun.target)
- const sky=createSky(scene),valley=createValley(scene),flora=createFlora(scene),bridge=createBridge(scene)
+ const mirror=reflection(renderer)
+ const sky=createSky(scene),flora=createFlora(scene),valley=createValley(scene,{...mirror.uniforms,...flora.uniforms}),bridge=createBridge(scene)
  const blocks=flora.blocks.concat(bridge.blocks.map(([a,b,c,d,h])=>[a,c,b,d,h]))
  await Promise.all([sky.ready,assets])
  const actors=cast(scene,camera)
- let town, yaw=1.02,pitch=.13,hold=0,zoom=1
- function preload(){return import('./town.js').then(({createTown})=>createTown(scene)).then(o=>{town=o;blocks.push(...o.blocks)})}
- const daylight=new T.Color(0xffdfb9),drizzle=new T.Color(0x84969d)
+ const light=daylight(scene,renderer,sky.cloud)
+ light.illuminate(scene)
+ const lens=cinema(renderer,camera,light)
+ const groom=scene.getObjectByName('Clove guard hairs')
+ const mareHead=groom.parent.skeleton.getBoneByName('head')
+ const coat=groom.geometry
+ lens.stats.coat=coat.userData
+ const modes=['light','balanced','high']
+ let quality=modes.indexOf(localStorage.getItem('mc-quality'))
+ if(quality<0)quality=/SwiftShader|llvmpipe/i.test(gpu)?0:2
+ if(!light.hdr)quality=0
+ function resize(){
+   camera.aspect=innerWidth/innerHeight
+   camera.updateProjectionMatrix()
+   const cap=[1440,1920,2560][quality]
+   renderer.setPixelRatio(min(devicePixelRatio,1.75,cap/innerWidth,Math.sqrt((cap*cap*.625)/(innerHeight*innerWidth))))
+   renderer.setSize(innerWidth,innerHeight,false)
+   groom.visible=quality>0
+   coat.setDrawRange(0,quality===2?coat.index.count:coat.userData.longIndices)
+   lens.resize(quality)
+ }
+ addEventListener('resize',resize);resize()
+ let town, yaw=1.02,pitch=.13,hold=0,zoom=1,inspection=null
+ async function preload(note){
+   // Start linking the landscape and cast together. Asking for their first
+   // uniforms one draw at a time would serialize shader compilation.
+   const shops=import('./town.js').then(({createTown})=>createTown(scene,mirror.glass))
+   lens.prepare(scene)
+   town=await shops
+   blocks.push(...town.blocks);light.illuminate(scene);mirror.include(scene)
+   note('빛과 그림자를 준비합니다')
+   lens.prepare(scene)
+ }
+ async function present(){
+   // First submit the HDR frame, then allow the compositor to present the
+   // canvas, compass and HUD together before starting the simulation.
+   const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+   gl.flush()
+   try{
+     for(let i=0;i<120;i++){
+       await new Promise(resolve=>requestAnimationFrame(resolve))
+       if(i>=4&&(!fence||gl.clientWaitSync(fence,0,0)!==gl.TIMEOUT_EXPIRED))break
+     }
+   }finally{if(fence)gl.deleteSync(fence)}
+ }
  function draw(dt,s,ui){
   const {wet,time}=s,x=ui.climb?mix(ui.climb.x,s.horseX,ui.climb.lift):s.x,z=ui.climb?mix(ui.climb.z,s.horseZ,ui.climb.lift):s.z,y=floorY(x,z),gallop=clamp(abs(s.speed)/12)
   const seatHeight=ui.climb?ui.climb.lift:Number(s.mounted)
   const anchor=1.28+.64*seatHeight
-  sun.position.set(x+78,39,z-49);sun.target.position.set(x,0,z)
-  renderer.toneMappingExposure=1+.26*wet
-  sun.intensity=3.25-2.71*wet
-  sun.color.setHex(0xffdfaa).lerp(drizzle,wet*.8)
-  hemi.intensity=1.65+.18*wet;hemi.color.setHex(0xfff5ee).lerp(drizzle,wet*.75)
-  hemi.groundColor.setHex(0xb89984).lerp(drizzle,wet*.58)
-  scene.fog.color.copy(daylight).lerp(drizzle,wet);scene.fog.density=.0034+wet*.0029
-  sky.update(dt,s);valley(dt,s);flora.update(dt,s);bridge.update(dt,s);town?.update(dt,s)
+  light.update(x,y,z,s)
+  sky.update(dt,s);flora.update(dt,s,quality);bridge.update(dt,s);town?.update(dt,s)
   const sound=actors(dt,s,ui)
+  valley(dt,s,sound)
+  lens.stats.muzzle=sound.muzzle?.toArray()
   const moving=abs(s.speed)>.18||abs(s.turn)>.1
+  if(moving||ui.climb||ui.talk||ui.photo||s.call||s.phase==='chase')inspection=null
   hold-=dt
   if(hold<=0&&moving){
     yaw+=angle(yaw,s.yaw)*(1-Math.exp(-dt*6))
@@ -146,11 +185,30 @@ export async function createWorld(canvas){
   const f=3.3+1.5*seatHeight
   const focus=ui.talk&&topics[ui.talk]
   if(focus){a=dir(s,focus)+.42;b=.31}
-  const right=focus?1.03:.84
+  const close=focus?0:1-smooth(.397,.68,zoom)
+  const right=focus?1.03:.84-.56*close
+  if(inspection){a=inspection.yaw;b=inspection.pitch}
   const fx=sin(a),fz=-cos(a),rx=-fz,rz=fx
-  const d=focus?f*.77:(f+1.8*gallop)*zoom
-  const base=y+anchor
+  let d=focus?f*.77:(f+1.8*gallop)*zoom
+  let base=y+anchor+close*(.119+.204*seatHeight)
   v.set(x+rx*right,base,z+rz*right)
+  if(inspection){
+    // Follow the animated poll, including the dip to the creek. Orbiting
+    // behind the saddle moves the subject from the muzzle to the croup.
+    mareHead.getWorldPosition(v)
+    const rear=smooth(-.095,.806,cos(a-s.horseYaw))
+    const offset=.084+rear*.48
+    v.x=mix(v.x+sin(s.horseYaw)*.073,s.horseX-sin(s.horseYaw)*.65,rear)
+    v.z=mix(v.z-cos(s.horseYaw)*.073,s.horseZ+cos(s.horseYaw)*.65,rear)
+    base=v.y=mix(v.y-.163,floorY(s.horseX,s.horseZ)+1.253,rear)
+    d=inspection.distance+offset
+    // Include the rider's hat in the initial portrait. Zooming towards the
+    // eye keeps the poll fixed, even when the horse dips down to drink.
+    const together=(1.-rear)*smooth(1.34,1.68,inspection.distance)*seatHeight
+    base+=.119*together
+    v.y=base
+    d+=.287*together
+  }
   let range=d
   for(let r=.32;r<=d;r+=.22){
     const u=v.x-fx*r,w=v.z-fz*r
@@ -162,24 +220,53 @@ export async function createWorld(canvas){
   camera.position.set(cx,cy,cz)
   look.set(v.x,base,v.z)
   camera.lookAt(look)
-  camera.fov=54+gallop*7
-  if(focus&&['proof','stable','law','witness'].includes(ui.talk)){
+  camera.fov=inspection?38:54+gallop*7-9*close
+  let focusDistance=camera.position.distanceTo(look)
+  if(focus&&portrait(ui.talk)){
     const [nx,nz]=focus
     const facing=dir(s,focus)
     const ax=Math.sin(facing),az=-Math.cos(facing)
     const range=clamp(distance(s,focus)-.65,1.48,2.46)
     const h=floorY(nx,nz)
     camera.position.set(nx-ax*range-az*.36,h+1.54,nz-az*range+ax*.36)
-    camera.lookAt(nx,h+1.13,nz)
+    look.set(nx,h+1.13,nz)
+    camera.lookAt(look)
+    focusDistance=camera.position.distanceTo(look)-.15
     camera.fov=42
   }
   camera.updateProjectionMatrix()
-  renderer.render(scene,camera)
+  lens.stats.planar=!!town&&!!light.far.map&&mirror.paint(scene,camera,s,quality)
+  lens.stats.shopReflection=mirror.glass.shopSide.value.y
+  const aperture=portrait(ui.talk)?1:inspection?.7:.48*close
+  lens.render(scene,s,focusDistance,aperture,ui.photo)
   return {...sound,yaw:a}
  }
- return {draw,preload,blocks,gpu,camera,renderer,
-  orbit(dx,dy){yaw+=dx;pitch=clamp(pitch+dy,-.2,1.07);hold=1.12},
-  zoom(d){zoom=clamp(zoom+d,.68,1.6)},
-  reset(a,b=.18){yaw=a;pitch=b;hold=0;zoom=1},
-  info(){return {yaw,pitch,zoom,camera:camera.position.toArray(),fov:camera.fov,triangles:renderer.info.render.triangles,draws:renderer.info.render.calls}}}
+ return {draw,preload,present,blocks,gpu,camera,renderer,
+  get quality(){return modes[quality]},canHDR:light.hdr,
+  setQuality(mode){
+    const idx=modes.indexOf(mode)
+    if(idx<0||idx===quality||!light.hdr)return
+    quality=idx;localStorage.setItem('mc-quality',mode);resize()
+  },
+  get inspecting(){return !!inspection},
+  inspect(s){
+    if(inspection){inspection=null;return true}
+    if(s.phase==='chase'||s.call||abs(s.speed)>.18||abs(s.turn)>.1||hypot(s.horseX-s.x,s.horseZ-s.z)>3.8)return false
+    inspection={yaw:s.horseYaw-2.17,pitch:.053,distance:1.68}
+    return true
+  },
+  orbit(dx,dy){
+    if(inspection){
+      inspection.yaw+=dx
+      inspection.pitch=clamp(inspection.pitch+dy,-.43,.95)
+    }else{yaw+=dx;pitch=clamp(pitch+dy,-.2,1.07);hold=1.12}
+  },
+  zoom(d){
+    if(inspection){inspection.distance=clamp(inspection.distance+1.38*d,.89,3.85);return}
+    // Keep the old close framing as a detent. Scroll again for inspection.
+    const next=clamp(zoom+d,.397,1.6)
+    zoom=(zoom-.68)*(next-.68)<0?.68:next
+  },
+  reset(a,b=.18){yaw=a;pitch=b;hold=0;zoom=1;inspection=null},
+  info(){return {yaw,pitch,zoom,inspection:inspection&&{...inspection},camera:camera.position.toArray(),fov:camera.fov,quality:modes[quality],...lens.stats}}}
 }

@@ -22,6 +22,7 @@ def build(ell, tube, loft, box):
 
     hide, bark, wax, canvas = [weather(c,k) for c,k in [
         (hide,.31), (bark,.36), (wax,.23), (canvas,.25)]]
+    canvas.wool=True
 
     def braid(pts, r, c):
         tube(pts, r, c, n=5)

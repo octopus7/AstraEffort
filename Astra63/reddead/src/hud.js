@@ -55,7 +55,7 @@ function map(s,yaw,targets){
 function set(id,text){if($(id).textContent!==text)$(id).textContent=text}
 function html(id,text){if($(id).innerHTML!==text)$(id).innerHTML=text}
 export function hud(s,world,yaw,ui){
- $('hud').hidden=!!(ui.hide||ui.talk||ui.pause||ui.fail||ui.book)
+ $('hud').hidden=!!(ui.hide||ui.talk||ui.pause||ui.fail||ui.book||world.inspecting)
  if($('hud').hidden)return
  const [title,goal,...targets]=objectives(s),k=nearby(s),chase=s.phase==='chase'
  set('title',title);set('goal',goal)

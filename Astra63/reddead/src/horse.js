@@ -1,5 +1,8 @@
 import * as T from 'three';
+import {dress} from './fibers.js';
+import {addGroom} from './groom.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
 const { sin, cos, abs, min, max, PI, hypot, atan2, acos } = Math;
@@ -8,7 +11,7 @@ let horsePromise, base, count = 0;
 const coats = [];
 
 export function loadHorse(){
-  return horsePromise ??= new GLTFLoader().loadAsync('./models/horse.glb').then(({scene}) => {
+  return horsePromise ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/horse.glb').then(({scene}) => {
     base = scene;
     const mesh = scene.getObjectByName('Clove');
     const model = mesh.geometry;
@@ -23,9 +26,9 @@ export function loadHorse(){
       g.setAttribute('color', color);
       g.index = model.index;
       for(let i=0;i<color.count;i++){
-        const r=color.getX(i), b=color.getZ(i);
+        const r=color.getX(i);
         // The tack and mane keep their own colors.
-        if (r>.062 && b>r*.78 && r<.82) {
+        if (model.attributes.uv.getX(i)===1/16 && r<.71) {
           const tones = variant===1 ? [.48,.17,.072] : [.097,.087,.082];
           color.setXYZ(i, r*tones[0],r*tones[1],r*tones[2]);
         }
@@ -33,57 +36,6 @@ export function loadHorse(){
       coats[variant] = g;
     }
   });
-}
-
-function coatMaterial(mat, detailed){
-  const m=mat.clone();
-  m.side=T.FrontSide;
-  m.metalness=0;
-  if(detailed) {
-    // Rest-coordinate fibers follow the skin without sliding when joints bend.
-    m.onBeforeCompile = shader => {
-      shader.vertexShader = 'varying vec3 vPelt;\n' + shader.vertexShader
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n vPelt = position;');
-      shader.fragmentShader = `
-        varying vec3 vPelt;
-        float speck(vec3 p){
-          p = fract(p * .1031);
-          p += dot(p,p.yzx + 33.33);
-          return fract((p.x+p.y)*p.z);
-        }
-        float dapples(vec3 p){
-          vec3 f = fract(p); f=f*f*(3.-2.*f);
-          vec3 i = floor(p);
-          return mix(
-            mix(mix(speck(i),speck(i+vec3(1,0,0)),f.x),
-              mix(speck(i+vec3(0,1,0)),speck(i+vec3(1,1,0)),f.x),f.y),
-            mix(mix(speck(i+vec3(0,0,1)),speck(i+vec3(1,0,1)),f.x),
-              mix(speck(i+vec3(0,1,1)),speck(i+vec3(1,1,1)),f.x),f.y),f.z);
-        }
-      ` + shader.fragmentShader.replace('#include <color_fragment>', `
-        #include <color_fragment>
-        float coat = smoothstep(.047,.2,diffuseColor.b);
-        float tail = smoothstep(.974,1.03,vPelt.z);
-        float fw = length(fwidth(vPelt));
-        vec3 nap = vPelt;
-        nap.x += .021 * sin(11.*nap.y + 4.*nap.z);
-        nap.y += (1.-tail)*.14*sin(5.*nap.z - 4.*abs(nap.x));
-        float dapple = dapples(vPelt * 18. + sin(nap * 47.)*.255);
-        float flock = dapples(nap * mix(vec3(147.,193.,51.),vec3(188.,13.,166.),tail))-.5;
-        float fibers = dapples(nap * mix(vec3(351.,486.,103.),vec3(460.,43.,322.),tail))-.5;
-        float shine = (.46*flock+.48*fibers) * (1.-smoothstep(.004,.014,fw));
-        diffuseColor.rgb *= 1. + coat * (.245*smoothstep(.31,.72,dapple)-.114)
-          + (.72 + .5*coat + 1.28*tail)*shine;
-        diffuseColor.rgb *= 1.- .19*coat*(1.-smoothstep(.21,.54,abs(vPelt.z)));
-        diffuseColor.rgb *= 1.-.22*coat*smoothstep(.9,1.,vPelt.z)*exp(-abs(vPelt.x)*12.);
-      `).replace('#include <roughnessmap_fragment>', `
-        #include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor - .108*coat - .141*tail - .065*shine, .26, .95);
-      `);
-    };
-    m.customProgramCacheKey = () => 'clove';
-  }
-  return m;
 }
 
 function legSolver(nodes, front, left){
@@ -166,13 +118,23 @@ export function makeHorse(variant=0){
   const mesh=root.getObjectByName('Clove');
   const crest=Array.from({length:6},(_,i)=>nodes['crest'+i]);
   mesh.geometry=coats[variant] || coats[0];
-  mesh.material=coatMaterial(mesh.material,variant===0);
+  mesh.material=dress(mesh.material,true);
+  const flyaways=variant?null:addGroom(mesh);
   const legs=['FL','FR','HL','HR'].map(k=>legSolver(nodes,k[0]==='F',k[1]==='L'));
   const seat=new T.Object3D();
   seat.name='Saddle';
   seat.position.set(0,.465,0);
   body.add(seat);
   const offset=count++*4.813;
+  const muzzle=new T.Vector3();
+  function reachMouth(bend,neckBase,headBase){
+    neck.rotation.x=neckBase-1.68*bend;
+    head.rotation.x=headBase+1.195*bend;
+    return muzzle.set(0,-.502,-.391)
+      .applyQuaternion(head.quaternion).add(head.position)
+      .applyQuaternion(neck.quaternion).add(neck.position)
+      .applyQuaternion(body.quaternion).add(body.position);
+  }
   let stride=offset%1, lowered=0, energy=0, swivel=0, leaning=0, speedOld=0, stop=0;
   let gradient=0, rise=0, swish=0, follow=0;
   function update(dt,{speed=0,turn=0,time=0,drink=false,ear=false,wet=0,stamina=1,tag:tagOn=false,mounted=true,ground}={}){
@@ -202,10 +164,26 @@ export function makeHorse(variant=0){
       .018*energy*sin(phase),
       .026*sin(phase)*energy-leaning*.13*energy);
     for (const solve of legs) solve(dt,stride,v,dir,energy,cadence,body,ground,gradient);
-    neck.rotation.set(
-      -1.68*lowered + .024*rest + energy*lerp(-.059*cos(phase*2),-.11*sin(phase),fast),
-      -.185*leaning + .038*sin(t*.79), .018*cos(t*1.61));
-    head.rotation.set(1.195*lowered+.034*sin(t*1.82)+energy*.062*sin(phase),-.17*leaning, .026*sin(t*.58));
+    const neckBase=.024*rest+energy*lerp(-.059*cos(phase*2),-.11*sin(phase),fast);
+    const headBase=.034*sin(t*1.82)+energy*.062*sin(phase);
+    neck.rotation.set(neckBase,-.185*leaning+.038*sin(t*.79),.018*cos(t*1.61));
+    head.rotation.set(headBase,-.17*leaning,.026*sin(t*.58));
+    let bend=lowered;
+    if(ground&&lowered>.001){
+      // Solve lip height after hoof placement and body pitch. The water is
+      // level across the creek, while the near bank can slope either way.
+      const water=-root.position.y-.014+.01*sin(t*5.7);
+      let lo=0,hi=1.219;
+      for(let i=0;i<10;i++){
+        const factor=(lo+hi)*.5;
+        const tip=reachMouth(factor,neckBase,headBase);
+        if(tip.y>max(water,ground(tip.x,tip.z)+.017))lo=factor;
+        else hi=factor;
+      }
+      bend=lowered*(lo+hi)*.5;
+    }
+    reachMouth(bend,neckBase,headBase);
+    muzzle.applyQuaternion(root.quaternion).add(root.position);
     gripR.position.x=lerp(gripR.position.x,mounted?.10:.027,relax);
     gripL.position.x=-gripR.position.x;
     const slack=lowered*.079, pull=leaning*.057;
@@ -216,7 +194,7 @@ export function makeHorse(variant=0){
     noseL.scale.y=noseR.scale.y=1+.092*rest+.09*energy;
     for(let k=0;k<crest.length;k++){
       const lock = crest[k];
-      lock.rotation.x=1.26*lowered-.17*energy*(1-wet*.77)*sin(phase-k*.54)-.16*gallop;
+      lock.rotation.x=1.26*bend-.17*energy*(1-wet*.77)*sin(phase-k*.54)-.16*gallop;
       lock.scale.x=1-.105*wet;
     }
     earL.rotation.y=-swivel*1.5+.19*sin(t*4);
@@ -235,10 +213,9 @@ export function makeHorse(variant=0){
     tag.scale.setScalar(tagOn?1:.0001);
     tag.position.x=tagOn?-.39:0;
     tag.rotation.z=.082*sin(t*2.4)+energy*.19*sin(phase);
-    mesh.material.roughness=.81-.39*wet;
-    mesh.material.color.setScalar(1-.29*wet);
+    mesh.material.userData.rainOnCoat.value=wet;
+    flyaways?.material.userData.breeze.value.set(t,clamp(v/12,0,1),turn);
   }
   update(0);
-  return {root,seat,update};
+  return {root,seat,update,muzzle};
 }
-

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {floorY,seeded,clamp,onBridge} from './land.js'
+import {hoofprints} from './hoofprints.js'
 
 function feathered(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=96
@@ -43,23 +44,82 @@ export function traces(scene,horse){
    stamp.position.set(x,h,z);stamp.rotation.set(Math.atan(dz),-a,Math.atan(dx),'ZXY')
    stamp.scale.set(width,1,depth);stamp.updateMatrix();shadows.setMatrixAt(shadows.count++,stamp.matrix)
  }
- const N=115,v=new T.Vector3(),pos=new Float32Array(N*3),colour=new Float32Array(N*3),sizes=new Float32Array(N)
+ const prints=hoofprints(scene)
+ const N=260,v=new T.Vector3(),pos=new Float32Array(N*3),colour=new Float32Array(N*3),sizes=new Float32Array(N)
  const geo=new T.BufferGeometry()
+ const motion=new Float32Array(3*N)
+ geo.setAttribute('life',new T.BufferAttribute(motion,3))
  geo.setAttribute('position',new T.BufferAttribute(pos,3))
  geo.setAttribute('shade',new T.BufferAttribute(colour,3))
  geo.setAttribute('size',new T.BufferAttribute(sizes,1))
  const fx=new T.Points(geo,new T.ShaderMaterial({
-  transparent:true,depthWrite:false,uniforms:{map:{value:map}},
-  vertexShader:`attribute float size;attribute vec3 shade;varying vec3 tone;
-   void main(){vec4 q=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*q;gl_PointSize=clamp(840.*size/max(1.,-q.z),0.,150.);tone=shade;}`,
-  fragmentShader:`varying vec3 tone;uniform sampler2D map;void main(){gl_FragColor=vec4(tone,texture2D(map,gl_PointCoord).a*.4);}`
+  transparent:true,depthWrite:false,lights:true,
+  uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),height:{value:900}},
+  vertexShader:`
+    #include <packing>
+    uniform float height;
+    #if NUM_DIR_LIGHT_SHADOWS > 0
+      uniform sampler2D directionalShadowMap[NUM_DIR_LIGHT_SHADOWS];
+      uniform mat4 directionalShadowMatrix[NUM_DIR_LIGHT_SHADOWS];
+    #endif
+    attribute float size;
+    attribute vec3 shade,life;
+    varying vec3 tone,params;
+    varying vec4 shape;
+    void main(){
+      vec4 p=vec4(position,1.);
+      vec4 q=modelViewMatrix*p;
+      gl_Position=size>0.?projectionMatrix*q:vec4(2.,2.,2.,1.);
+      float px=.5*height*projectionMatrix[1][1]/max(.1,-q.z);
+      gl_PointSize=clamp(px*size,1.,221.);
+      float lit=1.;
+      #if NUM_DIR_LIGHT_SHADOWS > 0
+        vec3 sc=(directionalShadowMatrix[0]*p).xyz;
+        float blocker=unpackRGBAToDepth(texture2D(directionalShadowMap[0],sc.xy));
+        lit=smoothstep(-.00038,.0001,blocker-sc.z);
+      #endif
+      tone=shade*mix(vec3(.29,.356,.46),vec3(1.,.93,.75),lit);
+      params=life;
+      shape=vec4((mat3(viewMatrix)*vec3(0,1,0)).xy*gl_PointSize/max(1.,px),size,float(gl_VertexID)*.618);
+    }`,
+  fragmentShader:`
+    varying vec3 tone,params;
+    varying vec4 shape;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*1597.137);}
+    float noise(vec2 p){
+      vec2 q=floor(p),f=fract(p);
+      f=f*f*(3.-2.*f);
+      return mix(mix(hash(q),hash(q+vec2(1.,0.)),f.x),mix(hash(q+vec2(0.,1.)),hash(q+1.),f.x),f.y);
+    }
+    void main(){
+      vec2 p=vec2(gl_PointCoord.x-.5,.5-gl_PointCoord.y);
+      float above=params.z+dot(p,shape.xy);
+      float life=params.x;
+      float alpha;
+      if(params.y<.5){
+        float billow=noise(p*5.+shape.w+life*.51);
+        billow=.77*billow+.23*noise(p*15.-shape.w+life);
+        float density=1.-smoothstep(.017,.48,length(p)+.17*(.49-billow));
+        float soil=smoothstep(-.012,.123,above);
+        alpha=density*(.125+billow*.31)*soil*smoothstep(.0,.16,life)*(1.-smoothstep(.18,1.,life));
+      }else{
+        alpha=(1.-smoothstep(.025,.24,dot(p,p)))*(.91-.88*life)*smoothstep(-.015,.021,above);
+      }
+      gl_FragColor=vec4(tone,alpha);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
  }))
+ fx.onBeforeRender=r=>{fx.material.uniforms.height.value=r.domElement.height}
  fx.frustumCulled=false;scene.add(fx)
  const motes=Array.from({length:N},()=>({life:0})),prior=[false,false,false,false]
+ const impacts=feet.map(()=>new T.Vector3(0,0,2))
  let next=0
  return (dt,s,people,pack,nell)=>{
+  for(const p of impacts)p.z+=dt
+  prints.age(dt,s.wet)
   shadows.count=0
-  if(!horse.root.visible){fx.visible=false;return}
+  if(!horse.root.visible){fx.visible=false;return impacts}
   fx.visible=true
   const {horseX:x,horseZ:z,horseYaw:a}=s
   contact(x,z,1.58,3.18,a)
@@ -78,11 +138,16 @@ export function traces(scene,horse){
    if(hit&&!prior[i]&&s.mounted&&Math.abs(s.speed)>.8&&!onBridge(x,z)){
     const wet=y<.035||s.wet>.4
     const mud=wet&&y>.035
-    for(let n=0;n<(wet?9:3);n++){
+    if(wet)impacts[i].set(v.x,v.z,0)
+    prints.step(v.x,y,v.z,a)
+    for(let n=0;n<(wet?23:12);n++){
      const j=next++%N
-     motes[j]={life:wet?.42:.68,wet,x:(rand()-.5)*2.4,y:wet?rand()*3.35:.28+rand()*.4,z:(rand()-.5)*2}
-     pos.set([v.x,Math.max(.04,y+.07),v.z],j*3)
-     colour.set(wet?(mud?[.47,.39,.31]:[.87,.87,.81]):[.79,.64,.44],j*3)
+     const dust=!wet&&n<5,life=dust?.49+rand()*.42:.28+rand()*.29
+     const back=s.speed*rand()*(dust?.137:.217)
+     motes[j]={life,total:life,dust,floor:Math.max(0,y),diameter:dust?.48+rand()*.48:wet?.013+.028*rand():.007+.019*rand(),
+       x:(rand()-.5)*1.95-Math.sin(a)*back,y:dust?.28+rand()*.52:(.45+rand()*2.7),z:(rand()-.5)*1.73+Math.cos(a)*back}
+     pos.set([v.x,Math.max(.0,y)+.032,v.z],j*3)
+     colour.set(wet?(mud?[.23,.141,.074]:[1.05,1.22,1.44]):dust?[.602,.423,.233]:[.19,.117,.061],j*3)
     }
    }
    prior[i]=hit
@@ -91,10 +156,16 @@ export function traces(scene,horse){
    const t=motes[i]
    if(t.life<=0){sizes[i]=0;pos[i*3+1]=-100;continue}
    t.life-=dt;pos[i*3]+=t.x*dt;pos[i*3+1]+=t.y*dt;pos[i*3+2]+=t.z*dt
-   if(t.wet)t.y-=dt*9.81
-   sizes[i]=t.wet?.055+t.life*.12:.6*Math.sin(Math.PI*clamp(t.life/.68))
+   const progress=1.-clamp(t.life/t.total)
+   if(t.dust){t.x+=dt*.5;t.y*=1.-.58*dt}
+   else t.y-=dt*9.81
+   const h=pos[i*3+1]-t.floor
+   if(h<-.06)t.life=0
+   sizes[i]=t.diameter*(t.dust?.19+Math.sqrt(progress):1.-.64*progress)
+   motion.set([progress,t.dust?0:1,h],i*3)
   }
   shadows.instanceMatrix.needsUpdate=true
   for(const attribute of Object.values(geo.attributes))attribute.needsUpdate=true
+  return impacts
  }
 }

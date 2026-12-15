@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {ground,road,river,seeded,smooth,clamp,mix} from './land.js'
+import {showers} from './rain.js'
+import {mirroredSurface} from './reflection.js'
 const {sin,cos,abs,min,max}=Math
 const random=seeded(1894)
 // The terrain, river and splash rings use a common world-space grid. Noise R is
@@ -87,9 +89,9 @@ const indirect=`
  #endif
 `
 
-const fluids=`
+const fluids=mirroredSurface+`
  uniform sampler2D grain,sediment;
- uniform vec3 splash;
+ uniform vec3 lips,impacts[4];
  uniform float wet,clock;
  // Rain dimples travel out from randomly timed impacts. A larger concentric
  // wave responds to the rider entering water or passing through pooled mud.
@@ -102,12 +104,23 @@ const fluids=`
    float t=d-.35*age;
    float fleck=sin(83.*t)*exp(-24.*abs(t))*(1.-age);
    vec2 drop=center/max(.01,d)*fleck*wet*(1.-smoothstep(.19,.27,d));
-   vec2 off=p-splash.xy;
-   float radius=length(off);
-   float a=radius-splash.z*1.62;
-   float pulse=sin(27.*a)*exp(-abs(a)*5.)*max(0.,1.-splash.z);
+   vec2 pulses=vec2(0.);
+   for(int k=0;k<4;k++){
+     vec3 splash=impacts[k];
+     if(splash.z>=1.)continue;
+     vec2 off=p-splash.xy;
+     float radius=length(off);
+     float a=radius-splash.z*1.41;
+     float pulse=sin(30.*a)*exp(-abs(a)*7.5)*(1.-splash.z);
+     pulses+=off/max(.01,radius)*pulse*.278;
+   }
+   if(lips.z>.001){
+     vec2 off=p-lips.xy;
+     float r=length(off);
+     pulses+=off/max(.01,r)*(.095*sin(43.*r-9.7*clock)+.031*cos(71.*r-11.8*clock))*exp(-r*2.95)*lips.z;
+   }
    float spray=(1.-smoothstep(.025,.065,d))*(1.-smoothstep(.01,.115,age))*wet;
-   return vec3(drop*.095 + (off/max(.01,radius))*pulse*.29,spray);
+   return vec3(drop*.095+pulses,spray);
  }
 `
 function terrain(scene,uniforms){
@@ -115,7 +128,7 @@ function terrain(scene,uniforms){
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,uniforms)
   s.vertexShader='attribute vec2 soil; varying vec2 vSoil; varying vec3 vP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;vSoil=soil;')
-  s.fragmentShader=fluids+'varying vec2 vSoil; varying vec3 vP;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+  s.fragmentShader=fluids+'uniform sampler2D meadowShade; uniform vec2 meadowCenter; varying vec2 vSoil; varying vec3 vP;\n'+s.fragmentShader.replace('#include <color_fragment>',`
     vec2 p=vP.xz;
     vec4 banks=texture2D(grain,p*.029);
     vec4 earth=texture2D(grain,p*.173);
@@ -141,12 +154,15 @@ function terrain(scene,uniforms){
     vec3 dry=mix(vec3(.113,.061,.034),vec3(.416,.235,.108),.7*grainMix+.15);
     vec3 grass=mix(vec3(.053,.051,.018),vec3(.189,.141,.064),smoothstep(.22,.72,banks.r*.51+earth.r*.49));
     vec3 clay=mix(grass,dry,roadMask*.94+.06);
+    vec2 field=(p-meadowCenter)/80.;
+    float underGrass=texture2D(meadowShade,field+.5).r*(1.-smoothstep(.328,.478,length(field)));
+    clay*=1.-.49*underGrass;
     clay=mix(clay,vec3(.129,.08,.046)*(.45+grainMix),bank);
     // Mineral chips and bits of straw retain individual highlights.
     float mosaic=.6*(grit.r-.48)+.44*(soil.r-.48)+.72*(stones.r-.48)*gravel;
     float pebbles=clamp(stones.a*gravel+.48*grit.a,0.,1.);
     clay=mix(clay,vec3(.235,.181,.135),pebbles);
-    clay*=max(.18,.97+1.64*mosaic+.34*(loam.r-.5)-.13*worn-.32*rut+.071*rim-.18*track);
+    clay*=max(.18,.96+1.27*mosaic+.44*(loam.r-.5)-.13*worn-.32*rut+.071*rim-.18*track);
     // The drainage channels wet first. Under boardwalks and the mill roof
     // the soil stays dusty until the rivulets reach them.
     float shade=step(90.,p.y)*step(p.y,180.)*smoothstep(6.2,7.2,abs(p.x)+.38*earth.r);
@@ -156,16 +172,16 @@ function terrain(scene,uniforms){
     float mud=max(bank,absorption);
     float depression=.47*earth.r+.34*banks.r+.19*loam.r-.148*rut-.065*track+.034*rim+.086*pebbles;
     vec3 geomNormal=normalize(cross(dFdx(vP),dFdy(vP)));
-    float puddle=smoothstep(depression+.27,depression+.343,.786*rain)*smoothstep(.981,.999,geomNormal.y);
+    float puddle=smoothstep(depression+.252,depression+.37,.79*rain)*smoothstep(.981,.999,geomNormal.y);
     puddle*=.57+.43*roadMask;
     float cloud=texture2D(grain,p*.0025+clock*.00048).r;
-    diffuseColor.rgb=clay*mix(.72,1.09,smoothstep(.19,.72,cloud))*(1.-mud*.38)*(1.-.27*puddle);
+    diffuseColor.rgb=clay*mix(.72,1.09,smoothstep(.19,.72,cloud))*(1.-mud*.46)*(1.-.32*puddle);
     vec3 rainDrop=vec3(0.);
     if(wet>.03 && puddle>.02) rainDrop=ripples(p);
   `).replace('#include <roughnessmap_fragment>',`
     float roughnessFactor=mix(.95-.33*mud,.18,puddle);
   `).replace('#include <normal_fragment_maps>',`
-    vec2 relief=(soil.gb-.5)*.63+(grit.gb-.5)*.97+(stones.gb-.5)*gravel*.97+(earth.ba-.5)*.21;
+    vec2 relief=(soil.gb-.5)*.5+(grit.gb-.5)*.81+(stones.gb-.5)*gravel*.93+(earth.ba-.5)*.17;
     vec2 grad=vec2(dFdx(d),dFdy(d));
     vec2 du=dFdx(p), dv=dFdy(p);
     float det=du.x*dv.y-dv.x*du.y;
@@ -176,7 +192,7 @@ function terrain(scene,uniforms){
   `).replace('#include <lights_fragment_end>',indirect).replace('#include <opaque_fragment>',`
     vec3 eye=normalize(cameraPosition-vP);
     vec3 reflected=reflect(-eye,normal*mat3(viewMatrix));
-    float sheen=.093+.41*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+    float sheen=.064+.71*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
     vec3 overcast=mix(vec3(.31,.35,.39),vec3(.13,.16,.2),smoothstep(.03,.98,reflected.y));
     float skyline=texture2D(grain,reflected.xz*.33).r;
     float blocked=(1.-smoothstep(.0,.24,reflected.y-.2*skyline));
@@ -185,7 +201,12 @@ function terrain(scene,uniforms){
     float timber=yard*smoothstep(8.,9.,abs(wall.x));
     timber=max(timber,mill*(1.-smoothstep(8.,11.,abs(wall.x+6.)))*(1.-smoothstep(-180.,-178.,wall.y)));
     vec3 mirrored=mix(overcast,vec3(.092,.057,.046),timber);
-    outgoingLight+=mirrored*sheen*puddle*(1.-.85*blocked)*(.65+.35*sunlight);
+    if(puddle>.006){
+      vec2 jitter=vec2(.5,-1.)*(.012*(earth.ba-.5)+.124*rainDrop.xy+.011*relief);
+      vec3 damp=planar(vP,jitter,mirrored*(1.-.69*blocked),1.46-.91*puddle+.42*grit.a);
+      outgoingLight-=reflectedLight.indirectSpecular*puddle*.95;
+      outgoingLight=mix(outgoingLight,damp,clamp(puddle*sheen,.0,.92));
+    }
     outgoingLight+=vec3(.112,.122,.147)*rainDrop.z*puddle;
     #include <opaque_fragment>
   `)
@@ -240,20 +261,20 @@ function creek(scene,uniforms){
     vec4 b=texture2D(grain,p*vec2(.076,.096)-clock*vec2(.019,.004));
     vec4 micro=texture2D(grain,p*vec2(.43,.68)-clock*vec2(.136,.032));
     vec2 smoothWave=.061*vec2(cos(p.x*5.8-clock*4.+a.r*3.),sin(p.y*7.+p.x*1.6-clock*1.5+b.r*4.));
-    vec2 slopeWater=(a.ba-.5)*.205+(b.ba-.5)*.163+(micro.ba-.5)*.062+smoothWave;
+    vec2 slopeWater=(a.ba-.5)*.175+(b.ba-.5)*.133+(micro.ba-.5)*.047+smoothWave*.77;
     vec3 impact=ripples(p);
     slopeWater+=impact.xy;
     vec3 wave=normalize(vec3(slopeWater.x,1.,slopeWater.y));
     vec3 viewRay=normalize(cameraPosition-wp);
     vec3 ref=reflect(-viewRay,wave);
-    float fres=.041+.69*pow(1.-clamp(dot(viewRay,wave),0.,1.),4.);
+    float fres=.045+.84*pow(1.-clamp(dot(viewRay,wave),0.,1.),4.);
     // Refract a shallow gravel bed, modulating it with moving caustic bands.
     vec2 bedPoint=p-depth*(viewRay.xz*.24+slopeWater*.38);
     vec4 gravel=texture2D(sediment,bedPoint*.115);
     float caustic=pow(max(0.,1.-abs(a.r+b.r-.94)*3.),4.);
     vec3 creekBed=mix(vec3(.093,.059,.034),vec3(.32,.222,.127),gravel.r);
     creekBed*=.64+gravel.a*.6+.43*caustic*(1.-wet);
-    vec3 riverCol=mix(creekBed,vec3(.019,.087,.075),smoothstep(-.08,.56,depth)*.96);
+    vec3 riverCol=mix(creekBed,vec3(.009,.064,.056),smoothstep(-.08,.52,depth)*.99);
     // Pigment coils around small eddies under the bank. Two scales of
     // domain warping keep separate veins of ink visible as they disperse.
     vec2 dye=vec2(p.x-clock*.38,p.y-2.01-.092*p.x)+.164*slopeWater;
@@ -299,10 +320,12 @@ function creek(scene,uniforms){
     float hills=1.-smoothstep(.018,.199,ref.y-.19*reflectionNoise);
     vec3 landscape=mix(reflectedSky,vec3(.081,.085,.054),hills);
     landscape=mix(landscape,vec3(.042,.027,.021),max(girder,underside)*.83);
-    float glints=pow(max(0.,dot(ref,normalize(vec3(.78,.39,-.49)))),1080.);
-    outgoingLight-=reflectedLight.directSpecular*.77;
-    outgoingLight+=landscape*fres*(.61+.39*sunlight)*(1.-.64*ink);
-    outgoingLight+=vec3(1.,.71,.32)*glints*sunlight*(1.-wet)*2.46;
+    vec2 offsetWave=vec2(-.071,.164)*slopeWater;
+    vec3 reflected=planar(wp,offsetWave,landscape,.42+min(1.64,length(slopeWater)*6.));
+    float glints=pow(max(0.,dot(ref,normalize(vec3(.78,.346,-.49)))),1380.);
+    outgoingLight-=reflectedLight.directSpecular*.94+reflectedLight.indirectSpecular*.91;
+    outgoingLight=mix(outgoingLight,reflected,fres*(.81+.19*sunlight)*(1.-.81*ink));
+    outgoingLight+=vec3(1.,.71,.32)*glints*sunlight*(1.-wet)*3.81;
     #include <opaque_fragment>
    `)
  }
@@ -343,33 +366,19 @@ function trail(scene){
    p.needsUpdate=true;cg.computeVertexNormals()
  }
 }
-export function createValley(scene){
- const u={clock:{value:0},wet:{value:0},grain:{value:noiseTexture()},sediment:{value:sediment()},splash:{value:new T.Vector3(0,0,5)}}
+export function createValley(scene,mirror){
+ const u={...mirror,clock:{value:0},wet:{value:0},grain:{value:noiseTexture()},sediment:{value:sediment()},
+    impacts:{value:[]},lips:{value:new T.Vector3()}}
  terrain(scene,u);creek(scene,u)
  const animate=trail(scene)
- const rainPos=new Float32Array(3600*6)
- for(let i=0;i<rainPos.length;i+=6){
-   const x=random()*38-19,y=random()*19,z=random()*38-19
-   rainPos.set([x,y,z,x+.04,y+.35,z+.025],i)
- }
- const r=new T.BufferGeometry();r.setAttribute('position',new T.BufferAttribute(rainPos,3))
- const rain=new T.LineSegments(r,new T.LineBasicMaterial({color:0xdde8ee,transparent:true,depthWrite:false}))
- scene.add(rain)
- let last=0
- return (dt,s)=>{
+ const rainfall=showers(scene,u)
+ return (dt,s,{muzzle,impacts})=>{
    u.clock.value=s.time;u.wet.value=s.wet
-   u.splash.value.z+=dt
-   if((s.wet>.42||ground(s.x,s.z)<.03)&&Math.abs(s.speed)>.3&&s.time-last>.29){
-    u.splash.value.set(s.x,s.z,0);last=s.time
-   }
+   u.impacts.value=impacts
+   const lips=u.lips.value
+   if(muzzle&&muzzle.y<.056)lips.set(muzzle.x,muzzle.z,1.-smooth(.003,.056,muzzle.y))
+   else lips.z*=Math.exp(-dt*4)
    animate(s.time,s.fade)
-   rain.visible=s.wet>.08
-   if(!rain.visible)return
-   rain.material.opacity=.2*s.wet;rain.position.set(s.x,0,s.z)
-   for(let i=0;i<rainPos.length;i+=6){
-    rainPos[i+1]=(rainPos[i+1]+19-19*dt)%19;rainPos[i+4]=rainPos[i+1]+.35
-    rainPos[i]=(rainPos[i]+57-2.3*dt)%38-19;rainPos[i+3]=rainPos[i]+.04
-   }
-   r.attributes.position.needsUpdate=true
+   rainfall(s)
  }
 }

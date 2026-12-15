@@ -77,14 +77,13 @@ def build_face(skin, tube, egg):
 
     def skin_tone(a,v):
         x, y, z = facial_point(a,v)
-        if y < 50:
-            return ('ba7656', .88)
-        cheek_red = gauss(abs(x)-38, z-1569, 20, 13)
         shadow = gauss(abs(x)-33, z-1596, 22, 11)
-        color = 'c77758' if cheek_red > .38 or (1550<z<1567 and abs(x)<11) else 'ce8f68'
-        return (color, .99 - .31*shadow - .11*gauss(x,z-1549,22,5) + .007*sin(7*x+13*z))
+        # Keep the base tone continuous. Blood perfusion, pores and stubble
+        # are evaluated per pixel on the rest surface in the character shader.
+        edge = min(1,max(0,(y-24)/61))
+        return ('c58b67', .858+.13*edge - .265*shadow - .115*gauss(x,z-1549,22,5) + .006*sin(7*x+13*z))
 
-    skin(lambda a,v: xyz(facial_point(a,v)), 52, len(profile)-1, skin_tone)
+    skin(lambda a,v: xyz(facial_point(a,v)), 80, len(profile)-1, skin_tone)
     for s in (-1,1):
         # The outer helix curls around the ear, enclosing a darker concha.
         bead((s*73, 6,1570),(10,12,29),'c08162')
@@ -100,8 +99,8 @@ def build_face(skin, tube, egg):
         bead((s*9,114.5,1550),(3.9,1.7,1.55),'643727')
         # Shape the upper and lower lids over the brow socket.
         def eye(q, upper):
-            x = s*(31+15*q)
-            z = 1596 + 1.25*q + (1-q*q)*(5 if upper else -3.5)
+            x = s*(31+13.9*q)
+            z = 1596 + 1.1*q + (1-q*q)*(4.27 if upper else -3.13)
             y = face_y(x,1596+q) + 3.4 + 2.3*(1-q*q)
             return (x,y,z)
 
@@ -112,12 +111,12 @@ def build_face(skin, tube, egg):
             return xyz((x,y+cos(a)*sin(pi*v)*2.3,(1-v)*zl+v*zu))
 
         skin(sclera, 16, 4, 'd6c7ae')
-        ex = 30*s
-        ey = eye(-1/15, True)[1]+2
-        bead((ex,ey,1596.5),(5.2,1.35,4.9),'323323',n=10)
-        bead((ex,ey+1,1596.2),(3.9,.85,3.7),'746744')
-        bead((ex,ey+1.65,1596.6),(2.4,.65,2.85),'231d16')
-        bead((ex+1.3,ey+2.1,1598.3),(.8,.52,.71),'fff4cb',n=5,levels=3)
+        ex = 31.4*s
+        ey = eye(.4/13.9,True)[1]+2.2
+        bead((ex,ey,1596.5),(5.83,1.35,4.7),'323323',n=14)
+        bead((ex,ey+1,1596.2),(4.46,.85,3.52),'746744')
+        bead((ex,ey+1.65,1596.6),(2.67,.65,2.73),'231d16')
+        bead((ex+1.3,ey+2.1,1598.2),(.65,.52,.57),'fff4cb',n=5,levels=3)
         for upper in (False,True):
             points = [eye(i/4,upper) for i in range(-4,5)]
             line(points, [1,2,2.5,2.8,2.7,2.3,2,1.6,.6],
@@ -126,8 +125,13 @@ def build_face(skin, tube, egg):
                 line([(x,y+2,z-1.3) for x,y,z in points],
                      [.4,.75,1,1.05,1.15,1.3,1.5,1.3,.3],'42251f')
         line([(s*x,face_y(x,z)+1,z) for x,z in
-             [(11,1610),(16,1611),(27,1614),(39,1617),(47,1616),(57,1611)]],
-             [1.3,3.1,3.4,2.8,2,.45], '523027')
+             [(11,1610),(16,1611),(27,1613),(39,1615),(47,1614),(57,1610)]],
+             [1,2.5,2.7,2.5,1.8,.42], '523027')
+        for n in range(7):
+            x=13+5.4*n
+            z=1612+4*sin(n*.39)
+            line([(s*(x+t*7),face_y(x+t*7,z)+3,z+2*sin(3*t)-2*t)
+                  for t in (0,.47,1)], [.36,.59,.08], '44251a',n=3)
 
     def lip(q):
         return (q*23, 1525+.9*cos(pi*q)-1.1*cos(2*pi*q)+.75*q)
@@ -142,7 +146,8 @@ def build_face(skin, tube, egg):
 
     # Swept-back chestnut hair. Keep the crown inside the hat band.
     def hair_point(a,v):
-        edge = 1540 + 122*max(0.,cos(a))**.54 + 31*exp(-(cos(a)/.24)**2)
+        edge = 1533 + 128*max(0.,cos(a))**.54 + 37*exp(-(cos(a)/.24)**2)
+        edge += 7*sin(5*a)+4*cos(9*a+.4)+2.8*sin(23*a)
         z = edge + (1728-edge)*v
         _,w,back,front = at_height(z)
         ridge = (1.8*sin(21*a+4*v)+.8*sin(43*a-5*v))
@@ -150,13 +155,35 @@ def build_face(skin, tube, egg):
         d = (7+ridge)*volume
         return ((w+d)*sin(a), (front+back)*.5+((front-back)*.5+d+4)*cos(a), z+4*v)
 
-    skin(lambda a,v: xyz(hair_point(a,v)), 36, 9,
+    skin(lambda a,v: xyz(hair_point(a,v)), 64, 13,
          lambda a,v: ('44251a', .9+.18*sin(18*a-5*v)+.16*cos(35*a+6*v)))
     for s in (-1,1):
-        for i in range(7):
-            points = [hair_point(s*(1.16 + .25*i + 1.28*t), (.35+.015*i)*(1-t))
-                      for t in [0,.13,.28,.45,.6,.74,.86,1]]
-            line(points, [2,3,4,5,5,4,3,.9], ['4a291b','321d16','62321f'][i%3])
+        for j in range(10):
+            a=s*(2.03+j*.094)
+            x,y,z=hair_point(a,.043)
+            length=16+9*sin(j*1.21)+j*.56
+            line([(x,y,z),(x-3*s,y-3,z-9),(x-5*s,y-2,z-length),
+                  (x-3*s,y+1,z-length-7)], [.74,1.04,.68,.07], '44251a',n=3)
+        # Comb each side back into the braid. A few lifted filaments catch
+        # the rim light above and behind the ears.
+        for i in range(38):
+            points=[]
+            u=(i+.4)/38
+            root=1.06+1.99*u
+            for k in range(11):
+                t=k/10
+                a=root+(pi-.048-root)*(1-(1-t)**1.46)
+                h=(.22+.61*u+.02*sin(i*3.1))*(1-t)**1.13+.09*t
+                x,y,z=hair_point(s*a,h)
+                lift=(1.1+.78*sin(4.3*i)+(.5 if i%7 else 3.9))*sin(t*pi)**.77
+                points.append((x+s*lift*sin(a),y+lift*cos(a),z+sin(k*.86+i)))
+            radius=1.19 if i%7 else .56
+            line(points,[radius*factor for factor in [.2,.76,.89,1,1,1,.99,.94,.82,.66,.09]],
+                ['4a291b','321d16','62321f','44251a'][i%4],n=3)
+        for i in range(4):
+            line([(s*(69+2*i),37,1629),(s*(75+2*i),39,1597),(s*(69+2*i),45,1566-i),
+                  (s*(64+3*i),36,1554-i*3),(s*(68+3*i),32,1541-i*6)],
+                 [.4,.93,.91,.58,.08], '44251a',n=3)
         line([(s*65,64,1650),(s*73,47,1625),(s*74,37,1607),(s*74,37,1585),
               (s*74,38,1578),(s*73,42,1573)],
              [6,7,6,3,1.5,.38], '452418')

@@ -1,5 +1,7 @@
 html,body{margin:0;background:#141918}
-body:has(#gate:not([hidden])) > :not(#gate){display:none}
+body:has(#gate:not([hidden]):not(.present)) > :not(#gate){display:none}
+/* Let the browser composite the first canvas and HUD behind the cover. */
+#gate.present{opacity:.99}
 #gate[hidden]{display:none}
 #gate{
  --cream:#fff0cc;--honey:#efc67a;

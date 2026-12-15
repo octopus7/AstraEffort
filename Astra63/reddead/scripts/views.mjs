@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import assert from 'node:assert/strict'
 import {openGame,status} from './browser.mjs'
 import {opening} from '../src/game.js'
 const folder=process.argv[2]||'.cache'
@@ -26,6 +27,8 @@ for(const [name,[x,z,yaw,time,wet]] of Object.entries(sets)){
   await p.screenshot({path:folder+'/'+file,quality:94,animations:"disabled"})
   shots[name]={file,save,...data,errors,capturedAt:new Date().toISOString()}
   console.log(name,data.s.time,data.s.z,errors)
+  assert.deepEqual(errors,[])
+  assert.ok(data.triangles>10000)
  }finally{await close()}
 }
-fs.writeFileSync(folder+'/views.json',JSON.stringify({resolution:[1920,1080],seeds:[1894,246039],renderer:'WebGL 2 / ACES / PCF Soft 2048',shots},null,2))
+fs.writeFileSync(folder+'/views.json',JSON.stringify({resolution:[1920,1080],seeds:[1894,246039],renderer:'WebGL 2 / '+shots.creek.pipeline,shots},null,2))

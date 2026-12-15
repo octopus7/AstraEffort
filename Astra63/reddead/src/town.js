@@ -28,6 +28,19 @@ async function loadJoinery() {
     geometry.setAttribute('position',new THREE.BufferAttribute(points,3))
     geometry.setAttribute('uv',new THREE.BufferAttribute(texcoords,2))
     geometry.setAttribute('color',new THREE.BufferAttribute(color,3))
+    if(kind==='timber'){
+      // Every group of four vertices belongs to one physical face. Keep the
+      // dimensions in half millimetres so the bevel and nails do not stretch.
+      const size=new Uint16Array(n*2)
+      for(let i=0;i<n;i+=4){
+        const j=i*3
+        const span=k=>Math.min(65535,Math.round(2000*Math.hypot(
+          points[j+k]-points[j],points[j+k+1]-points[j+1],points[j+k+2]-points[j+2])))
+        const a=span(3),b=span(9)
+        for(let k=i;k<i+4;k++){size[k*2]=a;size[k*2+1]=b}
+      }
+      geometry.setAttribute('boardSize',new THREE.Uint16BufferAttribute(size,2))
+    }
     geometry.setIndex(new THREE.BufferAttribute(indices,1))
     geometry.computeVertexNormals()
     geometry.computeBoundingSphere()
@@ -295,30 +308,144 @@ function atmosphere(scene,town,mill){
   particles(mill,[[-3.601,4.397,-179.35],[-3.825,2.28,-174.46]])
   particles(town,[[-14.85,8.219,102.837],[-16.8,10.61,129.968],[16.8,10.214,136.026],[14.85,8.69,162.42]].flatMap(q=>Array(21).fill(q)),true)
   const light=new THREE.PointLight(0xffbc7f,0,9,1.84)
-  light.position.set(-4.019,3.06,-174.148)
+  light.position.set(-3.78,3.39,-174.19)
   scene.add(light)
   return (sec,wet,ending)=>{
     time.value=sec;rain.value=wet;shut.value=ending==='law'?1:0
-    light.intensity=(4.6+wet*5.29)*(1+.045*Math.sin(sec*4.1)+.013*Math.cos(sec*15))
+    light.intensity=(3.5+wet*2.28)*(1+.045*Math.sin(sec*4.1)+.013*Math.cos(sec*15))
   }
 }
 
-export async function createTown(scene) {
+function roughSawn(map){
+  const timber=new THREE.MeshStandardMaterial({map,roughness:.88,vertexColors:true})
+  timber.customProgramCacheKey=()=>'weathered joinery'
+  timber.onBeforeCompile=s=>{
+    s.vertexShader='attribute vec2 boardSize; varying vec4 joinery;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      int corner=gl_VertexID&3;
+      vec2 coord=vec2((corner==1||corner==2)?1.:0.,corner>1?1.:0.);
+      vec2 halfExtent=boardSize*.00025;
+      joinery=vec4((coord*2.-1.)*halfExtent,halfExtent);
+    `)
+    s.fragmentShader='varying vec4 joinery;\n'+s.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec2 distances=joinery.zw-abs(joinery.xy);
+        vec2 bounds=joinery.zw;
+        if(bounds.y>bounds.x){distances=distances.yx;bounds=bounds.yx;}
+        float fade=1.-smoothstep(.007,.044,length(fwidth(joinery.xy)));
+        float grain=sampledDiffuseColor.r;
+        float patina=texture2D(map,vMapUv*vec2(.47,.81)+.433).r;
+        float splinters=texture2D(map,vMapUv*vec2(3.14,2.1)).r;
+        float bevel=min(.012,.15*bounds.y);
+        float edgeDist=min(distances.x,distances.y);
+        float bevelMask=1.-smoothstep(.0,max(.0001,bevel),edgeDist);
+        float wear=1.-smoothstep(.0,.028,edgeDist+.047*(patina-.65));
+        float plank=step(.39,bounds.x)*step(.062,bounds.y)*step(bounds.y,.198);
+        float nailPos=length(distances-vec2(.082,.032));
+        float aa=max(.00035,.6*fwidth(nailPos));
+        float nail=(1.-smoothstep(.006-aa,.006+aa,nailPos))*plank*fade;
+        float pit=(1.-smoothstep(.006,.017,nailPos))*plank*fade;
+        float growth=grain-.65+.39*(patina-.65)+.29*(splinters-.65);
+        float grainGroove=smoothstep(.13,.42,.56-grain+.19*(.65-splinters));
+        float weathering=clamp(.27+.57*wear+.71*grainGroove,0.,1.);
+        vec3 pigment=diffuseColor.rgb;
+        pigment*=clamp(1.+.74*growth-.56*pit-.38*grainGroove,.23,1.61);
+        pigment+=vec3(.061,.042,.023)*wear*fade*smoothstep(.53,.83,patina);
+        diffuseColor.rgb=mix(pigment,vec3(.031,.024,.021),nail);
+        float depthWood=fade*(.0028*growth-.0012*grainGroove-.0037*bevelMask+.0019*nail-.0025*pit);
+      `)
+      .replace('#include <roughnessmap_fragment>',`
+        float age=clamp((.88-roughness)/.38,0.,1.);
+        float roughnessFactor=mix(clamp(roughness+.27*(weathering-.4)+.162*(grain-.68)-.09*age,.28,.97),.325,nail);
+      `)
+      .replace('#include <metalnessmap_fragment>','float metalnessFactor=.62*nail;')
+      .replace('#include <normal_fragment_maps>',`
+        vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+        vec3 u=cross(dy,normal),v=cross(normal,dx);
+        float det=dot(dx,u);
+        vec3 slope=(u*dFdx(depthWood)+v*dFdy(depthWood))*sign(det)/max(.00000001,abs(det));
+        normal=normalize(normal-slope*inversesqrt(1.+dot(slope,slope)*1.43));
+      `)
+  }
+  return timber
+}
+
+function windowGlass(uniforms,wood){
+  const glass=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.157})
+  glass.userData.glazing=true
+  glass.customProgramCacheKey=()=>'drawn sheet glass'
+  glass.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,uniforms,{imperfections:{value:wood}})
+    s.vertexShader='varying vec2 glazing;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      glazing=uv;
+    `)
+    s.fragmentShader=`
+      varying vec2 glazing;
+      uniform sampler2D shopfront,imperfections;
+      uniform mat4 shopProjection;
+      uniform vec2 shopSide;
+    `+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float lamp=step(.22,vColor.r);
+      vec3 eyeRay=normalize(vViewPosition)*mat3(viewMatrix);
+      vec3 wp=cameraPosition-vViewPosition*mat3(viewMatrix);
+      vec3 paneNormal=normalize(vNormal)*mat3(viewMatrix);
+      float incidence=clamp(dot(paneNormal,eyeRay),.0,1.);
+      vec2 into=vec2(dot(eyeRay,cross(vec3(0.,1.,0.),paneNormal)),eyeRay.y)/max(.25,incidence);
+      // Parallax between a wooden display shelf, a linen blind and the wall.
+      vec2 wall=glazing-into*.87;
+      vec2 shelf=glazing-into*.39;
+      vec2 blind=glazing-into*.087;
+      float noise=texture2D(imperfections,wp.yx*.69+wp.z*.17).r;
+      float folds=.54+.41*sin(40.*blind.x+.27*sin(5.*blind.y))+.08*noise;
+      float slat=1.-smoothstep(.013,.027,abs(fract(shelf.y*1.97)-.08));
+      float vessel=step(.25,fract(shelf.x*4.91))*step(.08,fract(shelf.y*1.97))*
+        step(fract(shelf.y*1.97),.48+.16*sin(floor(shelf.x*4.91)*18.));
+      float curtain=1.-smoothstep(.07,.3,blind.x+.025*folds);
+      float room=.56+.31*sin(wall.x*3.675+wp.z*.257)+.16*cos(wall.y*5.21);
+      room=mix(room*(1.-.77*slat-.49*vessel),.51+.63*folds,curtain);
+      vec3 glow=vec3(.318,.155,.053)*lamp*room;
+      vec3 inside=vec3(.028,.017,.011)*room+glow;
+      diffuseColor.rgb=vec3(.025,.029,.033)*(.72+.2*noise);
+      vec3 fromStreet=reflect(-eyeRay,paneNormal);
+      vec3 vista=mix(vec3(.034,.025,.019),vec3(.194,.257,.31),smoothstep(-.18,.35,fromStreet.y));
+      vec4 projected=shopProjection*vec4(wp,1.);
+      vec2 pos=projected.xy*.5/max(.0001,projected.w)+.5;
+      float insidePane=1.-smoothstep(.44,.5,max(abs(pos.x-.5),abs(pos.y-.5)));
+      float visible=step(8.,wp.x*shopSide.x)*insidePane*shopSide.y;
+      if(visible>.001){
+        vec2 wobble=vec2(sin(9.*glazing.y),cos(14.*glazing.x))*.00163+.001*(noise-.5);
+        vec3 mirror=textureLod(shopfront,pos+wobble,.47+.91*(1.-noise)).rgb;
+        vista=mix(vista,min(mirror,vec3(2.45)),visible);
+      }
+      vec3 windowColor=mix(inside,vista*vec3(.74,.903,.978),.266+.53*pow(1.-incidence,3.));
+    `).replace('#include <opaque_fragment>',`
+      outgoingLight=windowColor+.44*outgoingLight;
+      #include <opaque_fragment>
+    `)
+  }
+  return glass
+}
+
+export async function createTown(scene,windows) {
   const tex=new THREE.TextureLoader()
   const [{parts,blocks},wood,atlas] = await Promise.all([loadJoinery(), tex.loadAsync('./models/townGrain.webp'),tex.loadAsync('./models/townSigns.webp')])
   wood.wrapS=wood.wrapT=THREE.RepeatWrapping
   wood.colorSpace=atlas.colorSpace=THREE.SRGBColorSpace
   wood.anisotropy=atlas.anisotropy=4
   const materials={
-    timber:new THREE.MeshStandardMaterial({map:wood,roughness:.88,vertexColors:true}),
+    timber:roughSawn(wood),
+    glass:windowGlass(windows,wood),
     print:new THREE.MeshStandardMaterial({map:atlas,roughness:.86}),
-    glow:new THREE.MeshBasicMaterial({color:0xffca64,toneMapped:false})
+    glow:new THREE.MeshBasicMaterial({color:new THREE.Color(0xffbc57).multiplyScalar(4.15)})
   }
   const town=new THREE.Group(),mill=new THREE.Group(), moving={}
   town.name='Mercy Creek'
   mill.name='Farley Mill'
   scene.add(town,mill)
-  const batches={print:[],glow:[]}
+  const batches={print:[],glow:[],glass:[]}
   for(const {name,kind,pose,geometry} of parts){
     const mesh=new THREE.Mesh(geometry,materials[kind])
     mesh.name=name+'/'+kind
@@ -338,9 +465,9 @@ export async function createTown(scene) {
       ;(moving[name]??=[]).push(mesh)
     }
   }
-  for(const kind of ['print','glow']){
+  for(const kind of ['print','glow','glass']){
     const mesh=new THREE.Mesh(mergeGeometries(batches[kind]),materials[kind])
-    mesh.receiveShadow=kind==='print'
+    mesh.receiveShadow=kind!=='glow'
     town.add(mesh)
   }
   const life=townLife(town,mill,atlas)
@@ -358,6 +485,7 @@ export async function createTown(scene) {
     life.law.visible=ending==='law'
     shopGlow.visible=ending!=='law'
     materials.timber.roughness=.88-.38*wet
+    materials.glow.color.setHex(0xffbc57).multiplyScalar((3.12+3.18*wet)*(1+.056*Math.sin(time*11)))
     materials.timber.color.setScalar(1-.21*wet)
     spin=(spin+dt*(.27+.16*wet))%(Math.PI*2)
     for(const wheel of moving.wheel)wheel.rotation.x=spin
@@ -370,4 +498,3 @@ export async function createTown(scene) {
   update(0,{})
   return {blocks,update}
 }
-
