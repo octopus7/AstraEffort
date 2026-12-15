@@ -51,9 +51,11 @@ document.body.id='done'
 </script></body>`;
 const server = createServer((req,res)=>{
   if(req.url==='/') return res.writeHead(200,{'Content-Type':'text/html'}).end(html)
-  if(!/^\/(?:horse\.js|models\/horse\.glb|(?:build|examples)\/[\w./-]+\.js)$/.test(req.url)||req.url.includes('..'))return res.writeHead(404).end()
+  const local=/^\/(?:horse|clove|groom|fibers|land)\.js$/.test(req.url)
+  const asset=/^\/(?:models\/(?:horse|clove-head)\.glb|(?:build|examples)\/[\w./-]+\.js)$/.test(req.url)
+  if((!local&&!asset)||req.url.includes('..'))return res.writeHead(404).end()
   res.writeHead(200,{ 'Content-Type':extname(req.url)==='.js'?'text/javascript':'model/gltf-binary' });
-  res.end(readFileSync((req.url==='/horse.js'?'src':req.url.includes('.glb')?'public':'node_modules/three')+req.url));
+  res.end(readFileSync((local?'src':req.url.includes('.glb')?'public':'node_modules/three')+req.url));
 })
 server.listen(0,'127.0.0.1')
 await once(server,'listening')
@@ -61,12 +63,12 @@ let browser
 try{
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
   const page=await browser.newPage({viewport:{width:1280,height:900}})
-  page.on('console',msg=>console.log(msg.text()))
+  page.on('console',msg=>{console.log(msg.text()); if(msg.type()==='error')process.exitCode=1})
   page.on('pageerror',e=>{ console.error(e);process.exitCode=1 })
   await page.goto('http://127.0.0.1:'+server.address().port)
   await page.waitForSelector('body#done')
-  mkdirSync('.cache',{recursive:true})
-  await page.screenshot({path:close?'.cache/horse-close.png':'.cache/horse.png'})
+  mkdirSync('.cache/clove',{recursive:true})
+  await page.screenshot({path:close?'.cache/clove/horse-close.png':'.cache/clove/horse.png'})
 } finally {
   if(browser)await browser.close()
   server.close()

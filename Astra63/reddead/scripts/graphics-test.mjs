@@ -58,6 +58,7 @@ const check=async(p,mode,label)=>{
    await p.keyboard.press('z')
    await p.waitForFunction(()=>mercy.info().fov===38)
    const start=await status(p)
+   assert.equal(start.inspection.subject,'clove')
    assert.equal(start.inspection.distance,1.68)
    assert.ok(await p.locator('#hud').isHidden())
    inspection.push(start.inspection)
@@ -77,6 +78,24 @@ const check=async(p,mode,label)=>{
      assert.equal(here.distance,value)
      inspection.push(here)
    }
+   for(const [key,subject,distance] of [['n','nell',.72],['z','clove',1.68],['n','nell',.72]]){
+     await p.keyboard.press(key)
+     const view=(await status(p)).inspection
+     assert.equal(view.subject,subject)
+     assert.equal(view.distance,distance)
+     inspection.push(view)
+   }
+   for(const [dy,value] of [[-120,.36],[120,1.28]]){
+     await p.evaluate(dy=>{
+       for(let i=0;i<25;i++)document.querySelector('#game').dispatchEvent(new WheelEvent('wheel',{deltaY:dy}))
+     },dy)
+     const here=(await status(p)).inspection
+     assert.equal(here.distance,value)
+     inspection.push(here)
+   }
+   await p.keyboard.press('n')
+   assert.equal((await status(p)).inspection,null)
+   await p.keyboard.press('n')
    await p.keyboard.press('Escape')
    assert.equal((await status(p)).inspection,null)
    assert.equal((await status(p)).ui.pause,false)

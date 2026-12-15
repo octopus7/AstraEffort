@@ -212,7 +212,7 @@ const rider=/* glsl */`
   relief=woven*((.00043-.00031*felt)*thread+.00024*speck+.00096*(m.g-.5)+.00053*stitch+.00028*binding);
   relief+=(oil+.51*twill+.32*kerchief)*.00227*fold+.00072*whip-.00096*capSeam;
   relief+=leather*(.00037*pores+.00081*(d.g-.5)+.00042*nearFlap*holes);
-  relief+=skin*.00012*speck+brass*.00016*pores+hair*(.00039*speck+.00061*tress);
+  relief+=skin*.00012*speck+brass*.00016*pores+hair*(.000085*speck+.00042*tress);
   // Water beads on the hydrophobic finish. Wool and cotton absorb the rain.
   // The field follows the bind pose so points of water stay on the cloth.
   if(wetness>.025){
@@ -404,7 +404,8 @@ export function dress(material,isHorse,male=false){
       vec3 hairDir=mix(vec3(.062,-.28,1.),vec3(.07,-1.,.23),hang);
     `:`
       vRegion=vec2(floor(uv.y*16.),fract(uv.y*16.)/.875);
-      vec3 hairDir=vec3(.015,-1.,.12);
+      float swept=smoothstep(1.565,1.608,position.y)*smoothstep(.02,.061,abs(position.x));
+      vec3 hairDir=mix(vec3(.015,-1.,.12),vec3(.08*sign(position.x),-.37,1.),swept);
     `
     s.vertexShader='uniform float blink;\n'+vertex+s.vertexShader.replace('#include <skinnormal_vertex>',`
       #include <skinnormal_vertex>

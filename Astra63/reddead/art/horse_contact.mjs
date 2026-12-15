@@ -6,9 +6,22 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makeHorse, loadHorse } from '../src/horse.js';
 
-const raw=readFileSync('public/models/horse.glb');
 const loader=GLTFLoader.prototype.loadAsync;
-GLTFLoader.prototype.loadAsync=function(){
+GLTFLoader.prototype.loadAsync=function(url){
+  const raw=readFileSync('public/'+url);
+  // Node has no image decoder. Keep the real mesh, skin and compressed
+  // buffers, dropping texture references only in this in-memory copy.
+  const end=20+raw.readUInt32LE(12);
+  const doc=JSON.parse(raw.toString('utf8',20,end));
+  if(doc.images){
+    delete doc.images;
+    delete doc.textures;
+    doc.materials=doc.materials.map(()=>({}));
+    const json=JSON.stringify(doc);
+    assert.ok(Buffer.byteLength(json)<=end-20);
+    raw.fill(32,20,end);
+    raw.write(json,20);
+  }
   return this.parseAsync(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),'');
 };
 try {
@@ -16,7 +29,23 @@ try {
 } finally {
   GLTFLoader.prototype.loadAsync=loader;
 }
-const {root,update}=makeHorse();
+const {root,update,muzzle}=makeHorse();
+const head=root.getObjectByName('CloveHead');
+assert.ok(head?.isSkinnedMesh);
+for(const bone of head.skeleton.bones)assert.equal(root.getObjectByName(bone.name),bone);
+const groom=root.getObjectByName('Clove guard hairs');
+for(const name of ['lidL','lidR','noseL','noseR','earL','earR']){
+  const inverse=mesh=>mesh.skeleton.boneInverses[mesh.skeleton.bones.indexOf(root.getObjectByName(name))];
+  assert.ok(inverse(head).equals(inverse(groom)));
+}
+for(const variant of [1,2]){
+  const npc=makeHorse(variant).root;
+  const original=npc.getObjectByName('Clove');
+  assert.equal(npc.getObjectByName('CloveHead'),undefined);
+  assert.ok(original.geometry.index.count>head.parent.geometry.index.count);
+  assert.notEqual(original.skeleton.boneInverses,head.parent.skeleton.boneInverses);
+  assert.ok(!npc.getObjectByName('earL').position.equals(root.getObjectByName('earL').position));
+}
 const feet=['FL3','FR3','HL3','HR3'].map(name=>root.getObjectByName(name));
 const gaits=[
   {speed:0, cues:[0,0,0,0], duration:1},
@@ -67,4 +96,25 @@ for(const gradient of [-.32,-.18,0,.18,.32]){
 }
 console.log({total,worstP95,worstSingle,worstSlip});
 assert.ok(worstP95<.01 && worstSingle<.08 && worstSlip<.01);
+
+// Check the rendered lip against the interaction point while breathing.
+root.position.y=.065;
+let lipError=0,lowest=Infinity,highest=-Infinity;
+const rest=head.geometry.attributes.position, vertex=new T.Vector3();
+for(let frame=0;frame<660;frame++){
+  update(1/120,{time:frame/120,drink:true,ground:()=>-.17});
+  if(frame<360||frame%12)continue;
+  root.updateMatrixWorld(true);
+  let minY=Infinity;
+  for(let i=0;i<rest.count;i++){
+    vertex.fromBufferAttribute(rest,i);
+    head.applyBoneTransform(i,vertex).applyMatrix4(head.matrixWorld);
+    minY=Math.min(minY,vertex.y);
+  }
+  lowest=Math.min(minY,lowest);
+  highest=Math.max(minY,highest);
+  lipError=Math.max(lipError,Math.abs(minY-muzzle.y));
+}
+console.log({lowest,highest,lipError});
+assert.ok(lipError<.012 && highest<.005 && lowest>-.045);
 

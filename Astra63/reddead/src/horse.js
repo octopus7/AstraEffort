@@ -1,17 +1,23 @@
 import * as T from 'three';
 import {dress} from './fibers.js';
 import {addGroom} from './groom.js';
+import {mountCloveHead} from './clove.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
 const { sin, cos, abs, min, max, PI, hypot, atan2, acos } = Math;
 const tau = PI * 2, { lerp, clamp, smoothstep } = T.MathUtils;
-let horsePromise, base, count = 0;
+let horsePromise, base, cloveHead, count = 0;
 const coats = [];
 
 export function loadHorse(){
-  return horsePromise ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/horse.glb').then(({scene}) => {
+  if(horsePromise)return horsePromise;
+  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  return horsePromise=Promise.all([
+    loader.loadAsync('./models/horse.glb'),loader.loadAsync('./models/clove-head.glb')
+  ]).then(([{scene},portrait]) => {
+    cloveHead=portrait.scene.getObjectByName('CloveHead');
     base = scene;
     const mesh = scene.getObjectByName('Clove');
     const model = mesh.geometry;
@@ -119,6 +125,7 @@ export function makeHorse(variant=0){
   const crest=Array.from({length:6},(_,i)=>nodes['crest'+i]);
   mesh.geometry=coats[variant] || coats[0];
   mesh.material=dress(mesh.material,true);
+  if(!variant)mountCloveHead(mesh,cloveHead);
   const flyaways=variant?null:addGroom(mesh);
   const legs=['FL','FR','HL','HR'].map(k=>legSolver(nodes,k[0]==='F',k[1]==='L'));
   const seat=new T.Object3D();
@@ -197,8 +204,8 @@ export function makeHorse(variant=0){
       lock.rotation.x=1.26*bend-.17*energy*(1-wet*.77)*sin(phase-k*.54)-.16*gallop;
       lock.scale.x=1-.105*wet;
     }
-    earL.rotation.y=-swivel*1.5+.19*sin(t*4);
-    earR.rotation.y=swivel*1.16+.15*cos(t*3);
+    earL.rotation.y=-swivel*(variant?1.5:.83)+.19*sin(t*4);
+    earR.rotation.y=swivel*(variant?1.16:.71)+.15*cos(t*3);
     earL.rotation.x=.11*rest+.25*swivel;
     earR.rotation.x=.08*cos(t*1.61)-.26*swivel;
     // Four pivots carry motion down the tail with delayed drag and a smaller fly-swat.

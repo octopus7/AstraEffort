@@ -9,7 +9,13 @@ try{
  const p=await browser.newPage({viewport:{width:1440,height:900}})
  const requests=[],errors=[]
  p.on('pageerror',e=>errors.push(e.message))
- p.on('response',r=>{if(!r.ok())errors.push(r.url());requests.push(new URL(r.url()).pathname.slice(1)||'index.html')})
+ p.on('response',r=>{
+   if(!r.ok())errors.push(r.url())
+   // GLTFLoader decodes embedded WebP maps via local blob URLs. The GLB's
+   // transfer already includes those bytes, so count only network responses.
+   const {protocol,pathname}=new URL(r.url())
+   if(protocol==='http:'||protocol==='https:')requests.push(pathname.slice(1)||'index.html')
+ })
  const url='http://127.0.0.1:'+server.httpServer.address().port+'/?measure'
  await p.goto(url)
  await p.waitForTimeout(2000)
@@ -31,6 +37,9 @@ try{
  await p.keyboard.up('w')
  assert.ok(await p.locator('#game').isVisible()&&await p.locator('#gate').isHidden())
  const after=requests.slice(prior.length)
+ for(const head of ['clove-head','nell-head']){
+   assert.equal(after.filter(file=>file==='models/'+head+'.glb').length,1)
+ }
  assert.equal(after.reduce((n,f)=>n+fs.statSync('dist/'+f).size,0),actual)
  assert.deepEqual(errors,[])
  const metrics=await p.evaluate(()=>({idle:window.downloadAt,timeToPlay:mercy.ready-window.downloadAt,landing:[...performance.getEntriesByType('navigation'),...performance.getEntriesByType('resource')].filter(r=>r.responseEnd<window.downloadAt).reduce((s,i)=>s+i.transferSize,0)}))

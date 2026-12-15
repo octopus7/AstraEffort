@@ -70,12 +70,12 @@ function input(e){
  if(k==='Escape'){menu(!ui.pause);return}
  if(ui.pause)return
  if(ui.climb&&['KeyE','KeyF','KeyH'].includes(k))return
- if(k==='KeyZ'&&!ui.climb){
-   if(world.inspect(s)){
+ if((k==='KeyZ'||k==='KeyN')&&!ui.climb){
+   if(world.inspect(s,k==='KeyN'?'nell':'clove')){
      if(ui.photo)ui.hide=false
      ui.photo=false
    }
-   else toast('클로버 곁에 멈추면 가까이 볼 수 있습니다')
+   else toast(k==='KeyN'?'멈추면 넬을 가까이 볼 수 있습니다':'클로버 곁에 멈추면 가까이 볼 수 있습니다')
    return
  }
  keys.add(k)

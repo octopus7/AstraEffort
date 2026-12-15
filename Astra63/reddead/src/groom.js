@@ -37,7 +37,7 @@ function locks(g){
   return clumps
 }
 
-function comb(g){
+function comb(g,bones){
   const {position,color,normal,skinIndex,skinWeight,uv}=g.attributes
   const r=seeded(19377), pi=Math.PI
   const attributes={position:[],normal:[],color:[],width:[],comb:[],fly:[],skinIndex:[],skinWeight:[]}
@@ -65,9 +65,12 @@ function comb(g){
     }
   }
   const guides=locks(g)
+  let strandsCount=0
   for(const curve of guides.values()){
     const tail=curve.length>12
-    const count=tail?11:7
+    // The nine-ring forelock is visible against Clove's bright blaze.
+    const count=curve.length===9?22:tail?11:7
+    strandsCount+=count
     for(let hair=0;hair<count;hair++){
       const angle=r()*pi*2, wave=r()*pi*2, drift=(r()-.5)*(tail?.073:.055)
       const radius=.002+r()*(tail?.023:.017)
@@ -91,6 +94,45 @@ function comb(g){
         const k=base+j*2
         if(j)indices.push(k-2,k-1,k,k,k-1,k+1)
       }
+    }
+  }
+  // The old face included lashes and whiskers. Follow the new upper lid in
+  // its tilted plane and distribute the longer tactile hairs over the lip.
+  function filament(direction,length,halfWidth,droop,joints){
+    const base=attributes.position.length/3
+    n.copy(direction).normalize()
+    t.copy(n)
+    for(let j=0;j<=3;j++){
+      const f=j/3,w=halfWidth*(1-.986*f*f)
+      vertex(w,1,joints)
+      vertex(-w,1,joints)
+      const k=base+j*2
+      if(j)indices.push(k-2,k-1,k,k,k-1,k+1)
+      p.addScaledVector(t,length/3)
+      t.y-=droop
+      t.normalize()
+    }
+    strandsCount++
+  }
+  const joint=name=>bones.findIndex(b=>b.name===name)
+  for(const sign of [-1,1]){
+    const side=sign<0?'L':'R'
+    const lid=[[joint('lid'+side),1]],nose=joint('nose'+side),head=joint('head')
+    for(let k=0;k<52;k++){
+      const f=(k+r())/52,u=.043*f-.014
+      const d=.0292+.125*u-15.5*u*u
+      p.set(sign*(.102+.515*u+.857*d),1.874-.225*u-5.2*u*u,-1.289+.857*u-.515*d)
+      c.set(.072,.056,.045).multiplyScalar(.57+.83*r())
+      a.set(sign*(.67+.55*f),.02+.21*r(),-.82+.76*f)
+      filament(a,.009+.006*r(),.00038+.00023*r(),.32,lid)
+    }
+    for(let k=0;k<27;k++){
+      const f=(k+r())/27,x=.009+.055*f,y=1.442+.015*f+.021*r()
+      p.set(sign*x,y,-1.564+9.2*x*x+.33*(1.452-y))
+      c.set(.287,.212,.163).multiplyScalar(.47+.87*r())
+      a.set(sign*(.35+.64*f),-.22-.51*r(),-.95+.57*f)
+      const flaring=.31*f
+      filament(a,.017+.014*r(),.00033+.00018*r(),.126,[[head,1-flaring],[nose,flaring]])
     }
   }
   const strands=indices.length
@@ -159,13 +201,12 @@ function comb(g){
     geo.setAttribute(name,new Type(values,size))
   }
   geo.setIndex(indices)
-  const strandsCount=Array.from(guides.values()).reduce((sum,lock)=>sum+(lock.length>12?11:7),0)
   geo.userData={guides:guides.size,strands:strandsCount,hairs,longIndices:strands}
   return geo
 }
 
 export function addGroom(mare){
-  const geo=comb(mare.geometry)
+  const geo=comb(mare.geometry,mare.skeleton.bones)
   const hair=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   const rain=mare.material.userData.rainOnCoat
   const breeze=hair.userData.breeze={value:new T.Vector3()}

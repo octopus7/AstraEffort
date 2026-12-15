@@ -5,7 +5,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 
 import {dress} from './fibers.js'
 
-let source, pending
+let source, portrait, pending
 const outfits = new Map()
 const sin=Math.sin, cos=Math.cos, smooth=THREE.MathUtils.damp
 const unit = x => Math.min(1,Math.max(0,x))
@@ -41,9 +41,116 @@ const appearances = {}
 let people = 0
 
 export function loadPerson(){
-  return pending??=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./models/person.glb').then(({scene})=>{
-    source=scene
+  if(pending)return pending
+  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  return pending=Promise.all([
+    loader.loadAsync('./models/person.glb'),loader.loadAsync('./models/nell-head.glb')
+  ]).then(([actor,head])=>{
+    source=actor.scene
+    portrait=head.scene.getObjectByName('Nell')
+    if(!portrait?.isSkinnedMesh||!portrait.material.normalMap)throw Error('Missing courier portrait')
   })
+}
+
+function complexion(material,uniforms){
+  const skin=material.clone()
+  skin.map.anisotropy=skin.normalMap.anisotropy=4
+  skin.customProgramCacheKey=()=>'courier skin'
+  skin.onBeforeCompile=s=>{
+    s.uniforms.faceWet=uniforms.rainOnCoat
+    s.uniforms.faceBlink=uniforms.blink
+    const varying='varying vec3 vHead, vCornea;\n'
+    s.vertexShader=varying+s.vertexShader.replace('#include <skinnormal_vertex>',`
+      #include <skinnormal_vertex>
+      vHead=position;
+      // A smooth corneal dome follows the animated head. Keep the iris and
+      // the lash line in the baked colour, even as the eyelids close.
+      vec2 iris=position.xy-vec2(sign(position.x)*.0322,1.599);
+      vCornea=normalMatrix*mat3(skinMatrix)*vec3(iris,-.014);
+    `)
+    s.fragmentShader=varying+'uniform float faceWet, faceBlink;\n'+s.fragmentShader
+      .replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        float u=(abs(vHead.x)-.0322)/.0166;
+        float lid=(vHead.y-1.5987-.0017*u)/.0051;
+        float eye=(1.-smoothstep(.69,1.12,u*u+lid*lid))*
+          (1.-smoothstep(-.076,-.067,vHead.z))*(1.-faceBlink);
+        float damp=faceWet*(1.-smoothstep(1.571,1.666,vHead.y));
+        diffuseColor.rgb*=1.-.058*damp;
+        roughnessFactor=mix(max(.32,roughnessFactor-.046-.183*damp),.21,eye);
+      `)
+      .replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        normal=normalize(mix(normal,normalize(vCornea),.94*eye));
+      `)
+      .replace('#include <opaque_fragment>',`
+        vec3 gaze=normalize(vViewPosition);
+        vec3 sky=reflect(-gaze,normal)*mat3(viewMatrix);
+        float edge=pow(1.-clamp(dot(normal,gaze),0.,1.),3.);
+        outgoingLight+=eye*vec3(.035,.046,.059)*smoothstep(.13,.64,sky.y)*(1.-.4*faceWet);
+        outgoingLight+=sqrt(diffuseColor.rgb)*vec3(.085,.042,.03)*edge*(1.-eye);
+        #include <opaque_fragment>
+      `)
+  }
+  return skin
+}
+
+function mountPortrait(avatar,bones,uniforms){
+  const face=portrait.clone()
+  const rig=portrait.skeleton
+  face.bind(new THREE.Skeleton(rig.bones.map(b=>bones[b.name]),rig.boneInverses),portrait.bindMatrix)
+  face.castShadow=face.receiveShadow=true
+  face.boundingSphere=new THREE.Sphere(new V(0,1.11,0),.85)
+  face.material=complexion(portrait.material,uniforms)
+  avatar.add(face)
+  bones.Head.add(templeHair())
+  return face
+}
+
+// Tapered wisps swept over the new hairline and across the cheekbones.
+// Coordinates are in millimetres in the courier's unposed head frame.
+function templeHair(){
+  const vertices=[],rgb=[],triangles=[]
+  for(const side of [-1,1])for(let j=0;j<24;j++){
+    const wave=sin(2.36*j+side),offset=cos(4.1*j),t=(j%12)/11
+    const line=j<12?[
+      [69+t*5,38+t*10,1634],[74+t*4,32+7*t,1609],
+      [73+2*wave,36+6*t,1587],[70+2*wave,42+5*t,1566+offset*4],
+      [68+2*wave,40+5*t+offset,1551+wave*4],
+      [68+5*t+2*offset,31+4*t,1528+14*t+6*offset]
+    ]:[
+      [39+t*20,102-18*t,1664],[50+t*17,90-22*t,1646+offset*3],
+      [63+t*11,71-22*t,1629+offset*3],[75+t*4,48-19*t,1618+4*wave],
+      [79+t,23-16*t,1613+6*wave],[82,2-9*t,1625]
+    ]
+    const curve=new THREE.CatmullRomCurve3(line.map(([x,y,z])=>new V(x*side,y-16,z-1507)))
+    const shade=new THREE.Color(j%5===0?0x663621:j%3===0?0x321c14:0x45261a)
+    const width=(j<12?.69:.53)*(.86+.26*offset)
+    const axis=new V(),radial=new V(),point=new V()
+    for(let k=0;k<=16;k++){
+      const u=k/16
+      curve.getPoint(u,point)
+      curve.getTangent(u,axis)
+      const radius=width*Math.pow(1-u,.58)+.025
+      const first=vertices.length/3
+      for(let h=0;h<3;h++){
+        radial.set(side,0,0).addScaledVector(axis,-axis.x*side).normalize()
+          .applyAxisAngle(axis,h*2.094395).multiplyScalar(radius).add(point).multiplyScalar(.001)
+        vertices.push(...radial)
+        rgb.push(shade.r,shade.g,shade.b)
+        const a=first+h,b=first+(h+1)%3
+        if(k)triangles.push(a-3,b-3,a,a,b-3,b)
+      }
+    }
+  }
+  const g=new THREE.BufferGeometry()
+  g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3))
+  g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3))
+  g.setIndex(triangles)
+  g.computeVertexNormals()
+  const hair=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.57}))
+  hair.receiveShadow=true
+  return hair
 }
 
 function outfit(mesh,role,look,key,male){
@@ -59,11 +166,33 @@ function outfit(mesh,role,look,key,male){
   const names=mesh.skeleton.bones.map(o=>o.name)
   const handL=names.indexOf('HandL'),handR=names.indexOf('HandR')
   const folded=names.indexOf('Paper')
+  const head=names.indexOf('Head'),jaw=names.indexOf('Jaw'),chest=names.indexOf('Chest')
+  const omit=new Uint8Array(p.count)
   for(let i=0;i<p.count;i++){
     const area=Math.round(uv.getX(i)*16)
     let x=p.getX(i), y=p.getY(i), z=p.getZ(i)
     const grain=unit((1.27-y)*1.31)
     const bind=joint.getX(i)
+    // Only the courier replaces the original neck, face and eyebrows.
+    // The felt brim, scalp, loose locks and Braid stay on their own bones.
+    if(bind===folded)omit[i]=1
+    if(role==='nell'){
+      const kind=Math.floor(uv.getY(i)*16)
+      if(bind===jaw || (bind===chest&&kind===8) ||
+         (bind===head&&(kind===8||kind===9||
+           (kind===7&&y<1.63&&Math.abs(x)<.061&&z<-.072))))omit[i]=1
+      if(bind===head&&kind===7){
+        if(y<1.581&&z<-.029)omit[i]=1
+        // Tuck the hair behind the ears and lift the centre of the
+        // hairline under the brim. Leave the braid's attachment fixed.
+        const side=THREE.MathUtils.smoothstep(Math.abs(x),.045,.064)
+        const tuck=side*(1-THREE.MathUtils.smoothstep(Math.abs(z+.002),.014,.032))
+        const lower=1-THREE.MathUtils.smoothstep(y,1.599,1.626)
+        x-=Math.sign(x)*.018*tuck*lower
+        y+=.011*tuck*lower
+        y+=.016*THREE.MathUtils.smoothstep(-z,.071,.091)*unit((1.676-y)/.025)
+      }
+    }
     if(bind===handL||bind===handR){
       // Bend distal digits while keeping knuckles attached to the glove.
       const curl=unit((.772-y)*44)*unit((.255-Math.abs(x))*33)
@@ -145,8 +274,10 @@ function outfit(mesh,role,look,key,male){
   }
   // Render the creased, printed sheet separately only when in use.
   const kept=[]
-  for(let i=0;i<g.index.count;i+=3)if(joint.getX(g.index.getX(i))!==folded)
-    kept.push(g.index.getX(i),g.index.getX(i+1),g.index.getX(i+2))
+  for(let i=0;i<g.index.count;i+=3){
+    const a=g.index.getX(i),b=g.index.getX(i+1),c=g.index.getX(i+2)
+    if(!omit[a]&&!omit[b]&&!omit[c])kept.push(a,b,c)
+  }
   g.setIndex(kept)
   const material=dress(mesh.material,false,male)
   const o={geometry:g,material}
@@ -257,6 +388,7 @@ export function makePerson(role='nell'){
   })
   const B=bones
   articulateDigits(mesh,B)
+  const face=role==='nell'?mountPortrait(avatar,B,mat.userData):null
   const id=people++
   const phase=(id*5.221)%6.283
   const scale=look?.[5]??({sheriff:1.076,stable:1.026})[role]??1
@@ -312,6 +444,7 @@ export function makePerson(role='nell'){
     mat.userData.rainOnCoat.value=wet
     const eyelid=Math.abs((t+.21*sin(t*.93))%4.43-2.13)
     mat.userData.blink.value=1-THREE.MathUtils.smoothstep(eyelid,.015,.109)
+    if(face)face.morphTargetInfluences[face.morphTargetDictionary.Blink]=mat.userData.blink.value
     B.Hips.position.y=mounted?.112+.023*(1+nod)*riding:.932-motion*(.022+.062*run)+lift*(.025+.026*run)
     if(mountLift!=null)B.Hips.position.y=.932-.82*mountLift
     B.Hips.position.x=mounted?-.034*steer*(.4+riding):.022*motion*cos(stride)+.032*shift

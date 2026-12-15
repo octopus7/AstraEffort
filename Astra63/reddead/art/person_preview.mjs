@@ -1,4 +1,4 @@
-// Optional headless actor look-development. Run from game directory after building both GLBs.
+// Headless actor look-development. Run from the game directory after exporting the GLBs.
 import { chromium } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 const html=`<body style="margin:0"><script type=importmap>{"imports":{"three":"/build/three.module.js","three/addons/":"/examples/jsm/"}}</script><script type="module">
@@ -50,11 +50,11 @@ page.on('pageerror',e=>console.error(e))
 await page.route('**/*',async route=>{
   const url=new URL(route.request().url()).pathname
   if(url==='/')return route.fulfill({status:200,body:html,contentType:'text/html'})
-  if(!/^\/(?:horse\.js|person\.js|models\/(?:horse|person)\.glb|(?:build|examples)\/[\w./-]+\.js)$/.test(url)||url.includes('..'))return route.abort()
-  const path=(url==='/horse.js'||url==='/person.js'?'src':url.includes('.glb')?'public':'node_modules/three')+url
+  if(!/^\/(?:[\w-]+\.js|models\/(?:horse|person|clove-head|nell-head)\.glb|(?:build|examples)\/[\w./-]+\.js)$/.test(url)||url.includes('..'))return route.abort()
+  const path=(url.startsWith('/models/')?'public':url.indexOf('/',1)<0?'src':'node_modules/three')+url
   return route.fulfill({status:200,body:readFileSync(path),contentType:url.endsWith('js')?'text/javascript':'model/gltf-binary'})
 })
 await page.goto('http://localhost/')
 await page.waitForSelector('body#done',{timeout:8000})
-await page.screenshot({path:'source-art/person-preview3.png'})
+await page.screenshot({path:process.argv[2]??'.cache/person-preview.png'})
 }finally{await browser.close()}

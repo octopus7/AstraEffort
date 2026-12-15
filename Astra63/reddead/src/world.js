@@ -125,6 +125,7 @@ export async function createWorld(canvas){
  const lens=cinema(renderer,camera,light)
  const groom=scene.getObjectByName('Clove guard hairs')
  const mareHead=groom.parent.skeleton.getBoneByName('head')
+ const riderHead=scene.getObjectByName('nell').getObjectByName('Head')
  const coat=groom.geometry
  lens.stats.coat=coat.userData
  const modes=['light','balanced','high']
@@ -192,7 +193,13 @@ export async function createWorld(canvas){
   let d=focus?f*.77:(f+1.8*gallop)*zoom
   let base=y+anchor+close*(.119+.204*seatHeight)
   v.set(x+rx*right,base,z+rz*right)
-  if(inspection){
+  const rider=inspection?.subject==='nell'
+  if(rider){
+    // Frame the animated head in the same bind space on foot or in the saddle.
+    riderHead.localToWorld(v.set(0,.034,.087))
+    base=v.y
+    d=inspection.distance
+  }else if(inspection){
     // Follow the animated poll, including the dip to the creek. Orbiting
     // behind the saddle moves the subject from the muzzle to the croup.
     mareHead.getWorldPosition(v)
@@ -221,7 +228,7 @@ export async function createWorld(canvas){
   look.set(v.x,base,v.z)
   camera.lookAt(look)
   camera.fov=inspection?38:54+gallop*7-9*close
-  let focusDistance=camera.position.distanceTo(look)
+  let focusDistance=camera.position.distanceTo(look)-(rider ? .033 : 0)
   if(focus&&portrait(ui.talk)){
     const [nx,nz]=focus
     const facing=dir(s,focus)
@@ -249,10 +256,13 @@ export async function createWorld(canvas){
     quality=idx;localStorage.setItem('mc-quality',mode);resize()
   },
   get inspecting(){return !!inspection},
-  inspect(s){
-    if(inspection){inspection=null;return true}
-    if(s.phase==='chase'||s.call||abs(s.speed)>.18||abs(s.turn)>.1||hypot(s.horseX-s.x,s.horseZ-s.z)>3.8)return false
-    inspection={yaw:s.horseYaw-2.17,pitch:.053,distance:1.68}
+  inspect(s,subject){
+    if(!subject||inspection?.subject===subject){inspection=null;return true}
+    if(s.phase==='chase'||s.call||abs(s.speed)>.18||abs(s.turn)>.1)return false
+    if(subject==='clove'&&hypot(s.horseX-s.x,s.horseZ-s.z)>3.8)return false
+    inspection=subject==='nell'?
+      {subject,yaw:(s.mounted?s.horseYaw:s.yaw)-2.64,pitch:-.032,distance:.72}:
+      {subject,yaw:s.horseYaw-2.17,pitch:.053,distance:1.68}
     return true
   },
   orbit(dx,dy){
@@ -262,6 +272,7 @@ export async function createWorld(canvas){
     }else{yaw+=dx;pitch=clamp(pitch+dy,-.2,1.07);hold=1.12}
   },
   zoom(d){
+    if(inspection?.subject==='nell'){inspection.distance=clamp(inspection.distance+.68*d,.36,1.28);return}
     if(inspection){inspection.distance=clamp(inspection.distance+1.38*d,.89,3.85);return}
     // Keep the old close framing as a detent. Scroll again for inspection.
     const next=clamp(zoom+d,.397,1.6)
