@@ -2,7 +2,7 @@
 
 A collection of 3D games and modeling studies made with **Astra 6.2** and **Astra 6.3**.
 
-**Interactive** · [Creek village](#creek-village) · [RustCraft](#rustcraft) · [Azureleaf](#azureleaf) · [Astra Arcade](#astra-arcade) · [Ameagari](#ameagari) · [Orange Grove](#orange-grove) · [Princess](#princess)
+**Interactive** · [Creek village](#creek-village) · [RustCraft](#rustcraft) · [Mercy Creek](#mercy-creek) · [Azureleaf](#azureleaf) · [Astra Arcade](#astra-arcade) · [Ameagari](#ameagari) · [Orange Grove](#orange-grove) · [Princess](#princess)
 
 **Modeling studies** · [Character modeling](#character-modeling) · [Character busts](#character-busts) · [Port Azure](#port-azure) · [Rust Nature](#rust-nature) · [Green Payphone](#green-payphone)
 
@@ -24,6 +24,14 @@ Explore [Tideglass Islands](Astra63/rustcraft/), a first-person voxel sandbox fo
 ![Sunset over a wooden pier, a sailboat, and a striped lighthouse in Tideglass Islands](Astra63/rustcraft/docs/screenshots/23/sunset.png)
 
 [Island tour · 49 s](Astra63/rustcraft/docs/media/tideglass.mp4) · [Gameplay · 42 s](Astra63/rustcraft/docs/media/fieldwork.mp4) · [Lighting and water studies](Astra63/rustcraft/docs/IMPROVEMENTS.md)
+
+### Mercy Creek
+
+Ride as Nell, a mail carrier tracking a missing printer in [Mercy Creek (비가 지운 길)](Astra63/reddead/), a Korean-language Western for desktop browsers. Follow red ink upstream before the rain washes away the hoofprints. On the ride home, take the railway bridge or slip through the willows at the ford. Return the next morning to see how your decision changed the town.
+
+![Nell on horseback beside a streak of red ink in the creek as a steam train crosses the bridge](Astra63/reddead/evidence/02/creek.jpg)
+
+[Controls and local setup](Astra63/reddead/README.md) · [Main street](Astra63/reddead/evidence/02/town.jpg) · [The sawmill in the rain](Astra63/reddead/evidence/02/mill.jpg) · [Playtests and performance](Astra63/reddead/evidence/02/REPORT.md)
 
 ### Azureleaf
 

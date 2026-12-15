@@ -1,0 +1,146 @@
+
+> mercy-creek@1.0.0 test
+> node --test tests/*.test.js
+
+TAP version 13
+# Subtest: the creek opens with two leads and ink can be investigated immediately
+ok 1 - the creek opens with two leads and ink can be investigated immediately
+  ---
+  duration_ms: 1.1901
+  type: 'test'
+  ...
+# Subtest: ink first and sheriff first change dialogue without losing either investigation
+ok 2 - ink first and sheriff first change dialogue without losing either investigation
+  ---
+  duration_ms: 0.3364
+  type: 'test'
+  ...
+# Subtest: stable, cloth and proof react to the evidence found before meeting them
+ok 3 - stable, cloth and proof react to the evidence found before meeting them
+  ---
+  duration_ms: 0.269
+  type: 'test'
+  ...
+# Subtest: rain fades the hoofprints progressively but leaves cloth and the mill accessible
+ok 4 - rain fades the hoofprints progressively but leaves cloth and the mill accessible
+  ---
+  duration_ms: 12.1539
+  type: 'test'
+  ...
+# Subtest: the cloth or approach to the sawmill starts rain even on a quick ride
+ok 5 - the cloth or approach to the sawmill starts rain even on a quick ride
+  ---
+  duration_ms: 1.6981
+  type: 'test'
+  ...
+# Subtest: surface sounds distinguish bridge, water, dry trail, mud and grass
+ok 6 - surface sounds distinguish bridge, water, dry trail, mud and grass
+  ---
+  duration_ms: 0.2276
+  type: 'test'
+  ...
+# Subtest: speed ramps up, brakes through a stop, reverses and drains or restores stamina
+ok 7 - speed ramps up, brakes through a stop, reverses and drains or restores stamina
+  ---
+  duration_ms: 1.5976
+  type: 'test'
+  ...
+# Subtest: walking, trotting and galloping have distinct speeds and shallow water slows the horse
+ok 8 - walking, trotting and galloping have distinct speeds and shallow water slows the horse
+  ---
+  duration_ms: 2.7453
+  type: 'test'
+  ...
+# Subtest: dismount, whistle, close-range remount and mounted movement keep rider and horse in sync
+ok 9 - dismount, whistle, close-range remount and mounted movement keep rider and horse in sync
+  ---
+  duration_ms: 1.5079
+  type: 'test'
+  ...
+# Subtest: solid walls and world bounds stop travel and an obstructed dismount is refused
+ok 10 - solid walls and world bounds stop travel and an obstructed dismount is refused
+  ---
+  duration_ms: 1.0042
+  type: 'test'
+  ...
+# Subtest: checkpoint restore preserves progress while clearing transient motion and tolerating invalid data
+ok 11 - checkpoint restore preserves progress while clearing transient motion and tolerating invalid data
+  ---
+  duration_ms: 1.8535
+  type: 'test'
+  ...
+# Subtest: the chase blocks dismount and dialogue, with a grace window then capture and retry
+ok 12 - the chase blocks dismount and dialogue, with a grace window then capture and retry
+  ---
+  duration_ms: 9.969
+  type: 'test'
+  ...
+# Subtest: at the same moderate pace the exposed bridge is riskier than the sheltered ford
+ok 13 - at the same moderate pace the exposed bridge is riskier than the sheltered ford
+  ---
+  duration_ms: 14.9104
+  type: 'test'
+  ...
+# Subtest: bridge chase permits law ending, reload and postscript exploration
+ok 14 - bridge chase permits law ending, reload and postscript exploration
+  ---
+  duration_ms: 4.0313
+  type: 'test'
+  ...
+# Subtest: bridge chase permits print ending, reload and postscript exploration
+ok 15 - bridge chase permits print ending, reload and postscript exploration
+  ---
+  duration_ms: 2.3816
+  type: 'test'
+  ...
+# Subtest: ford chase permits law ending, reload and postscript exploration
+ok 16 - ford chase permits law ending, reload and postscript exploration
+  ---
+  duration_ms: 4.2985
+  type: 'test'
+  ...
+# Subtest: ford chase permits print ending, reload and postscript exploration
+ok 17 - ford chase permits print ending, reload and postscript exploration
+  ---
+  duration_ms: 3.2653
+  type: 'test'
+  ...
+# Subtest: the trestle blocks a dismount through a railing and remount through a wall
+ok 18 - the trestle blocks a dismount through a railing and remount through a wall
+  ---
+  duration_ms: 1.2166
+  type: 'test'
+  ...
+# Subtest: calling a horse through a closed wall stops it before contact
+ok 19 - calling a horse through a closed wall stops it before contact
+  ---
+  duration_ms: 2.65
+  type: 'test'
+  ...
+# Subtest: a zero-length frame after resume does not invalidate a pursuit
+ok 20 - a zero-length frame after resume does not invalidate a pursuit
+  ---
+  duration_ms: 0.1584
+  type: 'test'
+  ...
+# Subtest: finish the print epilogue without repeating its marker after reload
+ok 21 - finish the print epilogue without repeating its marker after reload
+  ---
+  duration_ms: 0.2613
+  type: 'test'
+  ...
+# Subtest: finish the law epilogue without repeating its marker after reload
+ok 22 - finish the law epilogue without repeating its marker after reload
+  ---
+  duration_ms: 0.2172
+  type: 'test'
+  ...
+1..22
+# tests 22
+# suites 0
+# pass 22
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 130.1814

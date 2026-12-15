@@ -1,0 +1,6 @@
+{
+  "name":"mercy-creek","private":true,"version":"1.0.0","type":"module",
+  "scripts":{"dev":"vite","build":"vite build --base=./ && node scripts/manifest.mjs && npm run check:assets","check:assets":"node scripts/size.mjs","preview":"vite preview --host 127.0.0.1","test":"node --test tests/*.test.js"},
+  "dependencies":{"three":"0.180.0"},
+  "devDependencies":{"vite":"7.3.1","playwright-core":"1.57.0"}
+}

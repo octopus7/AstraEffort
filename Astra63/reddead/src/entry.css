@@ -1,0 +1,40 @@
+html,body{margin:0;background:#141918}
+body:has(#gate:not([hidden])) > :not(#gate){display:none}
+#gate[hidden]{display:none}
+#gate{
+ --cream:#fff0cc;--honey:#efc67a;
+ display:grid;place-items:center;
+ font:15px/1.6 "Malgun Gothic",sans-serif;position:fixed;z-index:500;inset:0;
+ background:#2f3939;color:var(--cream);overflow:hidden;isolation:isolate;text-align:center
+}
+#gate::before,#gate::after{content:"";position:absolute;inset:-16px;z-index:-2;pointer-events:none}
+#gate::before{background:url('/prairie.jpg') 50% 45% / cover;filter:blur(3px) saturate(.83)}
+#gate::after{z-index:-1;background:radial-gradient(ellipse at center,#13181233,#15191325 45%,#0a100e8f),linear-gradient(180deg,#09161b55 0%,#14242444 34%,#10151454 54%,#1a12059d 100%)}
+#gate *{box-sizing:border-box}
+#gframe{position:absolute;inset:clamp(14px,2.8vmin,46px);border:1px solid #eacc8e77;pointer-events:none}
+#gframe i{width:9px;height:9px;position:absolute;transform:rotate(45deg);border:1px solid #efd49a;background:#5e553f}
+#gframe i:nth-child(odd){left:-5px}#gframe i:nth-child(even){right:-5px}
+#gframe i:nth-child(-n+2){top:-5px}#gframe i:nth-child(n+3){bottom:-5px}
+.gContent{display:flex;align-items:center;flex-direction:column;justify-content:center;width:min(83vw,120vh,1150px);text-shadow:0 2px 9px #080a08;margin-bottom:3vh}
+.gBrand{width:100%;display:block;filter:drop-shadow(0 5px 0 #302011b0) drop-shadow(0 2px 20px #11181666);color:var(--cream)}
+.gDate{color:#ffe2a8;display:flex;align-items:center;gap:1.3em;letter-spacing:.48em;font:700 clamp(12px,1.65vh,21px) Georgia,serif;letter-spacing:.47em;padding-left:.4em;margin:0 0 2.6vh}
+.gDate span{font-size:.84em}
+.gContent h1{font:600 clamp(19px,min(3.7vw,3.85vh),45px)/1.32 Batang,serif;letter-spacing:.49em;margin:2.6vh 0 0;display:flex;align-items:center;gap:1.15em;padding-left:.49em}
+.gContent h1::before,.gContent h1::after{content:"";height:1px;width:min(12vw,15vh);background:linear-gradient(90deg,transparent,#ebcc90)}
+.gContent h1::after{transform:rotate(180deg);margin-left:-.49em}
+.gSigil{height:clamp(52px,11vh,140px);color:#ffdfa0;filter:drop-shadow(0 1px 5px #09111788);margin-bottom:.4vh}
+#enter{--cut:10px;clip-path:polygon(0 var(--cut),var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)));
+ background:linear-gradient(105deg,#d99744,#ffd68b 33%,#efb65b 80%,#dd984a);color:#281807;
+ cursor:pointer;margin:9vh 0 1.8vh;padding:0;border:none;
+ height:clamp(50px,7.1vh,77px);position:relative;width:clamp(234px,34vh,330px);outline:1px solid #604020;outline-offset:-5px;
+ display:flex;gap:1.2em;align-items:center;justify-content:center;
+ font:700 clamp(16px,2.1vh,24px) Batang,serif;letter-spacing:.09em;transition:filter .22s}
+#enter:hover,#enter:focus-visible{filter:brightness(1.2)}
+#enter:disabled{cursor:progress}
+#enter svg{width:1.65em}
+#progressNote{color:#ffebc2;font-weight:600;font-size:clamp(13px,1.66vh,18px);letter-spacing:.05em;white-space:pre-wrap}
+#gate small{color:#efe4d1;position:absolute;bottom:6.15vh;left:10%;width:80%;font-size:clamp(12px,1.4vh,16px);text-shadow:0 1px 5px black;word-break:keep-all}
+#gate[aria-busy] #enter svg{animation:ride 1s infinite alternate ease-in-out}
+@keyframes ride{to{transform:translateX(7px)}}
+@media(max-height:520px){.gSigil{display:none}#enter{margin-top:6vh}.gContent{margin-bottom:10vh}}
+@media(max-width:610px){.gContent{width:89vw}.gSigil{height:74px}#gate small{bottom:7vh}.gContent h1{gap:.8em}}
