@@ -1,0 +1,20 @@
+// Analytic soft box reflections. Vertex dye selects water, ink or pearl.
+float3 n=normalize(Nrm.xyz), v=normalize(Eye.xyz);
+float3 r=reflect(-v,n);
+float edge=pow(saturate(1-abs(dot(n,v))),2.8);
+if(Tint.r>.9 && Tint.g>.9) return Tint.b>.9 ? float4(.94,.95,1,.89) : float4(.12,.93,1,1);
+float front=dot(n,v);
+float l=saturate(dot(n,normalize(float3(-.58,-.4,.67))));
+float sky=saturate(r.z*.55+.5);
+float3 env=lerp(float3(.013,.025,.05),float3(.33,.53,.77),sky*sky);
+float3 lamp=normalize(float3(-.64,-.44,.73));
+float highlight=pow(saturate(dot(r,lamp)),23);
+float windowLight=smoothstep(.96,.989,dot(r,lamp))+smoothstep(.97,.995,dot(r,normalize(float3(-.48,.87,.25))));
+float arc=pow(saturate(dot(r,normalize(float3(-.25,.16,-.91)))),11);
+float3 water=env*.51+float3(.06,.13,.19)*l+float3(.19,.50,.67)*arc;
+float3 ink=float3(.44,.009,.021)*(.2+l*.7+arc*1.9)+env*.08;
+float3 gel=float3(.88,.91,.94)*(.41+l*.82)+env*.12;
+float3 col=water*Tint.r+ink*Tint.g+gel*Tint.b;
+col+=float3(.43,.74,.87)*edge+.65*highlight+2.55*windowLight;
+float a=saturate(.43+Tint.g*.49+Tint.b*.54+.51*edge+highlight+windowLight+arc);
+return float4(col,front>0?a:a*.32);

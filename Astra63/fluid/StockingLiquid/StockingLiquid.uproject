@@ -1,0 +1,15 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.9",
+  "Category": "Simulation",
+  "Description": "Real-time droplet and elastic knit study",
+  "Modules": [
+    { "Name": "StockingLiquid", "Type": "Runtime", "LoadingPhase": "Default" },
+    { "Name": "LiquidStudioEditor", "Type": "Editor", "LoadingPhase": "Default" }
+  ],
+  "Plugins": [
+    { "Name": "AndroidFileServer", "Enabled": false },
+    { "Name": "ProceduralMeshComponent", "Enabled": true },
+    { "Name": "EnhancedInput", "Enabled": true }
+  ]
+}
