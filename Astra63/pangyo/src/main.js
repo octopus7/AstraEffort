@@ -61,7 +61,7 @@ export function create(canvas,prefs,ctx,open,save,lock){
   if(gl.isContextLost())return
   renderer.info.reset()
   const k=Math.min(1,s.speed/4)
-  cam.position.set(s.x,1.68+s.y+.027*Math.cos(s.stride*2)*k+Math.sin(s.time*2)*.008,s.z)
+  cam.position.set(s.x,1.68+s.level+s.y+.027*Math.cos(s.stride*2)*k+Math.sin(s.time*2)*.008,s.z)
   cam.rotation.set(s.pitch+s.flash*.069,s.yaw,Math.sin(s.stride)*.01*k+s.damage*Math.sin(s.time*50)*.04,'YXZ')
   cam.updateMatrixWorld()
   for(const e of s.fx)if(e.kind==='sound')sound.play(e.id)

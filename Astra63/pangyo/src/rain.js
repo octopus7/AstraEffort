@@ -1,8 +1,17 @@
 import * as T from 'three'
+import {canvas} from './kit.js'
+import {outline,halfDeck} from './valley.js'
 
 // Each particle is a rain streak and a very short splash on the pavement.
 // Positions wrap in world space, so turning the camera does not move the rain.
 export function rainfall(scene,time,lights){
+ const roof=canvas(512,512,c=>{
+  c.scale(4,4);c.translate(96,64)
+  const path=outline()
+  c.beginPath()
+  for(let i=0;i<path.length;i+=2)c.lineTo(path[i],path[i+1])
+  c.lineWidth=halfDeck*2;c.closePath();c.stroke()
+ })
  const count=11000,random=new Float32Array(count*4)
  let seed=13881
  for(let i=0;i<random.length;i++){
@@ -14,12 +23,13 @@ export function rainfall(scene,time,lights){
  geo.setIndex([0,1,2,0,2,3])
  const mat=new T.ShaderMaterial({
   depthWrite:false,transparent:true,blending:T.AdditiveBlending,side:T.DoubleSide,
-  uniforms:{time,pixel:{value:new T.Vector2()},busX:lights.uniforms.busX,flash:lights.uniforms.flash},
+  uniforms:{time,roof:{value:roof},pixel:{value:new T.Vector2()},busX:lights.uniforms.busX,busZ:lights.uniforms.busZ,flash:lights.uniforms.flash},
   vertexShader:`
    attribute vec4 particle;
-   uniform float time,busX;
+   uniform float time,busX,busZ;
    uniform vec4 flash;
    uniform vec2 pixel;
+   uniform sampler2D roof;
    varying vec2 rainUV;
    varying vec3 radiance;
    void main(){
@@ -29,17 +39,19 @@ export function rainfall(scene,time,lights){
     vec2 pos=particle.xz*46.+drift*time;
     pos=cameraPosition.xz+mod(pos-cameraPosition.xz+23.,46.)-23.;
     float y=fract(cycle)*16.;
+    // Extend rainfall below the street on the recessed river walk.
+    float creek=step(abs(pos.y+427.),75.)*step(-245.,pos.x)*step(pos.x,256.);
+    y-=creek*4.75;
     float d=distance(cameraPosition.xz,pos);
     float visibility=smoothstep(.42,2.8,d)*(1.-smoothstep(14.,23.,d));
-    float ring=abs(length((pos+vec2(32.,0.))/vec2(40.,36.))-1.);
-    if(ring<.082&&y<12.)visibility=0.;
-    float splash=step(y,.21);
+    if(y<14.1)visibility*=1.-textureLod(roof,(vec2(pos.x,-pos.y)+vec2(96.,64.))/128.,0.).a;
+    float splash=step(y,.21)*(1.-creek);
     vec3 p=vec3(pos.x,y,pos.y);
     vec3 offset=vec3(-drift.x,speed,-drift.y)*(.012+.01*particle.w);
     offset=mix(offset,vec3(.018,.072*particle.w,.013),splash);
     vec2 lamp=vec2(mod(p.x+153.,22.)-11.,abs(p.z)-6.93);
     float warm=exp2(-.14*dot(lamp,lamp)-.22*abs(6.7-p.y))*step(-142.,p.x)*step(p.x,115.);
-    float beam=exp2(-.12*distance(p,vec3(busX+10.,1.12,4.4)))*step(busX+5.8,p.x);
+    float beam=exp2(-.12*distance(p,vec3(busX+10.,1.12,busZ)))*step(busX+5.8,p.x);
     vec3 tint=vec3(.22,.33,.42)+vec3(1.,.64,.26)*(warm*2.5+beam*1.25);
     tint+=vec3(.18,.6,.78)*flash.w*exp2(-distance(p,flash.xyz));
     float shine=.064+.12*particle.w*particle.w;

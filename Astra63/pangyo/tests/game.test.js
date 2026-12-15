@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {newGame,goal,tick,travel,interact,dist} from '../src/game.js'
-import {barrier,map,stops,inside,bounds} from '../src/streets.js'
+import {barrier,map,stops,inside,bounds,boarding,coachStop,parked,walkingLevel,beds} from '../src/streets.js'
+import {sections,walkingRoute,spans,spanX,widthAt,section} from '../src/waterway.js'
+import {walk as gallery,halfDeck,cores,pillars} from '../src/valley.js'
 
 function simulate(s,seconds,input){
  for(let i=0;i<Math.round(seconds*60);i++)tick(s,1/60,input)
@@ -64,10 +66,11 @@ test('mission progression checks distance, encounter completion and escort',()=>
  const retry=newGame(s.stage)
  assert.equal(retry.hp,100);assert.equal(retry.foes.length,0)
  const escort=newGame(3)
- Object.assign(escort,{x:29,z:8,cleared:true,started:true})
+ assert.equal(goal(escort).label,'중앙광장 북쪽 길')
+ Object.assign(escort,{x:boarding[0],z:boarding[1],cleared:true,started:true})
  assert.equal(goal(escort).ready,false)
  interact(escort);assert.equal(escort.stage,3)
- for(const p of escort.convoy){p.x=26;p.z=9}
+ for(const p of escort.convoy){p.x=boarding[0]-2;p.z=boarding[1]+1}
  interact(escort);assert.equal(escort.stage,4)
  assert.deepEqual(escort.convoy,[])
 })
@@ -77,7 +80,7 @@ test('the last checkpoint can dispatch the bus after reloading',()=>{
  assert.equal(goal(s).ready,true)
  interact(s);assert.equal(s.stage,5)
  simulate(s,8)
- assert(s.bus>80);assert(s.ending>7)
+ assert(s.bus-coachStop.x>80);assert(s.ending>7)
  assert.equal(goal(s),null)
  assert.equal(s.score,15)
 })
@@ -86,6 +89,84 @@ test('pulse overheats, stops, cools and recharges',()=>{
  simulate(s,2.3,{fire:true})
  assert(s.overheat);assert(s.heat<=1)
  simulate(s,3);assert(!s.overheat);assert.equal(s.heat,0)
+})
+test('the central station block stays pedestrian-only and the bus uses the north street',()=>{
+ const roads=map.roads.filter(([w])=>w>5)
+ for(const [width,p] of roads){
+  const [a,b,c,d]=bounds(p),r=width/2
+  assert(a-r>=111||c+r<=-148||b-r>=98||d+r<=-144,'Motor lane through plaza '+p)
+ }
+ for(const [x,z] of [...parked,[coachStop.x,coachStop.z]]){
+  assert(z< -154||z>105)
+  assert.equal(barrier(x,z),'prop')
+ }
+ assert.equal(barrier(...boarding),'')
+ assert.equal(barrier(-32,1),'prop')
+ for(const [x,z,w,d] of beds)for(const a of [-1,1])for(const b of [-1,1]){
+  assert.notEqual(barrier(x+a*w/2,z+b*d/2),'building','Planter at '+x+', '+z)
+ }
+})
+test('the glass walk closes around the plaza without a reversed pane or a blocked crossing',()=>{
+ const first=gallery[0],last=gallery.at(-1)
+ assert.deepEqual(first.at(-halfDeck,10),last.at(-halfDeck,10))
+ assert.equal(first.inner,0)
+ assert(gallery.some(f=>f.silver&&f.z>30))
+ for(let i=1;i<gallery.length;i++){
+  const a=gallery[i-1],b=gallery[i]
+  const [x,,z]=a.at(-halfDeck,10),[u,,v]=b.at(-halfDeck,10)
+  assert((u-x)*(b.x-a.x)+(v-z)*(b.z-a.z)>0)
+  assert(Math.abs(b.inner-a.inner-Math.hypot(u-x,v-z))<1e-6)
+  assert(!map.buildings.some(([,,,p])=>inside(x,z,p)))
+ }
+ for(const [x,z] of [...pillars,...cores]){
+  assert.equal(barrier(x,z),'prop')
+  assert(gallery.some(f=>Math.hypot(f.x-x,f.z-z)<halfDeck))
+ }
+ for(const point of [[-32,-46],[-32,39],[-71,0],[9,0]])assert.equal(barrier(...point),'')
+})
+function walk(s,x,z){
+ const frames=Math.ceil(24+dist(s,x,z)*9)
+ for(let i=0;i<frames&&dist(s,x,z)>.115;i++){
+  s.yaw=Math.atan2(s.x-x,s.z-z)
+  tick(s,1/60,{f:1,run:true})
+ }
+ assert(dist(s,x,z)<.12,'Blocked en route to '+[x,z]+' at '+[s.x,s.z])
+}
+test('walk from the station through the shops, both decks and the office promenade',()=>{
+ const s=newGame(0,true)
+ for(const [x,z] of [[36,12],[36,-14],[-28,-14]])walk(s,x,z)
+ for(const p of walkingRoute)for(let i=0;i<p.length;i+=2){
+  walk(s,p[i],p[i+1])
+  assert.equal(s.level,0)
+ }
+ for(const span of spans){
+  for(let z=span.min;z<=span.max;z+=.3){
+   const x=spanX(span,z)
+   assert.equal(barrier(x,z),'')
+   for(const d of [-1,1])assert.equal(barrier(x+d*widthAt(span,z),z),'prop')
+  }
+ }
+})
+test('the lower path passes under the deck while the stream and handrails block movement',()=>{
+ for(const row of sections)for(let i=1;i<row.z.length;i++)assert(row.z[i]>row.z[i-1])
+ const s=newGame(0,true)
+ const path=x=>{const {z}=section(x);return (z[2]+z[3])/2}
+ Object.assign(s,{x:10,z:section(10).z[0]-1})
+ walk(s,10,path(10))
+ for(let x=10;x>=-66;x-=2){
+  walk(s,x,path(x))
+  assert(Math.abs(s.level+3.71)<.03)
+ }
+ travel(s,stops.findIndex(([name])=>name==='운중천 산책로'))
+ simulate(s,6.6,{f:1,run:true})
+ assert(s.x< -37&&Math.abs(s.level+3.71)<.03)
+ const deck=spans[0],z=-430,x=spanX(deck,z)
+ assert.equal(walkingLevel(x,z),0)
+ assert.equal(barrier(x,z,coachStop.x,-4),'water')
+ Object.assign(s,{x,z,level:0,yaw:Math.PI/2})
+ simulate(s,2,{f:1,jump:true,run:true})
+ assert(s.x>x-widthAt(deck,z)&&s.x<x-1)
+ assert.equal(s.level,0)
 })
 test('all free-roam stops are connected to the station on the 1 m walkable grid',()=>{
  const stride=1001

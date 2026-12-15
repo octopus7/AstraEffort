@@ -6,6 +6,7 @@ import {createSky} from './sky.js'
 import {skyline} from './horizon.js'
 import {streetSurface,districtLighting} from './pavementLight.js'
 import {rainfall} from './rain.js'
+import {section,waterLevel} from './waterway.js'
 
 export function atmosphere(scene,renderer,lights,hdr){
  const noiseMap={value:noiseTexture()},time={value:0}
@@ -15,11 +16,14 @@ export function atmosphere(scene,renderer,lights,hdr){
   type:hdr?T.HalfFloatType:T.UnsignedByteType,
   generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
  })
+ const streamMirror=mirror.clone()
  const reflected=new T.PerspectiveCamera()
- const streets=streetSurface(districtSurface(),pavement(),mirror,time,noiseMap,lights,scene.fog.color)
+ const streets=streetSurface(districtSurface(),pavement(),mirror,streamMirror,time,noiseMap,lights,scene.fog.color)
  const rain=rainfall(scene,time,lights)
  scene.add(streets)
+ let banks
  function populate(district){
+  banks=district.banks
   streets.material.uniforms.districtLights.value=districtLighting(district)
   lights.populate(district)
  }
@@ -29,6 +33,7 @@ export function atmosphere(scene,renderer,lights,hdr){
  function resize(w,h,mode){
   const ratio=mode==='low'?.48:mode==='ultra'?.83:.62
   mirror.setSize(Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio)))
+  streamMirror.setSize(Math.max(1,Math.round(w*ratio*.71)),Math.max(1,Math.round(h*ratio*.71)))
   streets.material.uniforms.economy.value=mode==='low'
   streets.material.uniforms.ultra.value=mode==='ultra'
   rain.resize(w,h,mode)
@@ -63,10 +68,11 @@ export function atmosphere(scene,renderer,lights,hdr){
   }finally{renderer.setRenderTarget(target)}
  }
  function lose(){
-  ready=false;frame=0;mirror.dispose()
+  ready=false;frame=0;mirror.dispose();streamMirror.dispose()
  }
  function render(cam,t,low){
   time.value=t
+  banks.visible=cam.position.z< -100&&cam.position.z> -840&&cam.position.x> -540
   sky.update(cam,t,low)
   rain.mesh.visible=false
   streets.visible=false
@@ -84,6 +90,14 @@ export function atmosphere(scene,renderer,lights,hdr){
    reflected.updateProjectionMatrix()
    renderer.setRenderTarget(mirror)
    renderer.render(scene,reflected)
+   // Reflect the lower channel from its own plane, only near the floodplain.
+   const {x,z}=cam.position
+   const reach=section(x)
+   if(reach&&Math.abs(z-reach.z[6])<118){
+    reflected.position.y=2*waterLevel-cam.position.y
+    renderer.setRenderTarget(streamMirror)
+    renderer.render(scene,reflected)
+   }
    renderer.setRenderTarget(null)
   }
   lights.bindShadow()

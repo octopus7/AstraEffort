@@ -3,6 +3,8 @@ import {station} from './station.js'
 import {stationTrees} from './foliage.js'
 import {bus,parkedCars} from './vehicles.js'
 import {lamps} from './lighting.js'
+import {coachStop} from './streets.js'
+import {atrium} from './atrium.js'
 
 const pi=Math.PI,steel=0x354858,edge=0x798c98,rubber=0x131e27
 function streetFurniture(scene,{block,strip,post}){
@@ -26,15 +28,7 @@ function streetFurniture(scene,{block,strip,post}){
    }
   }
   glow(scene,x,6.72,bulbZ,0xffbc65,4.63,.59)
-  if(x%4===0)continue
-  for(let n=2;n<21;n+=2.9){
-   if(Math.abs(x+n-37.5)<3||Math.abs(x+n+48)<2.6)continue
-   const bx=x+n
-   post(steel,bx,.423,z,.148,.846,.148)
-   post(rubber,bx,.045,z,.23,.09,.23)
-   post(edge,bx,.87,z,.169,.045,.169)
-   for(const y of [.674,.754])strip(0xb69d52,bx,y,z,.16,.038,.16)
-  }
+
  }
  for(const x of [-112,-101,-62,-15,12,77,86,101])for(const side of [-1,1]){
   const z=side*21
@@ -49,7 +43,7 @@ function streetFurniture(scene,{block,strip,post}){
   }
   for(let n=0;n<3;n++)block(0x8b6441,x,.75+.146*n,z+side*(.33+.014*n),3.34,.12,.064,0,side*.09)
  }
- for(const [x,z] of [[39,8.3],[-14,-8.3],[-50,8.35],[85,-8.3]]){
+ for(const [x,z] of [[-31,-157.7],[-24,-173.1],[-31,-265],[-24,-276]]){
   post(steel,x,2.71,z,.143,5.42,.143)
   post(steel,x,.19,z,.274,.38,.274)
   block(0x17232a,x,4.89,z,.32,1.46,.52)
@@ -88,7 +82,7 @@ function display(active){
   c.font='bold 25px Arial';c.fillText(active?'B O A R D I N G':'O F F L I N E',384,273)
   c.fillStyle='#223a44';c.fillRect(22,324,724,2)
   c.fillStyle='#c6d4d8';c.font='bold 45px "Malgun Gothic"'
-  c.fillText('751',93,402);c.fillText('판교역',301,402)
+  c.fillText('751',93,402);c.fillText('판교역 북편',308,402)
   c.fillStyle=ink;c.fillText(active?'승차 가능':'대기 중',602,402)
   c.fillStyle='#01081229'
   for(let i=70;i<h;i+=4)c.fillRect(0,i,w,1)
@@ -110,19 +104,19 @@ function information(scene,{block,strip,post}){
  const off=display(false),on=display(true)
  const board=panel(scene,off,3,1.98,-16.523,1.448,.843)
  lettering(scene,3,2.66,-16.539,1.42,.264,0,'판교역  |  성남시','#1c456c','#ffffee')
- const z=8.41
- post(steel,30,1.977,z,.136,3.955,.136)
- post(edge,30,.14,z,.245,.28,.245)
- block(0x26394b,30,3.55,z,.171,1.105,1.786)
- block(steel,30,4.117,z,.27,.09,1.93)
- strip(0xffdfaf,30,3.02,z,.2,.027,1.68)
- block(0x1b3343,30,1.82,z,.179,1.33,.508)
+ const z=coachStop.z+3.6,x=coachStop.x+7
+ post(steel,x,1.977,z,.136,3.955,.136)
+ post(edge,x,.14,z,.245,.28,.245)
+ block(0x26394b,x,3.55,z,.171,1.105,1.786)
+ block(steel,x,4.117,z,.27,.09,1.93)
+ strip(0xffdfaf,x,3.02,z,.2,.027,1.68)
+ block(0x1b3343,x,1.82,z,.179,1.33,.508)
  for(const sign of [-1,1]){
   const r=sign*pi/2
-  lettering(scene,30+sign*.09,3.55,z,1.64,.95,r,'751','#14548f','#ffffff','PANGYO')
-  lettering(scene,30+sign*.095,2.305,z,.478,.203,r,'판교역','#216495','#edf8ff')
+  lettering(scene,x+sign*.09,3.55,z,1.64,.95,r,'751','#14548f','#ffffff','PANGYO')
+  lettering(scene,x+sign*.095,2.305,z,.478,.203,r,'역 북편','#216495','#edf8ff')
   for(let i=0;i<6;i++){
-   strip(0x88aec6,30+sign*.095,2.08-i*.137,z,.008,.086,.326)
+   strip(0x88aec6,x+sign*.095,2.08-i*.137,z,.008,.086,.326)
   }
  }
  return s=>{board.material.map=s.stage>=2?on:off}
@@ -130,7 +124,8 @@ function information(scene,{block,strip,post}){
 
 export function plaza(scene){
  const kit=batch(scene)
- station(scene,kit)
+ const gallery=station(scene,kit)
+ const jets=atrium(scene,kit)
  const wind=stationTrees(scene,kit)
  streetFurniture(scene,kit)
  parkedCars(scene,kit)
@@ -140,10 +135,10 @@ export function plaza(scene){
  const headlamps=[-1,1].map(sign=>glow(coach,5.9,.947,sign*.876,0xffd696,2.4,.94))
  for(const sign of [-1,1])glow(coach,-5.92,.97,sign*1.04,0xff2a13,1.42,.64)
  return (s,low)=>{
-  wind(s.time,low)
-  coach.position.set(s.bus,0,4.4)
+  wind(s.time,low);jets(s.time);gallery(s.time)
+  coach.position.set(s.bus,0,coachStop.z)
   coach.userData.animate(s.bus,s.time)
-  const dx=s.x-s.bus-5.82,angle=Math.max(0,dx/Math.hypot(dx,s.z-4.4,1.2))
+  const dx=s.x-s.bus-5.82,angle=Math.max(0,dx/Math.hypot(dx,s.z-coachStop.z,1.2))
   for(const lamp of headlamps)lamp.material.opacity=.24+1.15*angle**3
   signs(s)
  }

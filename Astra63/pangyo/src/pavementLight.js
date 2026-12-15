@@ -1,8 +1,10 @@
 import * as T from 'three'
 import {canvas} from './kit.js'
+import {cityGround} from './floodplain.js'
 import {shopLights} from './station.js'
 import {lamps,shadowGLSL} from './lighting.js'
-import {trees,shelters,pillars,parked} from './streets.js'
+import {trees,shelters,parked,skylight} from './streets.js'
+import {pillars,cores,downlights} from './valley.js'
 
 // Stationary area emitters are integrated in a small street-space atlas.
 // The RGB channels hold irradiance, alpha stores contact visibility.
@@ -28,23 +30,24 @@ function lightAtlas(){
    pool(x+4.9*a,z,4.9,3.5,'255,192,112',.67)
    pool(x+5.2*a,z,2.2,2.4,white,.42)
   }
-  for(let i=0;i<40;i++){
-   const a=i*Math.PI/20
-   pool(-32+40*Math.cos(a),36*Math.sin(a),6.9,6.8,'255,178,85',i%3===0?.29:.205)
-  }
+  for(const {x,z} of downlights)pool(x,z,6.6,6.6,'255,193,118',.21)
   for(const [x,z,isCool] of shopLights){
    pool(x,z,7.6,6.3,isCool?cool:'255,183,103',.47)
    pool(x,z,5.9,3.7,white,.3)
   }
   for(const x of [-93,16,82])for(const z of [-11.2,11.2])pool(x,z,2,2,cool,.42)
-  for(const [x,z] of [[39,8.3],[-14,-8.3],[-50,8.35],[85,-8.3]])pool(x,z,3,3,'255,35,16',.14)
+  const {x:cx,z:cz,w,d}=skylight
+  for(const k of [-1,1])for(let i=-4;i<=4;i++){
+   pool(cx+w*k*.5,cz+i*2.2,3.55,3.1,'109,146,255',.41)
+   pool(cx+i*2.4,cz+d*k*.5,3.15,3.5,'156,137,255',.4)
+  }
   c.globalCompositeOperation='destination-out'
   function contact(x,z,w,d,a){pool(x,z,w,d,'0,0,0',a)}
   for(const [x,z] of pillars)contact(x,z,2.9,2.85,.81)
+  for(const [x,z] of cores)contact(x,z,6,6,.98)
   for(const [x,z] of trees){
    contact(x,z,3.2,2.9,.42);contact(x,z,1.85,1.78,.78)
   }
-  for(const [x,z] of parked)contact(x,z,4.2,2.25,.94)
   for(const [x,z] of shelters)contact(x,z,7.48,4.05,.93)
   for(const [x,,z] of lamps)contact(x,z*8.45/6.93,.63,.68,.74)
   for(const x of [-112,-101,-62,-15,12,77,86,101]){
@@ -80,6 +83,7 @@ export function districtLighting({lamps,entries,trees}){
   c.globalCompositeOperation='destination-out'
   for(const [,,x,z] of lamps)spot(x,z,1.59,'0,0,0')
   for(const [x,z] of trees)spot(x,z,2.76,'0,0,0')
+  for(const [x,z] of parked)for(let i=-1;i<=1;i++)spot(x+i*1.47,z,2.2,'0,0,0')
  })
  atlas.colorSpace=T.NoColorSpace
  return atlas
@@ -125,19 +129,25 @@ function aggregate(){
 }
 
 const vertex=`
+attribute float zone;
+varying float terrain;
 varying vec3 p;
 varying vec4 ndc;
 void main(){
+ terrain=zone;
  p=(modelMatrix*vec4(position,1.)).xyz;
  ndc=projectionMatrix*viewMatrix*vec4(p,1.);
  gl_Position=ndc;
 }
 `
 const fragment=shadowGLSL+`
+varying float terrain;
+uniform sampler2D streamMirror;
+uniform vec4 aperture;
 varying vec3 p;
 varying vec4 ndc;
 uniform sampler2D plan,detail,streetLights,districtLights,noiseMap,refl,grit;
-uniform float time,busX,restored;
+uniform float time,busX,busZ,restored;
 uniform bool economy,ultra;
 uniform vec4 flash,beacon;
 uniform vec3 haze;
@@ -178,7 +188,7 @@ float visibility(vec3 q,float seed){
 }
 vec3 direct(vec2 w){
  // Two low beams, a rear light pair, boarding light and the active information screen.
- vec2 b=w-vec2(busX,4.4);
+ vec2 b=w-vec2(busX,busZ);
  float ahead=max(b.x-5.8,0.);
  float width=.55+ahead*.19;
  float cone=exp2(-sq((abs(b.y)-.88)/width)*1.8);
@@ -195,6 +205,7 @@ vec3 direct(vec2 w){
 }
 void main(){
  vec2 w=p.xz;
+ if(all(lessThan(abs(w-aperture.xy),aperture.zw)))discard;
  vec3 view=cameraPosition-p;
  float d=length(view);
  vec3 v=view/d;
@@ -206,9 +217,20 @@ void main(){
  vec3 base=mix(s,paving.rgb,region);
  vec4 area=mix(texture2D(districtLights,cityUV),texture2D(streetLights,localUv),region);
  float water=1.-smoothstep(.0028,.005,s.r);
- float green=smoothstep(.012,.031,s.g-s.r)*(1.-smoothstep(-.001,.009,s.b-s.g))*(1.-region);
+ float green=smoothstep(.014,.032,s.g-s.r)*(1.-smoothstep(-.001,.009,s.b-s.g))*(1.-region);
  float asphalt=1.-smoothstep(.03,.084,s.r);
  asphalt=mix(asphalt,1.-smoothstep(.55,.93,paving.a),region);
+ bool river=terrain>4.5;
+ if(terrain>.5){
+  water=river?1.:0.;
+  green=float(terrain<1.5);
+  asphalt=float(abs(terrain-2.)<.5);
+  float grass=fbm(w*1.1)+.19*noise(w*27.);
+  base=terrain<1.5?mix(vec3(.018,.052,.019),vec3(.154,.254,.063),grass*grass)
+      :terrain<2.5?vec3(.086,.098,.106)
+      :terrain<3.5?vec3(.39,.377,.31)
+      :terrain<4.5?vec3(.091,.098,.087):vec3(.01,.053,.055);
+ }
  float paved=1.-asphalt;
  float wet=fbm(w*vec2(.65,1.1))+.115*(noise(w*11.)-.5);
  float grain=noise(w*92.);
@@ -216,7 +238,7 @@ void main(){
  vec2 tiles=w*vec2(1.25,2.);
  vec2 edge=abs(fract(tiles+.5)-.5);
  vec2 seam=1.-smoothstep(vec2(.0),max(fwidth(tiles)*1.15,vec2(.009,.015)),edge);
- float mortar=max(seam.x,seam.y)*(1.-smoothstep(5.,31.,d))*paved;
+ float mortar=max(seam.x,seam.y)*(1.-smoothstep(5.,31.,d))*paved*(1.-green)*(1.-water);
  float stone=hash(floor(tiles)).x;
  vec4 gravel=texture2D(grit,w*.674);
  float micro=gravel.r-.546;
@@ -250,17 +272,24 @@ void main(){
  vec2 uv=.5+vec2(.5,-.5)*ndc.xy/ndc.w*.88;
  float grazing=1.-sat(v.y);
  vec2 distortion=bump*vec2(.013,.039)*(.44+.56*grazing);
- vec2 sampleUv=uv+distortion;
+ if(water>.5){
+  // Advect the capillary waves at two scales, with the slow current going east.
+  vec2 f=w*vec2(1.3,3.7)-vec2(time*.63,0.);
+  vec2 waves=vec2(noise(f+time*.42),noise(f.yx-time*.32))-.5;
+  waves+=.52*(vec2(noise(f*4.2+time),noise(f.yx*3.8-time*.9))-.5);
+  distortion+=waves*vec2(.018,.058);
+ }
+ vec2 sampleUv=clamp(uv+distortion,.001,.999);
  float lod=mix(1.82+tarmac*.57,.28,puddle)+.35*near;
- vec3 reflection=textureLod(refl,sampleUv,lod).rgb;
- if(!economy){
+ vec3 reflection=river?textureLod(streamMirror,sampleUv,.52).rgb:textureLod(refl,sampleUv,lod).rgb;
+ if(!economy&&!river){
   vec2 tap=vec2(.0008,.0041)*lod;
   vec3 spread=(textureLod(refl,sampleUv+tap,lod).rgb+textureLod(refl,sampleUv-tap,lod).rgb)*.5;
   reflection=mix(reflection,spread,.44);
  }
  float shadow=visibility((lightVP*vec4(p,1.)).xyz,grain*6.28);
  float ao=area.a;
- vec2 b=w-vec2(busX,4.4);
+ vec2 b=w-vec2(busX,busZ);
  ao*=1.-.89*(1.-smoothstep(.73,1.8,abs(b.y)))*(1.-smoothstep(5.,6.2,abs(b.x)));
  vec3 illumination=vec3(.30,.425,.57)+vec3(.49,.27,.123)*shadow;
  illumination+=area.rgb*1.76;
@@ -271,11 +300,16 @@ void main(){
  spec*=1.-smoothstep(62.,185.,d);
  spec*=(1.-.52*mortar)*(1.-.88*green);
  spec*=.94+micro*.44+gravel.a*.16-.3*amber;
- spec=min(.96,spec);
+ spec=mix(min(.96,spec),.29+.56*pow(grazing,2.),water);
+ if(water>.5){
+  surface=vec3(.013,.065,.061)*(.61+.49*shadow);
+  reflection*=vec3(.63,.82,.85);
+ }
+ if(green>.5)surface*=.77+fbm(w*17.)*.69;
  surface=mix(surface,reflection*(.68+.32*ao),spec);
  // Rough asphalt catches narrow bright streaks, even beyond the mirror pools.
  vec3 hot=max(vec3(0.),reflection-.39);
- surface+=hot*(.085+.13*grazing+.08*puddle)*ao;
+ surface+=hot*(.085+.13*grazing+.08*puddle)*ao*(1.-green);
  surface+=vec3(.016,.023,.034)*length(impacts)*puddle;
  surface+=max(0.,gravel.a-.71)*(.065+.35*area.rgb)*near*(1.-puddle);
  surface=mix(surface,haze,1.-exp(-.000018*d*d));
@@ -284,14 +318,14 @@ void main(){
 }
 `
 
-export function streetSurface(plan,detail,mirror,time,noiseMap,lights,haze){
+export function streetSurface(plan,detail,mirror,streamMirror,time,noiseMap,lights,haze){
  const uniforms={...lights.uniforms,plan:{value:plan},detail:{value:detail},
   districtLights:{value:null},streetLights:{value:lightAtlas()},grit:{value:aggregate()},refl:{value:mirror.texture},time,noiseMap,haze:{value:haze},
+  streamMirror:{value:streamMirror.texture},
+  aperture:{value:new T.Vector4(skylight.x,skylight.z,skylight.w*.5-2.65,skylight.d*.5-2.65)},
   economy:{value:false},ultra:{value:false}}
  const material=new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:fragment})
- const mesh=new T.Mesh(new T.PlaneGeometry(1536,1536),material)
- mesh.rotation.x=-Math.PI/2
- mesh.position.set(-288,0,-512)
+ const mesh=new T.Mesh(cityGround(),material)
  mesh.userData.unlit=true
  return mesh
 }

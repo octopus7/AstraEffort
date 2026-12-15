@@ -96,8 +96,16 @@ function pause(){
 }
 function map(){
  const s=app.state()
- const b=s.explore?app.stops.map(([name],i)=>[name,()=>{app.travel(i);hide()}]):[]
- dialog('map','판교 작전 지도','<p id="key">▲ 현재 위치 &nbsp; ◇ 목표 &nbsp; <span style="color:#ff9175">■ 진입 불가</span></p><p>'+(s.explore?'이동할 구역을 선택하세요.':app.objective())+'</p>',[...b,['지도 닫기',hide,true]])
+ const b=s.explore?app.stops.map(([, ,z],i)=>({z,i})).sort((a,b)=>b.z-a.z)
+  .map(({i})=>[app.stops[i][0],()=>{app.travel(i);hide()}]):[]
+ dialog('map','판교 작전 지도','<p id="key">▲ 현재 위치 &nbsp; ◇ 목표 &nbsp; <span style="color:#76ddc2">━ 보행로</span> &nbsp; <span style="color:#ff9175">■ 진입 불가</span></p><p>'+(s.explore?'장소를 선택하면 바로 이동합니다.':app.objective())+'</p>',[...b,['지도 닫기',hide,true]])
+ if(s.explore){
+  const choices=document.createElement('div')
+  choices.className='destinations'
+  const buttons=panel.querySelectorAll('button')
+  for(const button of Array.from(buttons).slice(0,-1))choices.append(button)
+  buttons[buttons.length-1].before(choices)
+ }
  app.paintMap($('chart'))
 }
 function restart(stage,explore=false){app.reset(stage,explore);hide()}

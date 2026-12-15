@@ -1,5 +1,9 @@
 import * as T from 'three'
 import {avenueFurniture} from './avenue.js'
+import {shopLights} from './station.js'
+import {bridges} from './bridges.js'
+import {promenade} from './promenade.js'
+import {riverside} from './riverside.js'
 import {map,bounds,inside} from './streets.js'
 import {batch,rand,canvas,panel} from './kit.js'
 import {facadeMaterial} from './facade.js'
@@ -217,7 +221,12 @@ export function blocks(scene,lights){
   const x=-439+((j*137.3)%338)
   tree(x,-1196-(j*57.7)%47,8.3+3.91*Math.sin(j*83.37))
  }
+ bridges(scene)
  const {lamps,trees}=avenue.finish()
+ promenade(scene,kit,lamps)
  kit.finish()
- return {lamps,trees,entries}
+ for(const [x,z] of shopLights)if(z< -70)entries.push([x,z])
+ const banks=riverside(scene)
+ lamps.push(...banks.lamps)
+ return {lamps,trees,entries,banks:banks.root}
 }

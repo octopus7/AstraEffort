@@ -1,3 +1,4 @@
+import {boarding} from '../src/streets.js'
 import {openGame} from './browser.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -72,9 +73,9 @@ await openGame(async(p,ready,shot)=>{
   await walk(-120,-14);await use(3)
   await walk(-52,-14)
   await p.evaluate(()=>faceTarget(-110,1.68,-14));await p.waitForTimeout(330);await shot('escort')
-  await walk(-5,-14);await fight(3)
-  await walk(34,-14);await walk(34,8);await walk(29,8)
-  await p.waitForFunction(()=>pangyo.state().convoy.every(o=>Math.hypot(o.x-28,o.z-7.6)<7.9))
+  await walk(-28,-14);await walk(-28,-80);await walk(-28,-126);await fight(3)
+  await walk(...boarding)
+  await p.waitForFunction(([x,z])=>pangyo.state().convoy.every(o=>Math.hypot(o.x-x,o.z-z)<7.9),boarding)
   await use(4);await use(5)
   await p.waitForTimeout(2300);await shot('bus')
   await p.waitForSelector('#modalTitle');await shot('end')

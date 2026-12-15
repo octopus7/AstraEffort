@@ -1,4 +1,6 @@
-import {map,stops} from './streets.js'
+import {map,stops,skylight,coachStop} from './streets.js'
+import {sections,walkingRoute,spans} from './waterway.js'
+import {outline,halfDeck} from './valley.js'
 import {goal,aimTarget} from './game.js'
 import {Vector3} from 'three'
 const $=id=>document.getElementById(id)
@@ -10,12 +12,26 @@ export function interfaceLayer(){
  c.translate(855,1220)
  const path=p=>{c.beginPath();for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1])}
  const face=(p,col)=>{path(p);c.fillStyle=col;c.fill()}
+ const stroke=(p,col,w)=>{path(p);c.strokeStyle=col;c.lineWidth=w;c.stroke()}
  for(const p of map.parks)face(p,'#29463f')
  for(const p of map.water)face(p,'#275876')
- for(const [w,p] of map.roads){
-  path(p);c.lineWidth=w*.8;c.strokeStyle='#36505f';c.stroke()
+ for(const [a,b,col] of [[0,10,'#2c5747'],[6,7,'#397da1']]){
+  face([...sections.flatMap(s=>[s.x,s.z[a]]),...sections.slice().reverse().flatMap(s=>[s.x,s.z[b]])],col)
  }
+ stroke(sections.flatMap(s=>[s.x,s.z[2]]),'#9ea88e',2.4)
+ for(const [w,p] of map.roads){
+  if(w>5)stroke(p,'#36505f',w*.8)
+  else stroke(p,'#64817f',w*.64)
+ }
+ stroke([-152,0,112,0],'#365856',45)
+ stroke([-28,-147,-28,93],'#365856',38)
+ for(const span of spans)stroke(span.path,'#b3bdac',span.half*2)
+ for(const p of walkingRoute)stroke(p,'#76ddc2',4.4)
+ for(const x of [-46,-18])stroke([x,76,x,-53,-27,-70],'#76ddc2',3.4)
+ stroke([-151,-13,111,-13],'#76ddc2',3.4)
+ c.fillStyle='#648da0';c.fillRect(skylight.x-skylight.w*.5,skylight.z-skylight.d*.5,skylight.w,skylight.d)
  for(const [name,,,p] of map.buildings)face(p,name?'#879ba4':'#4a616d')
+ stroke(outline(),'#91bec48c',2*halfDeck)
  for(const p of map.closed)face(p,'#a34939bb')
  c.strokeStyle='#93b7be';c.lineWidth=2;c.setLineDash([7,6]);c.strokeRect(-800,-1150,1000,1300)
  const ind=$('indicator'),caption=$('caption'),vp=new Vector3()
@@ -53,8 +69,13 @@ export function interfaceLayer(){
   gc.drawImage(bg,-855,-1220)
   if(!mini){
    gc.font='bold 25px "Malgun Gothic"';gc.textAlign='center';gc.lineWidth=6;gc.strokeStyle='#07141a';gc.fillStyle='#e2f1ee'
-   stops.forEach(([n,x,z])=>{gc.strokeText(n,x,z-30);gc.fillText(n,x,z-30)})
+   stops.forEach(([n,x,z])=>{
+    const dz=n==='판교역'?40:n==='운중천 보행교'?8:-28
+    if(n==='운중천 산책로')x+=40
+    gc.strokeText(n,x,z+dz);gc.fillText(n,x,z+dz)
+   })
   }
+  gc.fillStyle='#ffce65';gc.fillRect(s.bus-6,coachStop.z-2.2,12,4.4)
   const g=goal(s)
   if(g){
    gc.strokeStyle='#ffcf62';gc.lineWidth=2.4/zoom
@@ -78,7 +99,15 @@ export function interfaceLayer(){
  function hud(s,cam){
   const g=goal(s)
   put($('mission'),s.explore?'FREE ROAM  /  자유 탐색':'01   /   마지막 버스')
-  put($('task'),g?.text??(s.explore?'판교 테크노밸리':'승객 탑승 완료'))
+  let area='판교 테크노밸리'
+  if(s.explore){
+   if(s.level< -1.55)area='운중천 산책로'
+   else if(s.z< -373&&s.z> -473&&Math.abs(s.x+32)<10)area='운중천 보행교'
+   else if(s.z< -475&&s.z> -560&&Math.abs(s.x+24)<9)area='수변 공원 데크'
+   else if(s.z> -147&&s.z<101&&s.x> -156&&s.x<114)area='판교역 중앙광장'
+   else if(s.z> -365&&s.z<= -147&&Math.abs(s.x+27)<21)area='판교역 북편'
+  }
+  put($('task'),g?.text??(s.explore?area:'승객 탑승 완료'))
   put($('number'),Math.ceil(s.hp))
   $('health').style.width=s.hp+'%';$('power').style.width=(1-s.heat)*100+'%'
   $('power').style.background=s.overheat?'#ff7248':'#8feef1'

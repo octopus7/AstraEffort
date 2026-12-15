@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {canvas} from './kit.js'
-import {shelters,pillars} from './streets.js'
+import {shelters} from './streets.js'
+import {gallery} from './gallery.js'
 
 const tau=Math.PI*2, charcoal=0x222e36, bronze=0x776450, aluminium=0x94a2a5, rubber=0x131e25
 
@@ -56,10 +57,10 @@ function surfaces(scene,shader,uniforms={},transparent=false){
    }`,
   fragmentShader:common+shader
  })
- function quad(a,b,c,d,na,nb,u,v,s,t,kind=0){
+ function quad(a,b,c,d,na,nb,u,v,s,t,kind=0,nc=nb,nd=na){
   const k=id.length
   pos.push(...a,...b,...c,...d)
-  normal.push(...na,...nb,...nb,...na)
+  normal.push(...na,...nb,...nc,...nd)
   coord.push(u,v,s,v,s,t,u,t)
   id.push(kind,kind,kind,kind)
   indices.push(k,k+1,k+2,k+2,k+3,k)
@@ -77,6 +78,7 @@ function surfaces(scene,shader,uniforms={},transparent=false){
   geo.setAttribute('kind',new T.Float32BufferAttribute(id,1))
   geo.setIndex(indices)
   const mesh=new T.Mesh(geo,material);mesh.name=name;scene.add(mesh)
+  return mesh
  }
  return {quad,plane,finish}
 }
@@ -523,26 +525,42 @@ function* storefronts(){
   [-136,-76,6,4,1,x=>Math.max(-27,-26.5-(x+138)/106)],
   [17,97,8,5,1,x=>-26-(x-16)/85],
   [-138.88,-79.10,6,5,-1,x=>Math.max(27.5,28-(x+139)/115)],
-  [25.78,94.41,7,1,-1,()=>26.5]
+  [25.78,94.41,7,1,-1,()=>26.5],
+  // Local +X runs north on these shopfronts facing the pedestrian axis.
+  [28,55.5,3,2,-1,()=>16,true],
+  [72,96,3,5,1,u=>-63.5+(u-69.5)*.5/16.5,true],
+  [86,97,1,5,-1,()=>8,true],
+  [100,128,3,1,-1,()=>4,true],
+  [104,128,3,2,1,()=>-50,true],
+  [186,233,5,6,1,u=>-43.5+(u-185)*.5/48.5,true],
+  [236,254,2,1,1,u=>-44.5+(u-235)*.5/20,true],
+  [189,200,1,2,-1,()=>-13,true],
+  [281,308,3,4,-1,()=>-18.5,true],
+  [288.5,322,4,7,1,()=>-38.5,true],
+  [314,352,4,3,-1,()=>-13.5,true]
  ]
- for(const [left,right,count,first,side,wall] of rows){
+ for(const [left,right,count,first,side,wall,north] of rows){
   const width=(right-left)/count
   for(let i=0;i<count;i++){
    const x=left+(i+.5)*width,vendor=(first+i)%vendors.length,theme=vendors[vendor][3]
-   yield {i,x,width,side,wall,vendor,theme,last:i===count-1,cool:theme===1||theme===3,lightZ:wall(x)+1.59*side}
+   const point=north?(a,y,b)=>[b,y,-a]:(a,y,b)=>[a,y,b]
+   yield {i,x,width,side,wall,vendor,theme,point,turn:north?Math.PI/2:0,last:i===count-1,cool:theme===1||theme===3,lightZ:wall(x)+1.59*side}
   }
  }
 }
 
-export const shopLights=Array.from(storefronts(),({x,lightZ,cool})=>[x,lightZ,cool])
+export const shopLights=Array.from(storefronts(),({x,lightZ,cool,point})=>{
+ const [a,,b]=point(x,0,lightZ)
+ return [a,b,cool]
+})
 
 function shops(scene,{block,strip},display){
  const glass=surfaces(scene,storefrontShader,{stock:{value:shelves()},fascia:{value:display.atlas}})
- for(const {x,i,width,vendor,theme,wall,side,cool,lightZ,last} of storefronts()){
-  const rot=(side>0?0:Math.PI)-Math.atan((wall(x+width*.5)-wall(x-width*.5))/width)
+ for(const {x,i,width,vendor,theme,wall,side,cool,lightZ,last,point,turn} of storefronts()){
+  const rot=turn+(side>0?0:Math.PI)-Math.atan((wall(x+width*.5)-wall(x-width*.5))/width)
   const z=wall(x),metal=theme===2?0x53443b:0x37444b
-  const rail=(c,dx,y,d,w,h,t)=>block(c,x+dx,y,wall(x+dx)+d*side,w,h,t,rot)
-  glass.plane(x,1.91,z+.105*side,width-.13,3.7,rot,vendor*4+theme,-4.94,.06,4.94,3.76)
+  const rail=(c,dx,y,d,w,h,t)=>block(c,...point(x+dx,y,wall(x+dx)+d*side),w,h,t,rot)
+  glass.plane(...point(x,1.91,z+.105*side),width-.13,3.7,rot,vendor*4+theme,-4.94,.06,4.94,3.76)
   for(const k of [-5,-3,-1,1,3,5])if(k!==5||last)rail(metal,k*width*.1,1.92,.137,Math.abs(k)===5?.178:.078,3.82,.13)
   rail(metal,0,.073,.16,width-.01,.146,.09)
   rail(charcoal,0,2.57,.145,2.02,.135,.11)
@@ -555,151 +573,17 @@ function shops(scene,{block,strip},display){
   rail(0x29363d,0,4.59,1.588,width-.02,1.4,.31)
   rail(metal,0,3.88,1.75,width-.02,.19,.089)
   rail(charcoal,0,5.304,.82,width-.01,.072,1.8)
-  strip(cool?0xc6ebff:0xffd197,x,3.745,lightZ,width-.68,.045,.067,rot)
-  display.face(vendor,x,4.59,z+1.758*side,8.68,1.25,rot,1.47)
+  strip(cool?0xc6ebff:0xffd197,...point(x,3.745,lightZ),width-.68,.045,.067,rot)
+  display.face(vendor,...point(x,4.59,z+1.758*side),Math.min(8.68,width-.38),1.25,rot,1.47)
   if(i%3===0){
    const sx=x+width*.5-.39
    const sz=wall(sx)+.99*side
-   block(metal,sx,3.16,sz,.16,.56,1.88)
-   block(metal,sx,3.62,sz,.09,.38,.12)
-   for(const a of [-1,1])display.face(vendor,sx+a*.093,3.16,sz,1.82,.47,a*Math.PI*.5,1.64)
+   block(metal,...point(sx,3.16,sz),.16,.56,1.88,turn)
+   block(metal,...point(sx,3.62,sz),.09,.38,.12,turn)
+   for(const a of [-1,1])display.face(vendor,...point(sx+a*.093,3.16,sz),1.82,.47,turn+a*Math.PI*.5,1.64)
   }
  }
  glass.finish('Pangyo • retail')
-}
-
-const galleryShader=`
-void main(){
- vec3 ray=normalize(p-cameraPosition),N=normalize(n);
- vec3 refl=skyline(reflect(ray,N)),col;
- float u=st.x,v=st.y,ax=clamp(.55*fwidth(u),.0003,.2),ay=clamp(.55*fwidth(v),.0003,.18);
- float edge=seam(u),section=hash(vec2(floor(u*.5),1.));
- float towards=abs(dot(ray,N));
- vec3 brass=vec3(1.,.53,.19);
- if(tag<.5){
-  // Coated edge beam, vertical panel joints and the continuous recessed luminaires.
-  float bevel=smoothstep(.07,.52,abs(v-8.69));
-  float highlight=exp(-8.*abs(v-8.38))+.7*exp(-9.*abs(v-11.92));
-  col=(vec3(.022,.038,.052)+min(refl,vec3(.5))*(.13+.17*bevel))*(.80+.24*section);
-  col+=brass*highlight*.095;
-  col*=1.-.52*line(edge,.006,ax);
-  col+=vec3(.07,.08,.08)*line(fract(u)-.014,.003,ax);
- }else if(tag<1.5){
-  // Look across the glazed corridor to the opposite wall or up to its recessed ceiling.
-  float fresnel;
-  vec3 glass=tint(N,ray,vec2(u,v*.18),fresnel);
-  float across=5.28/max(towards,.045);
-  float along=dot(ray,vec3(-N.z,0.,N.x))*.397;
-  float travel=min(across,max((11.78-v)/max(ray.y,.005),0.));
-  float farU=u+travel*along;
-  float viewDepth=travel*towards;
-  float da=clamp(fwidth(farU)*.55,.001,.16),dz=clamp(fwidth(viewDepth)*.52,.001,.28);
-  float bright=.54+.38*hash(vec2(floor(farU/3.),2.));
-  float soft=exp(-1.65*abs(viewDepth-.62))+exp(-1.65*abs(viewDepth-4.66));
-  float tubes=line(viewDepth-.62,.041,dz)+line(viewDepth-4.66,.041,dz);
-  vec3 ceiling=bright*(vec3(.095,.072,.053)+brass*soft*.25+vec3(2.22,1.28,.64)*tubes);
-  ceiling*=1.-.62*line(seam(farU),.035,da);
-  vec3 portal=skyline(ray)*.43+vec3(.036,.079,.11);
-  portal*=1.-.82*line(seam(farU),.041,da);
-  vec3 back=mix(ceiling,portal,smoothstep(5.22-dz,5.28+dz,viewDepth));
-  back*=mix(.36,1.,smoothstep(9.30,9.67,v));
-  col=mix(back,glass,.32+.52*fresnel);
-  col=mix(col,col*.47+vec3(.027,.044,.058),line(v-10.24,.035,ay));
-  col*=.7+.3*smoothstep(0.,.075,edge);
-  col+=brass*(.24*exp(-10.*abs(v-11.78))+.07*exp(-5.*abs(v-9.33)));
- }else if(tag<2.5){
-  // Radial sheets with slots and warm indirect light on the curved soffit.
-  float dist=seam((u+.5)*.5)*2.;
-  float aperture=line(v,1.76,ay);
-  float bulb=line(dist,.038,ax)*aperture;
-  float indirect=exp(-3.2*dist)*(.24+.76*(1.-smoothstep(1.7,2.3,abs(v))));
-  float sheet=seam(v*1.8);
-  col=(vec3(.072,.068,.063)+min(refl,vec3(.25))*.17)*(.7+.3*section);
-  col+=brass*(.26*indirect+.13*exp(-4.*abs(abs(v)-2.61)));
-  col*=1.-.44*max(line(sheet,.028,ay*1.8),line(edge,.011,ax));
-  col*=1.-.65*line(dist,.071,ax)*line(v,1.88,ay);
-  col+=vec3(3.16,2.08,.97)*bulb;
- }else if(tag<3.5){
-  col=brass*(1.77+.17*section);
-  col*=1.-.78*line(edge,.011,ax);
- }else{
-  // Stainless service plinth. The annular lamp is recessed, with a warm wash
-  // on the metal immediately above and below its diffuser.
-  vec3 r=reflect(ray,N);
-  vec3 env=min(vec3(1.3),textureLod(cityReflection,r,3.2).rgb);
-  float grain=hash(floor(vec2(u*211.,v*538.)));
-  float rim=exp(-13.*abs(v-.947));
-  float joint=line(edge,.006,ax);
-  col=(vec3(.03,.046,.052)+env*.38)*(.8+.20*grain);
-  col+=vec3(.12,.115,.104)*smoothstep(.69,.71,v);
-  col+=brass*rim*.36;
-  col*=1.-.72*max(joint,line(v-.70,.014,ay));
-  col*=1.-.83*line(v-.947,.048,ay);
-  col+=brass*1.97*line(v-.947,.017,ay);
-  vec2 bolt=vec2(abs(edge-.057)*.84,abs(v-.466)-.211);
-  col+=vec3(.14)*line(length(bolt),.013,max(ax,ay));
-  col*=.33+.67*smoothstep(.12,.38,v);
- }
- gl_FragColor=vec4(atmosphere(col),1.);
- #include <colorspace_fragment>
-}
-`
-
-function gallery(scene,{block,post}){
- const skin=surfaces(scene,galleryShader)
- // A swept section avoids the alternating overlaps of tangent boxes on the ellipse.
- const steps=192
- const frames=Array.from({length:steps+1},(_,i)=>{
-  const a=i*tau/steps,c=Math.cos(a),s=Math.sin(a),span=Math.hypot(36*c,40*s)
-  const nx=36*c/span,nz=40*s/span
-  return {nx,nz,at:(d,y)=>[-32+40*c+d*nx,y,36*s+d*nz]}
- })
- function band(r,y,q,h,tag){
-  const length=Math.hypot(h-y,r-q),nx=(h-y)/length,ny=(r-q)/length
-  const normal=f=>[nx*f.nx,ny,nx*f.nz]
-  for(let i=0;i<steps;i++){
-   const a=frames[i],b=frames[i+1]
-   skin.quad(a.at(r,y),b.at(r,y),b.at(q,h),a.at(q,h),normal(a),normal(b),i*.5,tag===2?r:y,(i+1)*.5,tag===2?q:h,tag)
-  }
- }
- band(-2.68,8.02,2.68,8.02,2)
- band(3.05,12.38,-3.05,12.38,0)
- for(const side of [-1,1]){
-  const profile=[[2.68,8.02],[2.96,8.21],[2.96,8.33],[2.96,8.416,3],[2.96,9.03],
-   [2.68,9.2],[2.68,9.32],[2.68,11.78,1],[3.05,11.86],[3.05,11.963,3],[3.05,12.38]]
-  for(let i=1;i<profile.length;i++){
-   const [d,y]=profile[i-1],[e,h,tag=0]=profile[i]
-   if(side>0)band(d,y,e,h,tag);else band(-e,h,-d,y,tag)
-  }
- }
- for(let i=0;i<96;i++){
-  const {nx,nz,at}=frames[2*i],yaw=Math.atan2(-nx,-nz)
-  for(const side of [-1,1]){
-   const [x,,z]=at(side*2.7,0)
-   block(charcoal,x,10.52,z,i%4===0?.16:.072,2.77,.18,yaw)
-  }
- }
- for(const [i,[x,z]] of pillars.entries()){
-  const f=frames[16*i+8],yaw=Math.atan2(-f.nx,-f.nz)
-  post(0x79868b,x,2.66,z,.92,5.32,.92)
-  post(rubber,x,.061,z,1.135,.122,1.135)
-  post(0x495360,x,.133,z,1.125,.073,1.125)
-  post(charcoal,x,1.085,z,1.128,.057,1.128)
-  post(0x586267,x,1.134,z,.978,.068,.978)
-  post(0x3e4a50,x,4.46,z,.98,.29,.98)
-  const dir=j=>[Math.cos(j*tau/24),0,Math.sin(j*tau/24)]
-  const pt=(n,y)=>[x+.54*n[0],y,z+.54*n[2]]
-  for(let j=0;j<24;j++){
-   const a=dir(j),b=dir(j+1)
-   skin.quad(pt(a,.155),pt(b,.155),pt(b,1.068),pt(a,1.068),a,b,j/6,.155,(j+1)/6,1.068,4)
-  }
-  for(const sign of [-1,1]){
-   const ox=-sign*f.nz,oz=sign*f.nx
-   block(0x869398,x+ox*.91,6.19,z+oz*.91,.51,4.24,.71,yaw,0,-sign*.47)
-   block(0x3b4650,x+ox*1.78,7.875,z+oz*1.78,.9,.336,1.75,yaw)
-  }
- }
- skin.finish('Pangyo • gallery')
 }
 
 const canopyShader=`
@@ -924,5 +808,5 @@ export function station(scene,kit){
  shops(scene,kit,display)
  entrances(scene,kit,display)
  display.finish()
- gallery(scene,kit)
+ return gallery(scene,kit,surfaces)
 }

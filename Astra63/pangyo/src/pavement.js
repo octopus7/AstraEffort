@@ -1,5 +1,6 @@
 import {canvas} from './kit.js'
-import {bounds,map,pillars,shelters,trees} from './streets.js'
+import {bounds,map,shelters,trees,skylight} from './streets.js'
+import {outline,pillars} from './valley.js'
 
 // Near field only. One metre is 12 texels. The world origin is the atlas centre.
 export function pavement(){
@@ -47,7 +48,7 @@ export function pavement(){
   // The shader places the fine joints on an 80 x 50 cm grid.
   const granite=pattern(384,240,(g,w,h)=>{
    for(let z=0;z<h;z+=6)for(let x=0;x<w;x+=9.6){
-    const v=77+Math.floor(random()*17)
+    const v=98+Math.floor(random()*21)
     g.fillStyle='rgb('+v+','+(v+9)+','+(v+16)+')';g.fillRect(Math.round(x),z,Math.round(x+9.6)-Math.round(x),6)
    }
   })
@@ -88,34 +89,45 @@ export function pavement(){
    }
   }
   c.setLineDash([])
-  for(const [radius,width,col] of [[1,.68,'#2337468a'],[.98,.1,'#9d947b'],[1.02,.12,'#859395']]){
-   c.beginPath();c.ellipse(-32,0,40*radius,36*radius,0,0,2*pi)
-   c.strokeStyle=col;c.lineWidth=width;c.stroke()
-  }
+  line('#2337468a',.68,outline())
+  line('#9d947b',.1,outline(-.74))
+  line('#859395',.12,outline(.74))
   for(const [x,z] of [...trees,...pillars]){
    box('#2e3a40',x-1,z-1,2,2);box('#636e74',x-.88,z-.88,1.76,1.76)
   }
-  // One through street and three north-south roads. Keep mapped bends at the perimeter.
+  // Granite ribbons and pale inlays continue across the entire pedestrian square.
+  for(let z=-8;z<=8;z+=4)for(let x=-152;x<114;x+=8){
+   box('#cad0cc32',x,z-1.5,4.8,2)
+   box('#19283940',x+4.8,z-1.5,3.2,2)
+  }
+  for(const [x,z,l,d] of [[-154,-7,266,14],[-43.2,-96,22.4,192]]){
+   for(const [offset,col] of [[0,'#33454f'],[.22,'#cea572'],[.36,'#50616a'],[.81,'#c4cbc7']]){
+    const size=offset===.36?.4:.12
+    c.setLineDash([]);c.strokeStyle=col;c.lineWidth=size
+    c.strokeRect(x+offset,z+offset,l-offset*2,d-offset*2)
+   }
+  }
+  for(let z=-88;z<=88;z+=8){
+   if(Math.abs(z)<22)continue
+   for(const d of sides){
+    box('#1c30364b',-32+12*d,z,d*10,1)
+    box('#d6dad337',-32+12*d,z+1,d*10,1)
+   }
+  }
+  const {x:cx,z:cz,w:sw,d:sd}=skylight
+  for(const [r,col] of [[2.75,'#314450'],[2.55,'#838b8f'],[1.6,'#3f4f57'],[1.1,'#c6c6c3'],[.94,'#35424a']]){
+   box(col,cx-sw/2-r,cz-sd/2-r,sw+2*r,sd+2*r)
+  }
+  // Retain the two mapped perimeter roads. No asphalt crosses the block.
   const roads=map.roads.filter(([s,p])=>s>5&&near(p))
-  const junctions=[[-164.5,7],[-32,8],[125.5,9.5]]
-  // Every contour winds clockwise so the junctions act as a single road mask.
+  const junctions=[[-164.5,7],[125.5,9.5]]
   function surface(grow){
    const shape=new Path2D()
    for(const [s,p] of roads){
-    const r=s/2+grow,dx=p.at(-2)-p[0],dz=p.at(-1)-p[1]
-    const horizontal=Math.abs(dx)>Math.abs(dz)
-    const ox=horizontal?0:r*Math.sign(dz),oz=horizontal?-r*Math.sign(dx):0
-    shape.moveTo(p[0]+ox,p[1]+oz)
-    for(let i=2;i<p.length;i+=2)shape.lineTo(p[i]+ox,p[i+1]+oz)
-    for(let i=p.length-2;i>=0;i-=2)shape.lineTo(p[i]-ox,p[i+1]-oz)
-    shape.closePath()
-   }
-   for(const [x,half] of junctions)for(const sx of sides)for(const sz of sides){
-    if((x===-164.5&&sx<0)||(x===125.5&&sx>0))continue
-    const x0=x+sx*(half+grow),z0=sz*(7.5+grow),r=4.2-grow
-    shape.moveTo(x0,z0)
-    if(sx===sz){shape.lineTo(x0+sx*r,z0);shape.arcTo(x0,z0,x0,z0+sz*r,r)}
-    else {shape.lineTo(x0,z0+sz*r);shape.arcTo(x0,z0,x0+sx*r,z0,r)}
+    const r=s/2+grow
+    shape.moveTo(p[0]+r,p[1])
+    for(let i=2;i<p.length;i+=2)shape.lineTo(p[i]+r,p[i+1])
+    for(let i=p.length-2;i>=0;i-=2)shape.lineTo(p[i]-r,p[i+1])
     shape.closePath()
    }
    return shape
@@ -124,51 +136,12 @@ export function pavement(){
   for(const [col,d] of [['#414f5a',1.15],['#747d80',1.02],['#2b353c',.45],['#929b9d',.35],['#303841',.07],['#444a4e',-.04],['#252c38',-.36]]){
    c.fillStyle=col;c.fill(surface(d))
   }
-  c.save();c.clip(road)
-  function patch(x,z,dx,dz){
-   const p=[x+.14,z,x+dx-.32,z,x+dx,z+.23,x+dx-.06,z+dz,x+.35,z+dz-.04,x,z+dz-.25,x+.14,z]
-   line('#141c2499',.21,p);face('#303841',p)
-  }
-  patch(33,-2.5,2.6,3.5);patch(62,-6.9,6,2.3);patch(-23,3,3,2)
-  patch(-36,-22,4,7);patch(-102,2.7,7,2);patch(-61,-3,3,5)
-  // Sparse branching fractures in the asphalt. These are in world metres.
-  function split(x,z,angle,n){
-   const p=[x,z]
-   for(let i=0;i<n;i++){
-    const a=angle+(random()-.5)*1.7,d=.12+random()*.53
-    x+=Math.cos(a)*d;z+=Math.sin(a)*d;p.push(x,z)
-    if(n>7&&random()<.14)split(x,z,a+.8,4)
-   }
-   line('#12182194',n>7?.09:.055,p)
-  }
-  for(let i=0;i<102;i++)split(-153+random()*258,random()*11-5.5,random()*pi*2,6+Math.floor(random()*11))
-  function trail(a,b,half){
-   for(const side of sides)for(const frac of [.25,.73])for(const wheel of sides){
-    const z=side*frac*half+wheel*.8
-    line('#11182320',.54,[a,z,b,z])
-    line('#10172014',.22,[a,z,b,z],[7.5+random()*4,1+random()*3])
-   }
-  }
-  trail(-164,125,7.5)
-  for(const [x,half] of junctions){
-   c.save();c.translate(x,0);c.rotate(pi/2);trail(-96,96,half);c.restore()
-   for(const sx of sides)for(const sz of sides){
-    if((x===-164.5&&sx<0)||(x===125.5&&sx>0))continue
-    for(const wheel of sides){
-     const u=x+sx*(half*.73+wheel*.8),v=sz*(5.4+wheel*.8)
-     c.beginPath();c.moveTo(u,sz*21);c.quadraticCurveTo(u,v,x+sx*21,v)
-     c.strokeStyle='#0d152441';c.setLineDash([]);c.lineWidth=.54;c.stroke()
-    }
-   }
-  }
-  c.restore()
-  // Coordinates in the following helpers run along each street, traffic on the right.
+  // Coordinates below run along each perimeter road.
   function lanes(a,b,half){
    for(const d of sides){
     line(yellow,.14,[a,d*.14,b,d*.14])
     const z=d*(half-.55)/2
-    const end=half===7.5&&a<14&&b>33&&d>0?14:b
-    line(white,.16,[a,z,end,z],[3.2,4.6])
+    line(white,.16,[a,z,b,z],[3.2,4.6])
    }
    for(let x=a+2;x<b;x+=4.8)box('#f9d97d',x,-.08,.14,.16)
   }
@@ -208,76 +181,22 @@ export function pavement(){
     tactile(x,d*(half+1.3),3.45,d*pi/2)
    }
   }
-  function arrow(x,z,d,turn,only=false){
-   c.save();c.translate(x,z);c.rotate(d===1?0:pi)
-   if(only){
-    c.scale(1,turn)
-    face(white,[-2,-.15,.22,-.15,.53,.42,.97,.25,.55,1.21,-.66,.67,.17,.55,.03,.15,-2,.15])
-   }else{
-    face(white,[-2,-.15,.45,-.15,.28,-.54,2,0,.28,.54,.45,.15,-2,.15])
-   }
-   if(turn&&!only){
-    c.scale(1,turn)
-    face(white,[-1.12,0,-.8,0,-.43,.54,-.06,.41,-.01,1.14,-1.03,.88,-.71,.71])
-   }
+  for(const [x,half] of junctions){
+   c.save();c.translate(x,0);c.rotate(pi/2)
+   lanes(-97,-4,half);lanes(4,97,half);shoulders(-97,97,half);crossing(0,half)
+   for(const d of sides)tactile(-96,d*(half+4.75),192)
    c.restore()
   }
-  function diamond(x,z){
-   line(white,.14,[x-1.9,z,x,z-.59,x+1.9,z,x,z+.59,x-1.9,z])
-  }
-  const crossings=[-144,-80,-48,-12.5,37.5,84,107.5]
-  for(const [a,b] of [[-152.75,-44.75],[-19.25,111.25]]){
-   let last=a
-   for(const x of crossings)if(x>a&&x<b){
-    lanes(last,x-3,7.5);last=x+3
-   }
-   lanes(last,b,7.5);shoulders(a,b,7.5)
-   for(const d of sides)tactile(a,12.25*d,b-a)
-  }
-  for(const x of crossings){
-   crossing(x,7.5)
-   for(const d of sides)dots(x-.4,d*12.25-.4,.8,.8)
+  for(const d of sides){
+   tactile(-154,12.25*d,267)
+   tactile(-32+d*14.4,-96,192,pi/2)
+   for(const k of sides)dots(-32+d*14.4-.4,12.25*k-.4,.8,.8)
   }
   for(const [x,z] of shelters)for(const d of sides){
    const dir=Math.sign(z),u=x+d*6,v=dir*12.25
    tactile(u,v,Math.abs(z-v),dir*pi/2);tactile(u,z,1,d<0?0:pi)
    dots(u-.4,v-.4,.8,.8);dots(u-.38,z-.38,.76,.76)
   }
-  for(const [x,d,only] of [[-127,-1,true],[-63,1,false],[0,-1,false],[96,1,true]]){
-   arrow(x,d*1.8,d,-1,only);arrow(x,d*5.18,d,1,only)
-  }
-  for(const x of [-109,58])for(const d of sides)diamond(x,1.8*d)
-  for(const [x,half] of junctions){
-   c.save();c.translate(x,0);c.rotate(pi/2)
-   lanes(-105,-18,half);lanes(18,105,half)
-   if(x!==-32){
-    const outer=-Math.sign(x)
-    shoulders(-11.7,11.7,half,[outer])
-    tactile(-12.25,outer*(half+4.75),24.5)
-   }
-   for(const d of sides){
-    shoulders(d*11.7,d*105,half)
-    crossing(d*15,half)
-    arrow(-d*27,d*half*.25,d,x===-32||d*x<0?-1:0)
-    arrow(-d*27,d*half*.71,d,x===-32||d*x>0?1:0)
-    diamond(d*54,-d*half*.25)
-    for(const k of sides){
-     const edge=k*(half+4.75)
-     tactile(d*12.25,edge,88,d<0?pi:0)
-     dots(d*15-.4,edge-.4,.8,.8)
-     if(x===-32||k*x>0)dots(d*12.25-.4,edge-.4,.8,.8)
-    }
-   }
-   c.restore()
-  }
-  // The open side of the stopping bay faces the lane.
-  box('#9146424d',14,3.13,19,3.69)
-  line(yellow,.19,[14,3.13,14,6.82,33,6.82,33,3.13])
-  line(yellow,.15,[14,3.13,33,3.13],[1.15,.76])
-  c.save();c.translate(16.2,4.95);c.rotate(pi/2);c.scale(.018,.044)
-  c.font='900 64px "Malgun Gothic", sans-serif';c.textAlign='center';c.textBaseline='middle'
-  c.fillStyle='#dec581';c.fillText('버스',0,0);c.restore()
-  for(let x=27.5;x<=29;x+=.44)face('#dfc06b',[x,7.82,x+.19,7.82,x+.55,8.47,x+.36,8.47])
   function lid(x,z,r){
    for(const [size,col] of [[1.14,'#26303a'],[1,'#768086'],[.85,'#28313a']]){
     c.fillStyle=col;c.beginPath();c.arc(x,z,r*size,0,2*pi);c.fill()
@@ -286,7 +205,6 @@ export function pavement(){
   }
   for(const x of [-141,-123,-86,-54,-7,22,44,61.9,91,101]){
    for(const d of sides)lid(x+random()*2,d*(13.6+random()*.8),.42)
-   lid(x+random()*3,random()>.5?-2.55:2.55,.48)
   }
   // Encode the road under all markings, including white zebra paint.
   c.save();c.globalCompositeOperation='destination-out';c.fillStyle='#00000080';c.fill(road);c.restore()

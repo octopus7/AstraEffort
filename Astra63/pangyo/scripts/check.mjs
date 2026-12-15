@@ -20,6 +20,14 @@ await openGame(async(p,ready,shot)=>{
   const pos=await p.evaluate(()=>[pangyo.state().x,pangyo.state().z])
   assert.deepEqual(pos,[x,z])
   await shot('stop'+i)
+  if(name==='운중천 보행교'){
+   await p.keyboard.down('Shift');await p.keyboard.down('w')
+   try{
+    await p.waitForFunction(()=>pangyo.state().z< -473,null,{timeout:26000})
+   }finally{await p.keyboard.up('w');await p.keyboard.up('Shift')}
+   assert.equal(await p.evaluate(()=>pangyo.state().level),0)
+   await shot('north-bank')
+  }
  }
  await press('Escape')
  await button('시작 화면')

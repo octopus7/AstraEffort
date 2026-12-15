@@ -30,7 +30,7 @@ const visibility=depthGLSL+shadowGLSL+`
 uniform vec2 proj;
 uniform mat4 eyeToWorld;
 uniform bool ultra;
-uniform float busX;
+uniform float busX,busZ;
 float fixtureHaze(vec3 eye,vec3 dir,float end){
  // Distance from the eye ray to the shafts between consecutive lamp posts.
  float total=0.;
@@ -57,7 +57,7 @@ float fixtureHaze(vec3 eye,vec3 dir,float end){
 float headlights(vec3 eye,vec3 dir,float end){
  float total=0.;
  for(int i=0;i<2;i++){
-  vec3 at=vec3(busX+5.91,.96,4.4+(i==0?-.876:.876));
+  vec3 at=vec3(busX+5.91,.96,busZ+(i==0?-.876:.876));
   vec3 v=eye-at;
   vec3 scaled=dir*vec3(.152,1.33,1.);
   v=(v-vec3(2.8,-.19,0.))*vec3(.152,1.33,1.);
@@ -128,7 +128,10 @@ void main(){
  scattering*=reach/float(slices)*(.026+.53*phase);
  fog*=reach/float(slices);
  if(origin.x> -190.&&origin.x<160.&&abs(origin.z)<62.){
-  scattering+=.044*fixtureHaze(origin,dir,travel)+.108*headlights(origin,dir,travel);
+  scattering+=.044*fixtureHaze(origin,dir,travel);
+ }
+ if(abs(origin.z-busZ)<52.&&abs(origin.x-busX)<78.){
+  scattering+=.108*headlights(origin,dir,travel);
  }
  gl_FragColor=vec4(ao,scattering,fog,encodeZ(-p.z));
 }

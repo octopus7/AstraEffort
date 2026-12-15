@@ -28,7 +28,5 @@ for(const {id,kind,val,bbox:[x,n,x2,n2],coords,levels,tunnel,bridge} of source){
   map.roads.push([widths[val],p])
  }
 }
-// Fictional shared plaza and connecting streets for the playable level.
-map.roads.push([15,[-165,0,125,0]],[16,[-32,110,-32,-163]],[15,[-165,-160,125,-160]])
 fs.writeFileSync(new URL('../src/city.json',import.meta.url),JSON.stringify(map))
 console.log(Object.fromEntries(Object.entries(map).slice(1).map(([k,v])=>[k,v.length])))

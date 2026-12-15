@@ -92,9 +92,11 @@ const branchTexture=()=>branchMap??=sprays()
 const barkTexture=()=>barkMap??=bark()
 
 // Lower-cost crowns for the avenues use the same sprays resolved into four silhouettes.
+let crownMap
 function crowns(){
+ if(crownMap)return crownMap
  const r=random(641),atlas=branchTexture().image
- return canvas(1024,1024,c=>{
+ return crownMap=canvas(1024,1024,c=>{
   for(let n=0;n<4;n++){
    c.save();c.translate(n%2*512,512*(n>>1))
    c.beginPath();c.rect(5,5,502,502);c.clip()
@@ -355,6 +357,44 @@ export function stationTrees(scene,kit){
   // The two finer sprays of each fork live at the end of the same index buffer.
   canopy.geometry.setDrawRange(0,low?coarseCount:Infinity)
  }
+}
+
+// Separate instances for willows and shrubs. Their roots follow the slope
+// instead of sharing the zero-height pavement and its tree grates.
+export function riverGroves(parent){
+ const r=random(430),forms=[[],[],[]]
+ function plant(x,y,z,radius,height,form=0){
+  const tint=form===2?new T.Color(1.35,1.08,.65):
+   r()<.17?new T.Color(1.15,.78,.56):new T.Color(.76,.78,.89)
+  tint.multiplyScalar(.55+r()*.65)
+  const matrix=new T.Matrix4().makeRotationY(tau*r())
+   .scale(v(radius,height,radius*(.74+r()*.42))).setPosition(x,y-.082,z)
+  forms[form].push([matrix,tint])
+ }
+ function finish(){
+  const canopy=leafMaterial(crowns())
+  const stems=new T.MeshLambertMaterial({vertexColors:true,map:barkTexture()})
+  for(const [form,instances] of forms.entries()){
+   if(!instances.length)continue
+   const wood=geometry(),leaves=geometry(),tall=form===1
+   const root=v(0,0,0),fork=v(.06,.29,0),crown=v(0,tall?.67:.32,0)
+   if(tall)wood.branch([root,fork,crown],[.074,.051,.028],6,new T.Color(1,1,1))
+   const n=tall?12:form===2?4:6
+   for(let j=0;j<n;j++){
+    const a=j*2.4+form*.2
+    const high=j%3===1
+    const radius=(high?.38:.86)*(.69+r()*.31)
+    const bud=radial(a,radius*.61,(tall?.52:.2)+.12*r())
+    if(tall&&j%2)wood.branch([fork,bud],[.036,.009],4,new T.Color())
+    const offset=radial(a,radius*.24,tall?.26:-.05)
+    const axis=radial(a,radius*(form===2?.44:.83),.63+r()*.28+(high?.17:0))
+    leaves.spray(offset,axis,a+1.52,(form===2?1.3:1.65)+r()*.2,crown,new T.Color(),j%4)
+   }
+   if(tall)wood.finish(parent,stems,'Riverside trunks',true,instances.map(([m])=>[m]))
+   leaves.finish(parent,canopy,'Riverside crowns '+form,true,instances)
+  }
+ }
+ return {plant,finish}
 }
 
 export function avenueTrees(scene){

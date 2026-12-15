@@ -1,5 +1,6 @@
 import {canvas} from './kit.js'
-import {map,trees} from './streets.js'
+import {map,trees,coachStop} from './streets.js'
+import {greenway,officeWalk,northLink,sections} from './waterway.js'
 
 // Offset each polyline in metres. A bounded miter keeps stripes together on bends.
 function parallel(p,distance){
@@ -35,11 +36,15 @@ export function districtSurface(){
   function oriented(x,z,angle,draw){
    c.save();c.translate(x,z);c.rotate(angle);draw();c.restore()
   }
-  // The mapped east-west avenue at z=-165 already covers the far plaza connector.
-  const roads=map.roads.filter(([s,p])=>s>5&&!(s===15&&p[1]===-160))
+  const roads=map.roads.filter(([s])=>s>5)
   const paths=map.roads.filter(([s])=>s<=5)
   box('#203e38',-443,-1280,348,99)
   for(const p of map.parks)face(p,'#203e38')
+  const edge=i=>sections.flatMap(({x,z})=>[x,z[i]])
+  face([...edge(0),...sections.slice().reverse().flatMap(({x,z})=>[x,z[10]])],'#334f36')
+  line(edge(0),16,'#344f39');line(edge(10),19,'#405837')
+  face([-182,-484,-16,-501,93,-518,107,-473,-175,-412],'#365c3b')
+  face([-155,-347,-90,-348,-30,-370,53,-400,110,-410,110,-464,-172,-400],'#395733')
   for(const p of map.closed)face(p,'#283d36')
   for(const [office,,,p] of map.buildings){
    if(office){
@@ -92,6 +97,26 @@ export function districtSurface(){
    line(parallel(p,-1.42),1.7,'#705455')
    line(parallel(p,-.5),.27,'#abb2ad')
   }
+  // Broad paved pedestrian axes. Motor lanes and their crossings are painted last.
+  for(const [p,w] of [[greenway,15.6],[northLink,7.5],[officeWalk,13]]){
+   line(p,w+1.1,'#384950')
+   line(p,w,'#76797e')
+   for(const d of sides){
+    line(parallel(p,d*(w*.5-1.6)),.78,'#555c60')
+    line(parallel(p,d*(w*.5-2.45)),.42,'#b89762')
+   }
+   line(p,w-.4,'#45585970',[.48,5.52])
+  }
+  for(const [z,x] of [[-112,-27],[-212,-27.5],[-248,-27.5],[-316,-29.5],[-619,-29]]){
+   for(const d of sides)box('#304835',x+9*d,z-9,3.5*d,18)
+  }
+  box('#72777c',-46,-144,38,54)
+  for(let z=-141;z<=-90;z+=6)box('#4b525e88',-46,z,38,.65)
+  for(const x of [-46.4,-17.6])line([x,-140,x,-80],.44,'#bf9348')
+  c.lineCap='butt'
+  line([-31,-367,-29,-379],15,'#8c9092')
+  line([-31,-367,-29,-379],15,'#49536070',[.24,3.76])
+  c.lineCap='round'
   // Paint a crossing where the cycle path meets the west plaza.
   oriented(-689,-767.5,0,()=>{
    for(let i=-2;i<=2;i++)box('#bcb8a9',-1.85,i-.25,3.7,.5)
@@ -104,6 +129,11 @@ export function districtSurface(){
 
   // The red component of the water doubles as a mask. Keep it below 10/255.
   for(const p of map.water)face(p,'#071928')
+  // Continue the approach over the floodplain up to the timber deck.
+  line(northLink,8.5,'#92958c')
+  line(northLink,7.5,'#71767a')
+  line(northLink,7.5,'#4248528c',[.22,3.26])
+  line(parallel(northLink,2.68),.46,'#b89767')
   for(const [grow,col] of [[2.8,'#747d80'],[1.55,'#1e2830'],[.78,'#afb5af'],[0,asphalt]])
    for(const [s,p] of roads)line(p,s+grow,col)
   c.lineCap='butt'
@@ -145,7 +175,6 @@ export function districtSurface(){
    })
   }
   // Join all approaches before painting. Avoid pedestrian stripes on ramps.
-  arm(-32,-165.5,-32,0,16);arm(-32,-165.5,0,-165.5,14);arm(-32,-165.5,-60,-165.5,14)
   const junctions=[...nodes.values()].filter(j=>j.arms.length>=3)
   for(const {x,z,arms} of junctions){
    const radius=Math.max(...arms.map(a=>a.s))/2+.25
@@ -166,6 +195,16 @@ export function districtSurface(){
    })
   }
   // Signalised footpaths opposite the river walk and office blocks.
+  oriented(-27.5,-165.5,0,()=>cross(14,0))
+  oriented(-27.5,-270.5,0,()=>cross(9,0))
+  oriented(-32,-362.5,-.35,()=>cross(9,0))
+  oriented(-28,-569.5,0,()=>cross(14,0))
+  oriented(coachStop.x,coachStop.z,0,()=>{
+   box('#90383186',-9,-1.56,18,3.19)
+   line([-9,-1.59,-9,1.61,9,1.61,9,-1.59],.32,gold)
+   line([-9,-1.59,9,-1.59],.29,gold,[1.3,.9])
+   box(gold,3,2.94,2.7,.66)
+  })
   oriented(-609,-571,0,()=>cross(14,0))
   oriented(-132,-1029,-.055,()=>cross(9,0))
   oriented(20,-736,Math.PI/2,()=>cross(9,0))

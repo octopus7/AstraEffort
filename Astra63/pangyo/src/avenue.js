@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {avenueTrees} from './foliage.js'
 import {barrier,bounds,map,stops} from './streets.js'
+import {bankAt,crossing} from './waterway.js'
 import {canvas,glowMap} from './kit.js'
 
 // Mapped carriageways overlap at divided streets and junctions. Move the
@@ -23,6 +24,7 @@ function onRoad(x,z){
 
 function usable(x,z){
  if(Math.abs(x)<167&&Math.abs(z)<150)return false
+ if(bankAt(x,z)||crossing(x,z))return false
  const type=barrier(x,z)
  return type!=='water'&&type!=='building'
 }
@@ -105,6 +107,9 @@ export function avenueFurniture(scene,kit){
   }
  }
  function add(x,z,h,yaw){
+  if(bankAt(x,z)||crossing(x,z)||crossing(x-1.2,z)||crossing(x+1.2,z))return
+  if(z< -465&&z> -576&&Math.abs(x+26)<12)return
+  if(z< -142&&z> -178&&Math.abs(x+20)<19)return
   if(yaw!==undefined){
    // Leave all trees in protected sightlines to the foliage generator.
    // Keeping its accepted population stable also preserves its random stream.

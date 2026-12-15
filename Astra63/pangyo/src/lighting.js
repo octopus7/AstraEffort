@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {shelters} from './streets.js'
+import {shelters,coachStop} from './streets.js'
+import {downlights} from './valley.js'
 
 // Lights shared by the pavement irradiance atlas, volumetric mist and actors.
 export const lamps=[]
@@ -53,7 +54,7 @@ export function cityLights(renderer,scene,camera,hdr){
  const flash=new T.Vector4(),beacon=new T.Vector4()
  const uniforms={
   casterDepth:{value:null},lightVP:{value:shadow.matrix},shadowStep:{value:0},
-  keyDir:{value:sunDirection},busX:{value:24},flash:{value:flash},beacon:{value:beacon},restored:{value:0}
+  keyDir:{value:sunDirection},busX:{value:coachStop.x},busZ:{value:coachStop.z},flash:{value:flash},beacon:{value:beacon},restored:{value:0}
  }
  let quality='high',captured=false,lastShadow=-1,probeMap=null
  function resize(mode){
@@ -81,7 +82,7 @@ export function cityLights(renderer,scene,camera,hdr){
      sectors.get(key).push(source)
     }
   }
-  for(const [x,z] of lamps)insert(x,6.42,z,0xffdaaf,73,14)
+  for(const [x,z,,,h] of lamps)insert(x,h??6.42,z,0xffdaaf,h===undefined?73:34,h===undefined?14:9)
   for(const [x,z] of entries)insert(x,3.65,z,0xffd7a2,28,8.2)
   sector=NaN
  }
@@ -94,16 +95,13 @@ export function cityLights(renderer,scene,camera,hdr){
  for(const [x,z] of shelters){
   for(const side of [-1,1])add(x+5.28*side,3.05,z,0xffdcaa,31,8.5)
  }
- for(let i=0;i<20;i++){
-  const a=(i+.5)*Math.PI/10
-  add(-32+40*Math.cos(a),7.56,36*Math.sin(a),0xffcd89,85,14)
- }
+ for(const {x,z} of downlights)add(x,7.65,z,0xffdcac,55,12)
  for(const x of [-93,16,82])for(const z of [-11.2,11.2])add(x,1.72,z,0x69dff2,2.8,3.9)
  const screen=add(3,2,-16.22,red,3,5.4)
  const head=new T.SpotLight(0xffdfb3,116,22,.44,.72,2)
  scene.add(head,head.target)
- const tail=add(18,1.1,4.4,0xff421c,1.18,4.8)
- const door=add(26,2,6,0xffd68e,3.9,7)
+ const tail=add(coachStop.x-6.65,1.1,coachStop.z,0xff421c,1.18,4.8)
+ const door=add(coachStop.x+2.5,2,coachStop.z+1.6,0xffd68e,3.9,7)
  const drone=add(0,0,0,red,0,6)
  const local=Array.from({length:5},()=>new T.PointLight(0xffd993,0,10,2))
  const pulse=new T.PointLight(0x65dfff,0,6.4,2)
@@ -124,8 +122,8 @@ export function cityLights(renderer,scene,camera,hdr){
    sun.position.copy(center).addScaledVector(sunDirection,245)
    renderer.shadowMap.needsUpdate=true
   }
-  head.position.set(s.bus+5.96,1.12,4.4)
-  head.target.position.set(s.bus+18,.38,4.4)
+  head.position.set(s.bus+5.96,1.12,coachStop.z)
+  head.target.position.set(s.bus+18,.38,coachStop.z)
   tail.x=s.bus-6.65;door.x=s.bus+2.5
   screen.color=s.stage>=2?teal:red
   const amount=Math.min(1,s.flash/.106)
