@@ -1,0 +1,74 @@
+import * as T from 'three'
+
+// Each particle is a rain streak and a very short splash on the pavement.
+// Positions wrap in world space, so turning the camera does not move the rain.
+export function rainfall(scene,time,lights){
+ const count=11000,random=new Float32Array(count*4)
+ let seed=13881
+ for(let i=0;i<random.length;i++){
+  seed=(Math.imul(1664525,seed)+1013904223)>>>0;random[i]=seed/4294967296
+ }
+ const geo=new T.InstancedBufferGeometry()
+ geo.setAttribute('particle',new T.InstancedBufferAttribute(random,4))
+ geo.setAttribute('position',new T.Float32BufferAttribute([-1,0,0,1,0,0,1,1,0,-1,1,0],3))
+ geo.setIndex([0,1,2,0,2,3])
+ const mat=new T.ShaderMaterial({
+  depthWrite:false,transparent:true,blending:T.AdditiveBlending,side:T.DoubleSide,
+  uniforms:{time,pixel:{value:new T.Vector2()},busX:lights.uniforms.busX,flash:lights.uniforms.flash},
+  vertexShader:`
+   attribute vec4 particle;
+   uniform float time,busX;
+   uniform vec4 flash;
+   uniform vec2 pixel;
+   varying vec2 rainUV;
+   varying vec3 radiance;
+   void main(){
+    float speed=8.8+particle.w*4.7;
+    float cycle=particle.y-time*speed/16.;
+    vec2 drift=vec2(-1.25,.53);
+    vec2 pos=particle.xz*46.+drift*time;
+    pos=cameraPosition.xz+mod(pos-cameraPosition.xz+23.,46.)-23.;
+    float y=fract(cycle)*16.;
+    float d=distance(cameraPosition.xz,pos);
+    float visibility=smoothstep(.42,2.8,d)*(1.-smoothstep(14.,23.,d));
+    float ring=abs(length((pos+vec2(32.,0.))/vec2(40.,36.))-1.);
+    if(ring<.082&&y<12.)visibility=0.;
+    float splash=step(y,.21);
+    vec3 p=vec3(pos.x,y,pos.y);
+    vec3 offset=vec3(-drift.x,speed,-drift.y)*(.012+.01*particle.w);
+    offset=mix(offset,vec3(.018,.072*particle.w,.013),splash);
+    vec2 lamp=vec2(mod(p.x+153.,22.)-11.,abs(p.z)-6.93);
+    float warm=exp2(-.14*dot(lamp,lamp)-.22*abs(6.7-p.y))*step(-142.,p.x)*step(p.x,115.);
+    float beam=exp2(-.12*distance(p,vec3(busX+10.,1.12,4.4)))*step(busX+5.8,p.x);
+    vec3 tint=vec3(.22,.33,.42)+vec3(1.,.64,.26)*(warm*2.5+beam*1.25);
+    tint+=vec3(.18,.6,.78)*flash.w*exp2(-distance(p,flash.xyz));
+    float shine=.064+.12*particle.w*particle.w;
+    radiance=tint*visibility*shine*(1.+splash*.36);
+    vec4 a=projectionMatrix*viewMatrix*vec4(p,1.);
+    vec4 b=projectionMatrix*viewMatrix*vec4(p+offset,1.);
+    vec2 line=b.xy/max(.001,b.w)-a.xy/max(.001,a.w);
+    vec2 normal=normalize(vec2(line.y,-line.x)+vec2(1.e-8));
+    gl_Position=mix(a,b,position.y);
+    gl_Position.xy+=normal*pixel*position.x*gl_Position.w*(1.18+particle.w+.43*splash);
+    rainUV=position.xy;
+   }
+  `,
+  fragmentShader:`
+   varying vec2 rainUV;
+   varying vec3 radiance;
+   void main(){
+    float a=(1.-abs(rainUV.x))*sin(3.14159*rainUV.y);
+    gl_FragColor=vec4(radiance,a);
+    #include <colorspace_fragment>
+   }
+  `
+ })
+ mat.forceSinglePass=true
+ const rain=new T.Mesh(geo,mat)
+ rain.userData.unlit=true;rain.frustumCulled=false;rain.renderOrder=30
+ scene.add(rain)
+ return {mesh:rain,resize(w,h,mode){
+  geo.instanceCount=mode==='low'?4700:count
+  mat.uniforms.pixel.value.set(1/w,1/h)
+ }}
+}

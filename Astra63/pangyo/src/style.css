@@ -50,12 +50,19 @@ footer svg{width:26px}.place{margin-left:auto;font-size:12px;letter-spacing:.08e
 #panel button{min-height:43px;width:100%;margin-top:9px;font-size:16px;height:47px}
 #panel select,#panel input{accent-color:var(--gold);width:50%}
 #panel select{background:#0d1a23;padding:6px;border:1px solid #95a6b76b}
+#panel output{color:var(--gold);margin-left:10px;font:600 13px Consolas,monospace}
+#panel #qualityHint{font-size:13px;min-height:42px;margin:10px 0 6px;color:#acc4d2}
+@media(min-width:860px){
+ .overlay.tune{background:linear-gradient(90deg,#030b14c7,transparent 67%);backdrop-filter:none;justify-items:start;padding-left:var(--edge)}
+ .overlay.tune #panel{width:min(410px,42vw);box-shadow:0 15px 70px #0007}
+ body:has(.overlay.tune:not([hidden])) #hud{visibility:hidden}
+}
 #panel.map{width:min(880px,96vw);display:grid;grid-template-columns:1fr .82fr;gap:24px}
 .map canvas{max-width:100%;max-height:75vh;align-self:center;justify-self:center}
 #panel.map h2{margin-bottom:9px}.map #key{font-size:12px}
 kbd{font:600 13px/1.3 Consolas,monospace;color:#edf4f5;padding:3px 8px;border:1px solid #b8d4df90;border-radius:3px;background:#111a22bb}
 #hud{pointer-events:none;color:#fff;text-shadow:0 1px 4px #000,0 1px 14px #00111c}
-#hud>div{position:absolute}.vignette{background:radial-gradient(ellipse at center,transparent 46%,#06132237 79%,#020a15ad)}
+#hud>div{position:absolute}.vignette{background:linear-gradient(#04102126,transparent 18%,transparent 81%,#03111a42)}
 #injury{box-shadow:inset 0 0 13vw #e13110;opacity:0}
 #objectives{top:5%;left:3.5%;border-left:3px solid var(--gold);padding:3px 1em;background:linear-gradient(90deg,#0b172390,transparent)}
 #mission,#task{display:block}#task{margin-top:6px;font-size:clamp(15px,1.42vw,22px);letter-spacing:-.045em}

@@ -6,6 +6,7 @@
     "build": "vite build --base=./ && node scripts/size.mjs && node scripts/standalone.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test:browser": "node scripts/check.mjs && node scripts/play.mjs",
+    "test:graphics": "node scripts/graphics.mjs",
     "bench": "node scripts/bench.mjs"
   },
   "dependencies": {"three":"0.180.0"},

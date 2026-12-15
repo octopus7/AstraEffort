@@ -1,72 +1,137 @@
 import * as T from 'three'
+import {avenueFurniture} from './avenue.js'
 import {map,bounds,inside} from './streets.js'
-import {batch,rand,pick,lettering} from './kit.js'
+import {batch,rand,canvas,panel} from './kit.js'
+import {facadeMaterial} from './facade.js'
 
-// Wall coordinates stay in metres so a metre of glass reads the same on every facade.
-function facadeMaterial(haze){
- return new T.ShaderMaterial({
-  side:T.DoubleSide,uniforms:{haze:{value:haze}},
-  vertexShader:`attribute vec4 wall;attribute vec3 norm;varying vec4 v;varying vec3 p,n;
-  void main(){v=wall;n=norm;p=position;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-  fragmentShader:`varying vec4 v;varying vec3 p,n;uniform vec3 haze;
-   float hash(vec2 x){
-    vec3 q=fract(vec3(x.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
-   }
-   float edge(float a,float b){float f=fwidth(a)*.6+.002;return smoothstep(b-f,b+f,a);}
-   void main(){
-    vec3 look=normalize(p-cameraPosition);
-    vec3 r=reflect(look,n);
-    float d=length(p-cameraPosition);
-    bool apt=v.z<0.;
-    float style=floor(abs(v.z)*128.+.5)/128.;
-    float base=step(v.y,5.2);
-    vec2 uv=v.xy/vec2(apt?3.1:(style>.73?1.24:1.88),apt?3.04:3.92);
-    if(base>.5)uv=v.xy/vec2(2.48,5.2);
-    vec2 tile=floor(uv);vec2 f=fract(uv);
-    float room=hash(vec2(floor(tile.x/3.)+style*110.,tile.y+style));
-    float light=hash(tile+style*87.);
-    float block=hash(vec2(floor(uv.x*.125),style));
-    vec2 side=min(f,1.-f);
-    float frame=edge(side.x,.026)*edge(side.y,.032);
-    float blind=edge(f.y,.155)*edge(side.x,.046);
-    float panel=step(.48,room);
-    float band=step(.95,fract(v.y/15.68));
-    vec3 steel=mix(vec3(.028,.047,.069),vec3(.138,.166,.197),style);
-    float ridge=sin(r.x*18.+r.z*9.)*.12+cos(r.x*8.-r.z*23.)*.055+.19;
-    float sky=smoothstep(ridge-.045,ridge+.01,r.y);
-    vec3 shine=mix(vec3(.012,.029,.045),vec3(.115,.24,.325),sky)*(.75+.25*sin(r.x*15.+r.y*6.));
-    shine+=vec3(.22,.09,.05)*pow(max(-r.x,0.),6.)*sky;
-    shine+=vec3(.037,.062,.078)*(.25+light)*smoothstep(3.,37.,v.y);
-    float occupied=step(.66-base*.19,room+light*.08);
-    vec3 lit=mix(vec3(.34,.51,.55),vec3(.87,.51,.23),step(.61,hash(tile.yx*.013+room)))*(.30+light*.36);
-    float shade=step(f.y,.75+.17*room)*(.77+.14*cos(uv.x*2.6));
-    float sill=step(.80,f.y)*step(f.y,.856)*step(.18,side.x);
-    vec3 win=shine*(.62+.22*room)+lit*occupied*(shade+.62*sill);
-    win*=.52+.48*edge(f.y,.215);
-    win*=1.-.52*step(f.y,.48)*step(.81,hash(vec2(floor(uv.x*3.),tile.y)));
-    vec3 col=mix(steel*.6,win,frame);
-    if(apt)col=mix(vec3(.31,.33,.345),win,edge(side.x,.13)*edge(side.y,.18));
-    else if(style>.73)col=mix(col,steel*1.47,1.-edge(side.x,.102));
-    if(base>.5)col=mix(steel*.4,win*1.34,frame*blind);
-    if(base<.5&&!apt)col=mix(col,steel,band*.75);
-    if(v.w-v.y<1.)col=steel*.78;
-    if(v.w-v.y<1.15&&v.w-v.y>1.&&block>.14)col=vec3(.74,.68,.49);
-    if(abs(v.y-5.35)<.12)col=vec3(.93,.58,.29);
-    col=mix(col,haze,1.-exp(-.000020*d*d));
-    gl_FragColor=vec4(col,1.);
-    #include <colorspace_fragment>
-   }`
- })
-}
+const profiles={tech:1,kraft:2,kakao:3,alpha:4,neowiz:5,nexon:6,nc:7,hanwha:8,wemade:9,store:10}
 const names={nc:'NC   R&D',wemade:'WEMADE',neowiz:'NEOWIZ',nexon:'NEXON',hanwha:'Hanwha Vision',tech:'PANGYO   TECH ONE',kakao:'kakao',alpha:'ALPHADOM',kraft:'KRAFTON',store:'HYUNDAI'}
-export function blocks(scene){
+
+// Local horizontal axis along a wall, local depth out towards the street.
+// Relief is instanced with the other city pieces, not a draw per bay.
+function structure(kit,id,a,b,x,z,h,entry){
+ const span=Math.hypot(x-a,z-b)
+ if(span<.45)return
+ const dx=(x-a)/span,dz=(z-b)/span,yaw=Math.atan2(-dz,dx),middle=span*.5
+ const beam=(mat,t,y,out,w,height,d)=>{
+  kit.block(mat,a+dx*t-dz*out,y,b+dz*t+dx*out,w,height,d,yaw)
+ }
+ const office=id==='tech'||id==='neowiz'
+ const ribbons=id==='kakao'||id==='alpha'||id==='hanwha'
+ const silver=id==='nexon'||id==='neowiz'||id==='hanwha'
+ const trim=silver?0xabb8bf:ribbons?0x897e71:0x6b7e89
+ const shade=0x1e303b,stone=0x53636b
+ beam(shade,middle,h-.66,.065,span+.06,1.07,.43)
+ beam(trim,middle,h-.17,.15,span+.14,.17,.59)
+ beam(stone,middle,h-1.07,.14,span+.08,.12,.47)
+ // Ground-level framing on the shop side belongs to the plaza.
+ const onSquare=['tech','kakao','kraft','alpha'].includes(id)
+ const shop=onSquare&&Math.min(Math.abs(b),Math.abs(z))<29
+ if(!shop){
+  beam(shade,middle,5.49,.39,span+.04,.4,1.54)
+  beam(trim,middle,5.56,1.16,span+.04,.085,.095)
+ }
+ if(ribbons||id==='nexon'){
+  const floors=Math.max(1,Math.round((h-6.83)/3.92))
+  for(let f=1;f<floors;f++){
+   const y=5.52+f*(h-6.83)/floors
+   beam(f%3===0?trim:stone,middle,y,.15,span+.2,ribbons?.24:.102,.48)
+  }
+ }
+ if(span<3.95)return
+ const pillars=Math.max(1,Math.round(span/4.3))
+ for(let j=0;j<pillars;j++){
+  const k=span*j/pillars
+  if(onSquare&&Math.abs(b+dz*k)<29)continue
+  if(entry&&Math.hypot(a+dx*k-entry.x,b+dz*k-entry.z)<4.35)continue
+  beam(stone,k,2.68,.03,.37,5.36,.44)
+  beam(trim,k,2.68,.26,.22,5.36,.049)
+  beam(shade,k,.32,.06,.394,.64,.45)
+ }
+ if(office||id==='kraft'||id==='nexon'||id==='wemade'){
+  const panes=Math.max(1,Math.round(span/(office?1.3:id==='nexon'?1.54:1.79)))
+  const step=id==='neowiz'?1:id==='tech'?2:id==='nexon'?6:4
+  for(let j=0;j<panes;j+=step){
+   const t=j*span/panes
+   const grouped=office&&j%(step*5)===0
+   const w=grouped?.34:id==='neowiz'?.185:.126
+   beam(grouped?stone:trim,t,(h+4.31)*.5,.23,w,h-7.04,.54)
+   if(grouped)beam(trim,t+.105,(h+4.31)*.5,.52,.048,h-7.04,.056)
+  }
+ }
+}
+
+// The lit lettering is aligned to the actual south/north wall. Inset wings
+// and recessed entries must not leave a placard floating over the plaza.
+function nameplate(scene,kit,id,x,z,h,p){
+ const south=['tech','kakao','hanwha','nexon','wemade','nc','neowiz'].includes(id)
+ const signX=({hanwha:-115,wemade:76,store:39})[id]??x
+ const width=({kakao:14,nc:19,store:17,tech:27,hanwha:23,wemade:18})[id]??17
+ const mid=id==='store'?11:id==='nc'?h-5:14.3
+ let wx=signX,wz=z+15.75,dx=1,dz=0,best=Infinity
+ if(id!=='nc'){
+  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+   const sx=p[j],ex=p[i],sz=p[j+1],ez=p[i+1],vx=ex-sx,vz=ez-sz
+   const len=Math.hypot(vx,vz)
+   if(Math.abs(vx)<width*.82)continue
+   const margin=Math.min(.5,width*.51/len)
+   const u=Math.max(margin,Math.min(1.-margin,(signX-sx)/vx))
+   const px=sx+u*vx,pz=sz+u*vz
+   const error=Math.abs(px-signX)*2+(south?-pz:pz)
+   if(error>=best)continue
+   const flip=(south?1:-1)*Math.sign(vx)
+   best=error;dx=vx*flip/len;dz=vz*flip/len;wx=px;wz=pz
+  }
+ }
+ const yaw=Math.atan2(-dz,dx)
+ const set=(out,y,w,hh,depth,col)=>kit.block(col,wx-out*dz,y,wz+out*dx,w,hh,depth,yaw)
+ const lobby=id!=='nc'&&!['tech','kakao','kraft','alpha'].includes(id)
+ if(lobby){
+  set(.99,4.14,14.5,.25,2.39,0x182833)
+  set(2.15,4.16,14.6,.095,.12,0x96a8aa)
+  kit.strip(0xffc481,wx-2.01*dz,3.991,wz+2.01*dx,13.95,.065,.086,yaw)
+  for(const cx of [-4,-1.39,1.39,4]){
+   const px=wx+dx*cx,pz=wz+dz*cx
+   kit.block(0x7f9198,px-.18*dz,1.88,pz+.18*dx,.112,3.76,.19,yaw)
+  }
+  set(.146,3.62,8.08,.24,.24,0x24333c)
+  set(.174,1.81,.068,3.62,.15,0x526573)
+  for(const cx of [-.16,.16]){
+   const px=wx+dx*cx,pz=wz+dz*cx
+   kit.block(0xc2c9c5,px-.31*dz,1.34,pz+.31*dx,.052,.94,.051,yaw)
+   for(const y of [.93,1.75])kit.block(0x697b84,px-.215*dz,y,pz+.215*dx,.052,.055,.19,yaw)
+  }
+ }
+ const text=canvas(960,166,c=>{
+  c.font='900 123px Arial, sans-serif';c.textAlign='center';c.textBaseline='middle'
+  c.shadowColor='#7fc2ff';c.shadowBlur=9;c.fillStyle='#f0f8ff'
+  c.fillText(names[id],480,88,922)
+ })
+ set(.41,mid,width+.22,2.57,.37,0x172934)
+ set(.56,mid-1.31,width+.29,.095,.17,0x758896)
+ const sign=panel(scene,text,wx-.642*dz,mid,wz+.642*dx,width,2.97,yaw)
+ sign.material.side=T.FrontSide;sign.material.transparent=true;sign.material.depthWrite=false
+ sign.material.color.setScalar(1.85)
+ return lobby?{x:wx,z:wz}:null
+}
+
+export function blocks(scene,lights){
  const kit=batch(scene),{block,strip}=kit
- const geo=new T.BufferGeometry(),verts=[],uv=[],norm=[]
+ const geo=new T.BufferGeometry(),verts=[],uv=[],norm=[],front=[]
+ const entries=[]
+ let profile=0,entry=null
  function wall(x,z,u,w,h,style,base=0){
   const len=Math.hypot(x-u,z-w)
   if(len<.05)return
+  const dx=(u-x)/len,dz=(w-z)/len
+  let vestibule=-10
+  if(entry&&Math.abs((entry.x-x)*dz-(entry.z-z)*dx)<.1){
+   const t=(entry.x-x)*dx+(entry.z-z)*dz
+   if(t>4&&t<len-4)vestibule=t
+  }
   for(const [cx,cz,y,tx] of [[x,z,base,0],[u,w,base,len],[u,w,h,len],[x,z,base,0],[u,w,h,len],[x,z,h,0]]){
-   verts.push(cx,y,cz);uv.push(tx,y,style,h);norm.push((z-w)/len,0,(u-x)/len)
+   verts.push(cx,y,cz);uv.push(tx,y,style,h);norm.push(-dz,0,dx)
+   front.push(profile,len,vestibule)
   }
  }
 
@@ -74,55 +139,50 @@ export function blocks(scene){
   let [a,b,c,d]=bounds(p)
   const x=(a+c)/2,z=(b+d)/2
   const h=levels?(levels*(apt?3.04:3.92)+2):Math.min(52,Math.sqrt((c-a)*(d-b))*(.6+rand()*.92)+1.5)
-  const style=id==='neowiz'?.89:apt?-1:rand()*.76+.015
+  const style=id==='neowiz'?.89:apt?.24+.53*(Math.abs(x*.71+z*.43)%1):rand()*.76+.015
+  profile=profiles[id]??(apt?11:0)
+  entry=id?nameplate(scene,kit,id,x,z,h,p):null
+  if(entry)entries.push([entry.x,entry.z])
   if(id==='nc'){
    for(const [cx,cz] of [[x-39,z+3],[x+39,z-3]]){
     const q=[cx-15,cz-15,cx+15,cz-15,cx+15,cz+15,cx-15,cz+15]
-    for(let i=0,j=6;i<8;j=i,i+=2)wall(q[j],q[j+1],q[i],q[i+1],h,style)
+    for(let i=0,j=6;i<8;j=i,i+=2){
+     wall(q[i],q[i+1],q[j],q[j+1],h,style)
+     structure(kit,id,q[i],q[i+1],q[j],q[j+1],h)
+    }
    }
    block(0x8b969f,x,h-5,z,c-a,10,31)
    for(let j=-10;j<=10;j+=5)strip(0xffba68,x,h-10,z+j,50,.24,.38)
+   for(let j=-52;j<=52;j+=4)block(0x546571,x+j,h-5,z+15.54,.08,9.93,.14)
    for(let j=0;j<5;j++)block(0x475969,x,h-1.2-j*1.95,z+15.6,c-a,.18,.3)
+   for(let j=1;j<5;j++)strip(0x736547,x,h-1.31-j*1.95,z+15.56,c-a,.071,.07)
    block(0x495866,x,3,z,c-a,6,d-b)
+   wall(a,d+.08,c,d+.08,7.1,style)
+   structure(kit,id,a,d+.08,c,d+.08,7.1)
   }else{
+   // OSM polygon winding is mixed. Orient the outside towards the street.
+   let area=0
+   for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)area+=p[j]*p[i+1]-p[i]*p[j+1]
    for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
-    const ax=p[j],az=p[j+1],bx=p[i],bz=p[i+1],len=Math.hypot(ax-bx,az-bz)
-    wall(ax,az,bx,bz,h,style)
-    if(!id||len<5)continue
-    const yaw=-Math.atan2(bz-az,bx-ax)
-    block(0x2e3942,(ax+bx)/2,5.7,(az+bz)/2,len,.48,1.7,yaw)
-    block(0x34414b,(ax+bx)/2,h-.8,(az+bz)/2,len,1.1,.84,yaw)
-    for(let k=0;k<len;k+=5.2){
-     const sx=ax+(bx-ax)*k/len,sz=az+(bz-az)*k/len
-     block(0x566472,sx,2.9,sz,.54,5.8,.55,yaw)
-     if(id==='tech'||id==='kraft'||id==='neowiz')
-      block(0x78858c,sx,h*.5+3,sz,.24,h-6,.55,yaw)
-    }
+    const ax=p[j],az=p[j+1],bx=p[i],bz=p[i+1]
+    const face=area>0?[bx,bz,ax,az]:[ax,az,bx,bz]
+    wall(...face,h,style)
+    if(id)structure(kit,id,...face,h,entry)
    }
-  }
-  if(id){
-   const south=['tech','kakao','hanwha','nexon','wemade','nc','neowiz'].includes(id)
-   const signZ=({tech:-25.7,kakao:-26.35,nc:z+15.95,kraft:25.7,alpha:27.45,hanwha:d+1})[id]??(south?d+.7:b-.65)
-   const signX=({hanwha:-115,wemade:76})[id]??x
-   lettering(scene,signX,id==='store'?11:id==='nc'?h-5:Math.min(h-4,14.3),signZ,Math.min(22,(c-a)*.58),3,south?0:Math.PI,names[id],'#102032','#e0f3fa')
   }
  }
  geo.setAttribute('position',new T.Float32BufferAttribute(verts,3))
  geo.setAttribute('wall',new T.Float32BufferAttribute(uv,4))
- geo.setAttribute('norm',new T.Float32BufferAttribute(norm,3))
- scene.add(new T.Mesh(geo,facadeMaterial(scene.fog.color)))
+ geo.setAttribute('normal',new T.Float32BufferAttribute(norm,3))
+ geo.setAttribute('front',new T.Float32BufferAttribute(front,3))
+ scene.add(new T.Mesh(geo,facadeMaterial(scene.fog,lights)))
  for(const p of map.closed){
   for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
    const ax=p[j],az=p[j+1],bx=p[i],bz=p[i+1],len=Math.hypot(bx-ax,bz-az)
    block(0x354e45,(ax+bx)/2,1.04,(az+bz)/2,len,2.08,1,-Math.atan2(bz-az,bx-ax))
   }
  }
- const crown=new T.DodecahedronGeometry(.5,0)
- function tree(x,z,h){
-  kit.post(0x443932,x,h*.35,z,.34,h*.72,.32)
-  const col=pick([0x31504a,0x2a4a3c,0x45605a,0x5c6537])
-  kit.add(crown,col,x,h*.78,z,h*.63,h*.74,h*.63,rand()*2,rand())
- }
+ const avenue=avenueFurniture(scene,kit),tree=avenue.add
  for(const p of map.parks){
   const [a,b,c,d]=bounds(p)
   for(let i=0;i<Math.min(750,(c-a)*(d-b)/100);i++){
@@ -137,10 +197,27 @@ export function blocks(scene){
    for(let u=8;u<len-3;u+=18){
     const sx=x+(dx*u+dz*(width*.5+2))/len,sz=z+(dz*u-dx*(width*.5+2))/len
     if(Math.abs(sx)<167&&Math.abs(sz)<150||Math.abs(sx)>930||sz< -1220||sz>215)continue
-    if(rand()<.62)tree(sx,sz,5+rand()*3)
-    else {kit.post(0x424e52,sx,3.7,sz,.18,7.4,.18);strip(0xfadca3,sx,7.4,sz,1.45,.14,.5)}
+    if(rand()<.62)tree(sx,sz,5+rand()*3,-Math.atan2(dz,dx))
+    else avenue.lamp(sx,sz,-dz/len,dx/len)
    }
   }
  }
+ // A planted walk beyond the northern play limit closes the blank strip
+ // between the office district and the hills, without adding collision.
+ for(let i=0;i<10;i++){
+  const x=-419+i*33
+  block(0x435155,x,.31,-1178,30,.62,4.6)
+  block(0x88949a,x,.659,-1178,30.1,.104,4.69)
+  block(0x283c32,x,.733,-1178,29.44,.125,3.86)
+  avenue.lamp(x-15.9,-1168.82,0,1)
+  avenue.lamp(x-1.8,-1150.81,0,-1)
+  for(let j=0;j<5;j++)tree(x-12+j*6,-1178+.64*Math.sin(i+2*j),6.9+1.75*Math.sin(i*17+j))
+ }
+ for(let j=0;j<132;j++){
+  const x=-439+((j*137.3)%338)
+  tree(x,-1196-(j*57.7)%47,8.3+3.91*Math.sin(j*83.37))
+ }
+ const {lamps,trees}=avenue.finish()
  kit.finish()
+ return {lamps,trees,entries}
 }

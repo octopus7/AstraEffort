@@ -1,5 +1,6 @@
 import * as T from 'three'
-let seed=1193
+// Preserve the city seed independently of sky, droplets and texture resolution.
+let seed=3851966873
 export const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
 export const pick=a=>a[Math.floor(rand()*a.length)]
 export function canvas(w,h,draw){
@@ -15,11 +16,13 @@ export const glowMap=canvas(128,128,(c,w)=>{
 })
 export function glow(group,x,y,z,color,size,opacity=.65){
  const o=new T.Sprite(new T.SpriteMaterial({color,map:glowMap,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending}))
- o.scale.setScalar(size);o.position.set(x,y,z);group.add(o);return o
+ o.material.color.multiplyScalar(1.55);o.scale.setScalar(size);o.position.set(x,y,z);group.add(o);return o
 }
 export const circle=new T.CylinderGeometry(.5,.5,1,12)
 const cube=new T.BoxGeometry(),ballGeo=new T.SphereGeometry(.5,12,8)
-const basic=new T.MeshBasicMaterial(),matte=new T.MeshLambertMaterial()
+// Linear radiance above white is kept intact until the lens pass.
+const basic=new T.MeshBasicMaterial({color:new T.Color().setScalar(2.65)})
+const matte=new T.MeshStandardMaterial({roughness:.49,metalness:.24})
 const colors=new Map()
 export function material(color,lit=true){
  const key=String(color)+lit
@@ -65,7 +68,7 @@ export function signMap(text,bg,fg,sub='',width=512){
 }
 const plane=new T.PlaneGeometry()
 export function panel(g,tex,x,y,z,w,h,rot=0){
- const o=obj(g,plane,new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}),x,y,z,w,h,1)
+ const o=obj(g,plane,new T.MeshBasicMaterial({map:tex,color:new T.Color().setScalar(1.43),side:T.DoubleSide}),x,y,z,w,h,1)
  o.rotation.y=rot;return o
 }
 export function lettering(g,x,y,z,w,h,rot,text,bg,fg,sub=''){
@@ -77,7 +80,11 @@ export function shade(g,x,z,w,d){
 }
 export function noiseTexture(size=256){
  const data=new Uint8Array(size*size)
- for(let i=0;i<data.length;i++)data[i]=rand()*256
+ let local=1193
+ for(let i=0;i<data.length;i++){
+  local=(Math.imul(local,1664525)+1013904223)>>>0
+  data[i]=local>>>24
+ }
  const tex=new T.DataTexture(data,size,size,T.RedFormat)
  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true
  return tex

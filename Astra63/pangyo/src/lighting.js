@@ -1,0 +1,234 @@
+import * as T from 'three'
+import {shelters} from './streets.js'
+
+// Lights shared by the pavement irradiance atlas, volumetric mist and actors.
+export const lamps=[]
+for(let x=-142;x<=115;x+=22)if(Math.abs(x+32)>=9){
+ for(const s of [-1,1])lamps.push([x,6.72,s*6.93])
+}
+export const sunDirection=new T.Vector3(-1,.32,.126).normalize()
+const probePosition=new T.Vector3(-32,11,0)
+const red=0xff6142,teal=0x58eddb
+const clamp=T.MathUtils.clamp
+
+// Three r180 uses an RGBA-packed depth attachment for directional shadows.
+export const shadowGLSL=`
+uniform sampler2D casterDepth;
+uniform mat4 lightVP;
+uniform float shadowStep;
+uniform vec3 keyDir;
+float sunDepth(vec2 uv) {
+ return dot(textureLod(casterDepth,uv,0.),vec4(.99609375,.00389099121,.00001519918,.0000000596));
+}
+float shadowCoverage(vec3 p) {
+ vec2 fade=smoothstep(vec2(0.),vec2(.085),min(p.xy,1.-p.xy));
+ return fade.x*fade.y*step(0.,p.z)*step(p.z,1.);
+}
+`
+
+export function cityLights(renderer,scene,camera,hdr){
+ scene.fog=new T.FogExp2(0x617e94,.0041)
+ const skyFill=new T.HemisphereLight(0xc8e4ff,0x8b7a76,1.48)
+ const sun=new T.DirectionalLight(0xffcb97,2.5)
+ const rim=new T.DirectionalLight(0x93cbff,.56)
+ rim.position.set(3,1.8,-2.5)
+ sun.name='Last sunlight'
+ sun.castShadow=true
+ scene.add(sun,sun.target,rim,skyFill)
+ renderer.shadowMap.enabled=true
+ renderer.shadowMap.type=T.PCFSoftShadowMap
+ renderer.shadowMap.autoUpdate=false
+ const shadow=sun.shadow
+ shadow.bias=-.00019;shadow.normalBias=.036
+ shadow.intensity=.85
+ const sc=shadow.camera
+ const radius=59
+ Object.assign(sc,{left:-radius,right:radius,top:radius,bottom:-radius,near:.5,far:440})
+ sc.updateProjectionMatrix()
+ // Snap the light-space axes, not the world axes, to avoid crawling shadows.
+ const east=new T.Vector3().crossVectors(sc.up,sunDirection).normalize()
+ const up=new T.Vector3().crossVectors(sunDirection,east).normalize()
+ const anchor=new T.Vector3(1e5,0,1e5)
+ const center=new T.Vector3()
+ const flash=new T.Vector4(),beacon=new T.Vector4()
+ const uniforms={
+  casterDepth:{value:null},lightVP:{value:shadow.matrix},shadowStep:{value:0},
+  keyDir:{value:sunDirection},busX:{value:24},flash:{value:flash},beacon:{value:beacon},restored:{value:0}
+ }
+ let quality='high',captured=false,lastShadow=-1,probeMap=null
+ function resize(mode){
+  quality=mode
+  const res=Math.min(renderer.capabilities.maxTextureSize,mode==='low'?1024:mode==='ultra'?3072:2048)
+  if(shadow.mapSize.width!==res){
+   shadow.map?.dispose()
+   shadow.map=null
+   shadow.mapSize.set(res,res)
+   uniforms.shadowStep.value=1/res
+   lastShadow=-1
+  }
+ }
+ const sources=[],sectors=new Map()
+ let candidates=sources,sector=NaN
+ // Keep a 64 m grid with a halo wider than each lamp's selection distance.
+ // Crossing a cell boundary never drops a light still contributing to the view.
+ function populate({lamps,entries}){
+  function insert(x,y,z,color,cd,radius){
+   const source={x,y,z,color,cd,radius,weight:0}
+   for(let a=Math.floor((x-40)/64);a<=Math.floor((x+40)/64);a++)
+    for(let b=Math.floor((z-40)/64);b<=Math.floor((z+40)/64);b++){
+     const key=a*4096+b
+     if(!sectors.has(key))sectors.set(key,[])
+     sectors.get(key).push(source)
+    }
+  }
+  for(const [x,z] of lamps)insert(x,6.42,z,0xffdaaf,73,14)
+  for(const [x,z] of entries)insert(x,3.65,z,0xffd7a2,28,8.2)
+  sector=NaN
+ }
+ function add(x,y,z,color,cd,radius){
+  const lamp={x,y,z,color,cd,radius,weight:0}
+  sources.push(lamp)
+  return lamp
+ }
+ for(const [x,y,z] of lamps)add(x,y-1.14,z,0xffc281,56,12.5)
+ for(const [x,z] of shelters){
+  for(const side of [-1,1])add(x+5.28*side,3.05,z,0xffdcaa,31,8.5)
+ }
+ for(let i=0;i<20;i++){
+  const a=(i+.5)*Math.PI/10
+  add(-32+40*Math.cos(a),7.56,36*Math.sin(a),0xffcd89,85,14)
+ }
+ for(const x of [-93,16,82])for(const z of [-11.2,11.2])add(x,1.72,z,0x69dff2,2.8,3.9)
+ const screen=add(3,2,-16.22,red,3,5.4)
+ const head=new T.SpotLight(0xffdfb3,116,22,.44,.72,2)
+ scene.add(head,head.target)
+ const tail=add(18,1.1,4.4,0xff421c,1.18,4.8)
+ const door=add(26,2,6,0xffd68e,3.9,7)
+ const drone=add(0,0,0,red,0,6)
+ const local=Array.from({length:5},()=>new T.PointLight(0xffd993,0,10,2))
+ const pulse=new T.PointLight(0x65dfff,0,6.4,2)
+ scene.add(...local,pulse)
+ function update(cam,s){
+  const {x,z,time}=s
+  const moved=(x-anchor.x)**2+(z-anchor.z)**2
+  const low=quality==='low'
+  if(lastShadow<0||time<lastShadow||time-lastShadow>(low?.14:.024)||moved>(low?3:.16)){
+   anchor.set(x,0,z);lastShadow=time
+   const texel=radius*2*uniforms.shadowStep.value
+   center.set(x,9,z)
+   for(const axis of [east,up]){
+    const offset=center.dot(axis)
+    center.addScaledVector(axis,Math.round(offset/texel)*texel-offset)
+   }
+   sun.target.position.copy(center)
+   sun.position.copy(center).addScaledVector(sunDirection,245)
+   renderer.shadowMap.needsUpdate=true
+  }
+  head.position.set(s.bus+5.96,1.12,4.4)
+  head.target.position.set(s.bus+18,.38,4.4)
+  tail.x=s.bus-6.65;door.x=s.bus+2.5
+  screen.color=s.stage>=2?teal:red
+  const amount=Math.min(1,s.flash/.106)
+  pulse.position.set(.18,-.08,-.9).applyMatrix4(cam.matrixWorld)
+  pulse.intensity=amount*3.1
+  flash.set(pulse.position.x,pulse.position.y,pulse.position.z,amount)
+  let best=Infinity,closest
+  for(const d of s.foes){
+   const r=(d.x-x)**2+(d.z-z)**2
+   if(r<best){best=r;closest=d}
+  }
+  if(closest){
+   const d=closest
+   drone.x=d.x;drone.y=d.y-.47;drone.z=d.z
+   drone.cd=d.blink?15:d.cycle<.74?8:2.6
+  }else drone.cd=0
+  beacon.set(drone.x,drone.y,drone.z,drone.cd)
+  uniforms.busX.value=s.bus;uniforms.restored.value=+(s.stage>=2)
+  // A bounded light set keeps the material program stable. The first rejected
+  // contribution defines a smooth fade at the cutoff, even when walking fast.
+  const key=Math.floor(x/64)*4096+Math.floor(z/64)
+  if(key!==sector){
+   sector=key
+   candidates=sectors.has(key)?sources.concat(sectors.get(key)):sources
+  }
+  for(const p of candidates){
+   const r2=(p.x-x)**2+(p.z-z)**2+(p.y-cam.position.y)**2
+   p.weight=p.cd/(r2+3)*clamp(1-r2/(2.65*p.radius)**2,0,1)
+  }
+  candidates.sort((a,b)=>b.weight-a.weight)
+  const cutoff=candidates[local.length].weight
+  local.forEach((light,i)=>{
+   const p=candidates[i]
+   light.position.set(p.x,p.y,p.z);light.color.setHex(p.color)
+   light.distance=p.radius
+   light.intensity=p.cd*T.MathUtils.smoothstep(p.weight,cutoff,cutoff*1.38+.015)
+  })
+ }
+ function prepare(){
+  scene.traverse(o=>{
+   if(!o.isMesh||o.userData.unlit)return
+   const m=o.material
+   const solid=m.depthWrite&&(!m.transparent||m.alphaTest>0)
+   if(solid&&!m.isMeshBasicMaterial){
+    o.castShadow=true
+    o.receiveShadow=true
+   }
+  })
+  camera.traverse(o=>{o.castShadow=false;o.receiveShadow=false})
+ }
+ // Capture the wet street and skyline before binding the cube to any material.
+ // The raw cube is used by the glass shader. Three prefilters it for PBR surfaces.
+ function capture(renderProbe){
+  if(captured)return
+  const cube=probeMap=new T.WebGLCubeRenderTarget(quality==='low'?128:256,{
+   type:hdr?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+  })
+  const probe=new T.CubeCamera(.35,1900,cube)
+  probe.position.copy(probePosition)
+  const updateShadow=renderer.shadowMap.needsUpdate
+  renderer.shadowMap.needsUpdate=false
+  try{renderProbe(probe)}finally{renderer.shadowMap.needsUpdate=updateShadow}
+  // Three's PBR prefilter uses a half-float render target even for an 8-bit
+  // source. On LDR-only devices keep the raw reflections on the glass.
+  if(hdr){scene.environment=cube.texture;scene.environmentIntensity=.8}
+  scene.traverse(o=>{
+   const u=o.material?.uniforms
+   if(u?.cityReflection)u.cityReflection.value=cube.texture
+  })
+  captured=true
+ }
+ // The skyline probe is only used as a reflection. Use the diffuse colour of
+ // metal and plastic while baking it; compiling their PBR shaders twice also
+ // attempts to reflect a light probe that has not yet been populated.
+ function diffuseProxy(){
+  const proxies=new Map(),replaced=[]
+  scene.traverse(o=>{
+   const m=o.material
+   if(!o.isMesh||!m?.isMeshStandardMaterial)return
+   let proxy=proxies.get(m)
+   if(!proxy){
+    proxy=new T.MeshBasicMaterial({color:m.color.clone().multiplyScalar(.52),map:m.map,
+     side:m.side,vertexColors:m.vertexColors,transparent:m.transparent,
+     opacity:m.opacity,alphaTest:m.alphaTest,depthWrite:m.depthWrite})
+    proxies.set(m,proxy)
+   }
+   replaced.push([o,m]);o.material=proxy
+  })
+  return ()=>{
+   for(const [o,m] of replaced)o.material=m
+   for(const proxy of proxies.values())proxy.dispose()
+  }
+ }
+ function lose(){
+  scene.traverse(o=>{
+   const u=o.material?.uniforms
+   if(u?.cityReflection)u.cityReflection.value=null
+  })
+  scene.environment=null;probeMap?.dispose();probeMap=null;captured=false
+  shadow.map?.dispose();shadow.map=null;lastShadow=-1;uniforms.casterDepth.value=null
+ }
+ function bindShadow(){
+  uniforms.casterDepth.value=shadow.map?.texture??null
+ }
+ return {uniforms,prepare,resize,update,capture,bindShadow,diffuseProxy,lose,populate}
+}

@@ -1,52 +1,78 @@
 import * as T from 'three'
 import {blocks} from './blocks.js'
 import {atmosphere} from './weather.js'
+import {cityLights} from './lighting.js'
+import {film} from './film.js'
 import {plaza} from './plaza.js'
 import {actors} from './actors.js'
-import {newGame,tick,goal,interact,travel,tip} from './game.js'
+import {newGame,tick,goal,interact,travel} from './game.js'
 import {stops} from './streets.js'
 import {interfaceLayer} from './ui.js'
 import {audio} from './audio.js'
 
 export function create(canvas,prefs,ctx,open,save,lock){
- const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+ const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
  const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
  const gpu=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'WebGL 2'
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(65,1,.036,1950)
  cam.rotation.order='YXZ';scene.add(cam)
- scene.fog=new T.FogExp2(0x748c9e,.0045)
- const hemi=new T.HemisphereLight(0xd3edff,0x817d81,1.74)
- const sun=new T.DirectionalLight(0xffd9b5,1.43)
- sun.position.set(-130,130,100);scene.add(sun,hemi)
- const sky=atmosphere(scene,renderer)
- blocks(scene)
+ const hdr=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float')
+ renderer.info.autoReset=false
+ const lights=cityLights(renderer,scene,cam,hdr)
+ const sky=atmosphere(scene,renderer,lights,hdr)
+ const post=film(renderer,cam,lights,hdr)
+ const district=blocks(scene,lights.uniforms)
+ sky.populate(district)
  const animate=plaza(scene),cast=actors(scene,cam),ui=interfaceLayer(),sound=audio(ctx)
+ lights.prepare()
  const hud=document.getElementById('hud'),saveMessage=document.getElementById('save')
  const held=new Set(),frames=[]
  let pressed=false
  let active=false,low=false,pointer=null,fire=false,s=newGame(),raf=0,last=0,saveTime=0,hideUI=false,quality=''
  function settings(){
-  const next=prefs.quality==='low'||(prefs.quality==='auto'&&/SwiftShader|llvmpipe|Intel.*UHD/i.test(gpu))
-  if(next!==low||!quality){low=next;resize()}
+  const next=prefs.quality==='auto'?(!hdr||/SwiftShader|llvmpipe|Intel.*UHD/i.test(gpu)?'low':'high'):prefs.quality
+  if(next!==quality){quality=next;low=quality==='low';resize()}
   if(active)sound.volume(prefs.volume)
  }
  function resize(){
-  const ratio=Math.min(devicePixelRatio,low?.86:1.5,(low?1152:1920)/innerWidth,Math.sqrt((low?850000:2073600)/(innerWidth*innerHeight)))
+  if(!innerWidth||!innerHeight||gl.isContextLost())return
+  const ultra=quality==='ultra'
+  const maxWidth=low?1152:ultra?3200:1920
+  const pixels=low?850000:ultra?5760000:2073600
+  const ratio=Math.min(ultra?Math.max(1.25,devicePixelRatio):devicePixelRatio,low?.86:1.5,maxWidth/innerWidth,Math.sqrt(pixels/(innerWidth*innerHeight)))
   renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight,false)
-  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();quality=low?'low':'high'
+  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
+  lights.resize(quality);sky.resize(canvas.width,canvas.height,quality);post.resize(canvas.width,canvas.height,quality)
  }
  settings();window.addEventListener('resize',resize)
+ canvas.addEventListener('webglcontextlost',()=>{
+  pause()
+  sky.lose();lights.lose();post.lose()
+ })
+ canvas.addEventListener('webglcontextrestored',resize)
+ async function prepare(report){
+  cam.position.set(s.x,1.68,s.z);cam.rotation.set(s.pitch,s.yaw,0,'YXZ')
+  cam.updateMatrixWorld()
+  animate(s,low);cast(s,0,[]);lights.update(cam,s)
+  cam.visible=false
+  try{await sky.prepare(cam,low,report)}finally{cam.visible=true}
+ }
  function render(dt=0){
+  if(gl.isContextLost())return
+  renderer.info.reset()
   const k=Math.min(1,s.speed/4)
   cam.position.set(s.x,1.68+s.y+.027*Math.cos(s.stride*2)*k+Math.sin(s.time*2)*.008,s.z)
   cam.rotation.set(s.pitch+s.flash*.069,s.yaw,Math.sin(s.stride)*.01*k+s.damage*Math.sin(s.time*50)*.04,'YXZ')
   cam.updateMatrixWorld()
   for(const e of s.fx)if(e.kind==='sound')sound.play(e.id)
   saveMessage.hidden=s.time>=saveTime
-  animate(s);cast(s,dt,s.fx);s.fx.length=0
+  animate(s,low);cast(s,dt,s.fx);s.fx.length=0
   // Reflect only the world, never the first-person hands.
-  cam.visible=false;sky(cam,s.time,low);cam.visible=true
-  renderer.setRenderTarget(null);renderer.render(scene,cam)
+  lights.update(cam,s)
+  cam.visible=false
+  sky.render(cam,s.time,low)
+  cam.visible=true
+  post.render(scene,prefs.exposure,s.time,prefs.rain)
   if(!hideUI)ui.hud(s,cam)
  }
  function clear(){
@@ -107,13 +133,13 @@ export function create(canvas,prefs,ctx,open,save,lock){
  document.addEventListener('contextmenu',e=>{if(active)e.preventDefault()})
  function pause(){active=false;clear();cancelAnimationFrame(raf);sound.volume(0)}
  function resume(){
-  if(active)return
+  if(active||gl.isContextLost())return
   active=true;last=performance.now();clear();sound.volume(prefs.volume);hud.hidden=hideUI;raf=requestAnimationFrame(loop)
  }
  function reset(stage=0,explore=false){
-  s=newGame(stage,explore);saveTime=0;frames.length=0;hideUI=false
+  post.invalidate();s=newGame(stage,explore);saveTime=0;frames.length=0;hideUI=false
  }
- return {reset,resume,pause,stop:pause,render,settings,state:()=>s,frames,stops,
-  objective:()=>goal(s)?.text||'임무 완료',paintMap:c=>ui.paint(c,s),travel:i=>travel(s,i),
-  stats:()=>({gpu,quality,width:canvas.width,height:canvas.height,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles})}
+ return {reset,resume,pause,stop:pause,render,prepare,settings,state:()=>s,frames,stops,
+  objective:()=>goal(s)?.text||'임무 완료',paintMap:c=>ui.paint(c,s),travel:i=>{post.invalidate();travel(s,i)},
+  stats:()=>({gpu,quality,hdr,width:canvas.width,height:canvas.height,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles})}
 }

@@ -1,7 +1,10 @@
 import {openGame} from './browser.mjs'
 import fs from 'node:fs'
-const runs=[]
+const runs=[],mode=process.argv[2]||'auto'
+if(!['auto','high','ultra','low'].includes(mode))throw Error('Expected auto, high, ultra or low')
+const output=mode==='auto'?'.cache/perf.json':'.cache/perf-'+mode+'.json'
 await openGame(async(p,ready)=>{
+ await p.evaluate(mode=>localStorage.setItem('pangyo.bus.1.prefs',JSON.stringify({quality:mode})),mode)
  const session=await p.context().newCDPSession(p)
  await session.send('Network.enable')
  await session.send('Network.setCacheDisabled',{cacheDisabled:true})
@@ -23,5 +26,5 @@ await openGame(async(p,ready)=>{
   })
   runs.push(report);console.log('run',run+1,report)
  }
- fs.writeFileSync('.cache/perf.json',JSON.stringify(runs,null,2))
+ fs.writeFileSync(output,JSON.stringify(runs,null,2))
 },1920,1080)
