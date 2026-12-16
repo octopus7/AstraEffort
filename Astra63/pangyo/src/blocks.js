@@ -5,10 +5,12 @@ import {bridges} from './bridges.js'
 import {promenade} from './promenade.js'
 import {riverside} from './riverside.js'
 import {map,bounds,inside} from './streets.js'
-import {batch,rand,canvas,panel,group} from './kit.js'
+import {batch,rand,canvas,panel,group,shade} from './kit.js'
 import {facadeMaterial} from './facade.js'
 import {buildings,roofs,equipment} from './roofPlan.js'
 import {landmark,officeStyles} from './offices.js'
+import {rooftopGarden} from './roofGarden.js'
+import {sculptures} from './sculptures/index.js'
 import {publicSpaces} from './publicSpaces.js'
 
 const profiles={tech:1,kraft:2,kakao:3,alpha:4,hanwha:8,store:10}
@@ -72,8 +74,8 @@ function structure(kit,id,a,b,x,z,h,entry){
 // and recessed entries must not leave a placard floating over the plaza.
 function nameplate(scene,kit,id,x,z,h,p){
  const south=['tech','kakao','hanwha'].includes(id)
- const signX=({hanwha:-115,store:39})[id]??x
- const width=({kakao:14,store:17,tech:27,hanwha:23})[id]??17
+ const signX=({hanwha:-175,store:39})[id]??x
+ const width=({kakao:14,store:17,tech:27,hanwha:10})[id]??17
  const mid=id==='store'?11:14.3
  let wx=signX,wz=z+15.75,dx=1,dz=0,best=Infinity
  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
@@ -107,6 +109,23 @@ function nameplate(scene,kit,id,x,z,h,p){
    for(const y of [.93,1.75])kit.block(0x697b84,px-.215*dz,y,pz+.215*dx,.052,.055,.19,yaw)
   }
  }
+ if(id==='hanwha'){
+  // The south end of the west wing has a light stone panel with a stacked
+  // wordmark. https://www.hanwhavision.com/ko/news-center/1424045/
+  set(.44,h/2+2.42,10.84,h-5.64,.36,0xdaddd8)
+  for(let j=0;j<=10;j++)set(.632,5.75+j*1.89,10.8,.024,.035,0xa7adae)
+  const badge=canvas(768,366,c=>{
+   c.lineWidth=12;c.strokeStyle='#ed6a16'
+   for(const [u,v,a] of [[115,128,1.04],[133,125,.13],[114,105,-.62]]){
+    c.beginPath();c.ellipse(u,v,94,62,a,0,Math.PI*2);c.stroke()
+   }
+   c.fillStyle='#242731';c.font='bold 117px Arial'
+   c.fillText('Hanwha',227,169,510);c.fillText('Vision',227,296)
+  })
+  const logo=panel(scene,badge,wx-.69*dz,h-4.23,wz+.69*dx,9.54,4.55,yaw)
+  logo.material.transparent=true;logo.material.depthWrite=false;logo.material.side=T.FrontSide
+  return {x:wx,z:wz}
+ }
  const text=canvas(960,166,c=>{
   c.font='900 123px Arial, sans-serif';c.textAlign='center';c.textBaseline='middle'
   c.shadowColor='#7fc2ff';c.shadowBlur=9;c.fillStyle='#f0f8ff'
@@ -128,9 +147,9 @@ function detailRanges(root,fog){
  const fogRange=Math.sqrt(-Math.log(.021))/fog.density
  for(const g of root.children){
   const sphere=new T.Box3().setFromObject(g).getBoundingSphere(new T.Sphere())
-  ranges.push([g,sphere.center,(fogRange+sphere.radius)**2])
+  ranges.push([g,sphere.center,(Math.min(fogRange,g.userData.range??Infinity)+sphere.radius)**2])
   g.traverse(o=>{
-   if(o.geometry?.type!=='PlaneGeometry'||!o.material.map||o.scale.x>7.5)return
+   if(o.isInstancedMesh||o.geometry?.type!=='PlaneGeometry'||!o.material.map||o.scale.x>7.5)return
    ranges.push([o,o.getWorldPosition(new T.Vector3()),(170+o.scale.x*17)**2])
   })
  }
@@ -287,6 +306,8 @@ export function blocks(scene,lights){
  }
  bridges(scene)
  const water=publicSpaces(details,avenue,entries)
+ sculptures(details,shade)
+ const gardenLights=rooftopGarden(details,buildings.find(b=>b.site==='hanwha'))
  const ranges=detailRanges(details,scene.fog)
  function update(t,eye){ranges(eye);water(t)}
  const {lamps,trees}=avenue.finish()
@@ -295,5 +316,5 @@ export function blocks(scene,lights){
  for(const [x,z] of shopLights)if(z< -70)entries.push([x,z])
  const banks=riverside(scene)
  lamps.push(...banks.lamps)
- return {lamps,trees,entries,banks:banks.root,update}
+ return {lamps,trees,entries,gardenLights,banks:banks.root,update}
 }

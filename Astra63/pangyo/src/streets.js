@@ -2,6 +2,8 @@ import map from './city.json' with {type:'json'}
 import {bankAt,crossing} from './waterway.js'
 import {pillars,cores} from './valley.js'
 import {fixtures,fountain,overhead} from './officePlan.js'
+import {entrance,posts,circlePlan} from './gardenPlan.js'
+import {artBases} from './sculptures/plan.js'
 export {map}
 // [name, x, z, yaw, pitch, neighbourhood, short guide]. Ordered for the tour.
 export const stops=[
@@ -103,6 +105,9 @@ for(const [x,z] of cores)add(Array.from({length:24},(_,i)=>{
 }).flat(),'prop')
 for(const bed of beds)box(...bed)
 for(const item of fixtures)box(...item)
+for(const base of artBases)box(...base)
+for(const [x,z] of posts)box(x,z,.44,.44)
+add(circlePlan(entrance.x,entrance.islandZ,3.52),'prop')
 add(Array.from({length:32},(_,i)=>[fountain[0]+4.62*Math.cos(i*Math.PI/16),fountain[1]+4.62*Math.sin(i*Math.PI/16)]).flat(),'prop')
 box(skylight.x,skylight.z,skylight.w,skylight.d)
 box(3,-17,1.5,.8)

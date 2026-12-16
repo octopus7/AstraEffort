@@ -8,6 +8,7 @@ import {pedestrians} from './actors.js'
 import {dispenser,tether} from './swing.js'
 import {newTour,tick,travel,drink,canDrink} from './tour.js'
 import {stops,vending} from './streets.js'
+import {artStops} from './sculptures/plan.js'
 import {interfaceLayer,pinPosition} from './ui.js'
 import {ambience} from './audio.js'
 import {controls} from './controls.js'
@@ -33,6 +34,7 @@ export function create(canvas,prefs,climate,report){
  const frames=[],s=newTour()
  const mobile=matchMedia('(pointer: coarse)').matches||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)
  let preset,baseFov=65,stationYaw=stops[0][3],tilt=0
+ let framing
  let active=false,low=false,raf=0,last=0,quality='',weather,blocked=false
  const input=controls(canvas,document.getElementById('stick'),turn,()=>active&&!blocked,tap)
  function consume(){
@@ -72,6 +74,13 @@ export function create(canvas,prefs,climate,report){
   const yaw=stops[0][3]+Math.min(.27,Math.max(0,.96-cam.aspect)*.62)
   if(s.x===stops[0][1]&&s.z===stops[0][2]&&s.yaw===stationYaw)s.yaw=yaw
   stationYaw=yaw
+  // Only reframe an untouched gallery viewpoint on rotation. Keep the
+  // visitor's position once they have moved or turned away from the work.
+  if(framing&&framing.aspect!==cam.aspect){
+   if(s.grounded&&framing.art===s.art&&s.x===framing.x&&s.z===framing.z&&s.yaw===framing.yaw&&s.pitch===framing.pitch){
+    visit(s.art,true)
+   }else framing=null
+  }
   lights.resize(quality);sky.resize(canvas.width,canvas.height,quality);post.resize(canvas.width,canvas.height,quality)
   post.invalidate()
  }
@@ -137,15 +146,18 @@ export function create(canvas,prefs,climate,report){
   if(active||gl.isContextLost())return
   active=true;last=performance.now();input.clear();settings();raf=requestAnimationFrame(loop)
  }
- function visit(i){
-  input.clear();travel(s,i);tilt=0
-  if(i===0)s.yaw=stationYaw
+ function visit(i,collection=false){
+  const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight)
+  input.clear();travel(s,i,collection,aspect)
+  framing=collection?{aspect,art:s.art,x:s.x,z:s.z,yaw:s.yaw,pitch:s.pitch}:null
+  tilt=s.onRoof?-.32*T.MathUtils.clamp((s.level-4)/48,0,1):0
+  if(!collection&&i===0)s.yaw=stationYaw
   syncCamera();post.invalidate();ui.update(s,true)
  }
- return {resume,pause,render,prepare,settings,state:()=>s,frames,stops,
+ return {resume,pause,render,prepare,settings,state:()=>s,frames,stops,artStops,
   consume,
   enableSound:sound.enable,block(value){blocked=value;input.clear()},
-  pinPosition,paintMap:c=>ui.paint(c,s),travel:visit,
+  pinPosition,paintMap:(c,collection)=>ui.paint(c,s,false,collection),travel:visit,
   stats:()=>({gpu,quality,hdr,width:canvas.width,height:canvas.height,weather,
    calls:renderer.info.render.calls,triangles:renderer.info.render.triangles})}
 }

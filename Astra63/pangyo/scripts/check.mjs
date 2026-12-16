@@ -19,6 +19,26 @@ await openTour(async(p,ready,shot)=>{
  assert.notEqual((await state()).yaw,start.yaw)
  assert.equal(await p.evaluate(()=>!!document.pointerLockElement),false)
  await p.keyboard.down('w');await p.waitForFunction(()=>pangyo.state().x<65);await p.keyboard.up('w')
+ assert(await p.isVisible('#radar')&&!await p.isVisible('#heading'))
+ for(const [width,height,compact] of [[1080,800,true],[1081,800,false],[1200,565,true],[1440,810,false]]){
+  await p.setViewportSize({width,height})
+  assert.equal(await p.isVisible('#heading'),compact)
+  assert.equal(await p.isVisible('#radar'),!compact)
+ }
+ const collection=await p.evaluate(()=>pangyo.artStops)
+ await p.click('#map');await p.click('#art')
+ assert.equal(await p.locator('.plan button').count(),collection.length)
+ await p.click('.plan [data-stop="0"]')
+ assert((await state()).onRoof)
+ for(const [i,[name]] of collection.entries()){
+  assert.equal(await p.textContent('#place'),name)
+  assert.equal((await state()).art,i)
+  await p.click('#next')
+ }
+ assert.equal((await state()).art,0)
+ await p.click('#map');await p.click('#streets')
+ await p.click('.places [data-stop="0"]')
+ assert.equal((await state()).art,-1)
  const places=await p.evaluate(()=>pangyo.stops)
  for(const [i,[name,x,z]] of places.entries()){
   await p.keyboard.press('m')
@@ -72,5 +92,5 @@ await openTour(async(p,ready,shot)=>{
  await p.click('#drink');await p.locator('#fire').waitFor()
  await p.click('#credits')
  assert(await p.locator('.channel img').evaluate(el=>el.naturalWidth>0))
- console.log(places.length,'stops, controls, web travel, credits, weather and offline tour passed')
+ console.log(places.length,'street stops,',collection.length,'garden and artwork stops, controls, web travel, credits, weather and offline tour passed')
 })

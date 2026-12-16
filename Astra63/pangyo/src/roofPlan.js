@@ -5,6 +5,7 @@ import {rand} from './citySeed.js'
 import {roofKit} from './roofKit.js'
 import {stationRoofs} from './roofStation.js'
 import {eastRoofs} from './roofEast.js'
+import {entrance,circlePlan} from './gardenPlan.js'
 import {riverRoofs} from './roofRiver.js'
 import {westRoofs} from './roofWest.js'
 
@@ -81,6 +82,7 @@ for(const [id,levels,apt,p] of map.buildings){
  default:surface(p,h,0,true,!apt)
  }
 }
+surface(circlePlan(entrance.x,entrance.z,entrance.r),entrance.h,entrance.h-.64)
 const fixtures=roofKit(buildings,surface)
 stationRoofs(fixtures)
 eastRoofs(fixtures)

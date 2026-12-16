@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {art} from './sculptures/plan.js'
 import {trees,stops,barrier} from './streets.js'
 import {canvas,glowMap} from './kit.js'
 
@@ -405,6 +406,11 @@ export function avenueTrees(scene){
    const dx=x-sx,dz=z-sz,along=-dx*Math.sin(yaw)-dz*Math.cos(yaw)
    const across=Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))
    if(dx*dx+dz*dz<49||along>0&&along<34&&across<3.6+along*.26)return
+  }
+  for(const {x:u,z:v,view:[a,b],w,roof} of art){
+   if(roof)continue
+   const t=Math.max(0,Math.min(1,((x-a)*(u-a)+(z-b)*(v-b))/((u-a)**2+(v-b)**2)))
+   if((x-a-(u-a)*t)**2+(z-b-(v-b)*t)**2<(3.4+w*t*.45)**2)return
   }
   const type=barrier(x,z)
   if(type==='water'||type==='building')return

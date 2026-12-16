@@ -1,8 +1,14 @@
+import {art,artStops} from './sculptures/plan.js'
 import {canDrink} from './tour.js'
 import {map,stops,skylight,coachStop,bounds} from './streets.js'
 import {sections,walkingRoute,spans} from './waterway.js'
 import {outline,halfDeck} from './valley.js'
 import {crossings,fountain,stations,siteAt,parkWalk} from './officePlan.js'
+const directions=['북','북동','동','남동','남','남서','서','북서']
+export function heading(yaw){
+ const degree=(Math.round(-yaw*180/Math.PI)%360+360)%360
+ return [directions[Math.round(degree/45)%8],degree]
+}
 const $=id=>document.getElementById(id)
 const put=(el,t)=>{if(el.textContent!==t)el.textContent=t}
 export function interfaceLayer(){
@@ -46,7 +52,7 @@ export function interfaceLayer(){
  for(const p of map.closed)face(p,'#3f4d5999')
  c.strokeStyle='#93b7be';c.lineWidth=2;c.setLineDash([7,6]);c.strokeRect(-800,-1150,1000,1300)
  c.fillStyle='#ffd462';c.fillRect(coachStop.x-6,coachStop.z-2.2,12,4.4)
- function paint(canvas,s,mini=false){
+ function paint(canvas,s,mini=false,collection=false){
   const gc=canvas.getContext('2d'),{width:w,height:h}=canvas
   gc.save();gc.fillStyle='#13232e';gc.fillRect(0,0,w,h)
   gc.translate(w/2,h/2)
@@ -55,8 +61,10 @@ export function interfaceLayer(){
   gc.drawImage(bg,-855,-1220)
   if(!mini){
    gc.lineWidth=2.5;gc.strokeStyle='#f1df98'
-   stops.forEach(([,x,z],i)=>{
-    const [u,v]=mapPoint(i)
+   const points=collection?art:stops
+   points.forEach((point,i)=>{
+    const [x,z]=collection?[point.x,point.z]:point.slice(1,3)
+    const [u,v]=mapPoint(i,collection)
     gc.beginPath();gc.moveTo(x,z);gc.lineTo(u,v);gc.stroke()
    })
   }
@@ -71,13 +79,19 @@ export function interfaceLayer(){
   gc.fill();gc.stroke();gc.restore()
  }
  const mini=$('mini'),tip=$('tip')
- let last=-1,index=-1
+ const needle=$('needle'),dial=$('heading'),bearing=$('bearing'),direction=$('direction')
+ const compact=matchMedia('(max-width:1080px), (pointer:coarse), (max-height:565px)')
+ let last=-1,index=-1,previous=-1
  function update(s,force=false){
-  if(force||s.index!==index){
-   index=s.index
-   const [name,,,,,area,info]=stops[index]
+  const collection=s.art>=0,selected=collection?s.art:s.index
+  const next=collection?stops.length+selected:selected
+  if(force||next!==index){
+   index=next
+   const places=collection?artStops:stops
+   const [name,,,,,area,info]=places[selected]
+   put($('total'),String(places.length))
    put($('place'),name);put($('area'),area);put($('guide'),index===0&&s.powered?'발사를 길게 눌러 유리 회랑과 옥상 위를 날아보세요.':info)
-   put($('count'),String(index+1).padStart(2,'0'))
+   put($('count'),String(selected+1).padStart(2,'0'))
    $('placeInfo').classList.toggle('long',name.length>8)
   }
   $('drink').hidden=!canDrink(s)
@@ -94,9 +108,19 @@ export function interfaceLayer(){
   }
   tip.hidden=s.tipTime<=0
   if(!tip.hidden)put(tip,s.tip)
-  if(force||s.time<last||s.time-last>.095){
-   if(!document.body.classList.contains('clean'))paint(mini,s,true)
-   last=s.time
+  if(document.body.classList.contains('clean'))return
+  if(compact.matches){
+   const [name,degree]=heading(s.yaw)
+   if(degree!==previous){
+    previous=degree
+    // The yellow tip points to geographic north relative to the view.
+    needle.style.transform='rotate('+(-degree)+'deg)'
+    put(direction,name);put(bearing,degree+'°')
+    dial.setAttribute('aria-label','바라보는 방향 '+name+'쪽 '+degree+'도, 노란 바늘은 북쪽')
+   }
+   last=-1
+  }else if(force||s.time<last||s.time-last>.095){
+   paint(mini,s,true);last=s.time
   }
  }
  return {paint,update}
@@ -104,6 +128,8 @@ export function interfaceLayer(){
 
 // Move only the numbered pins, leaving the guide line anchored at street level.
 const offsets={
+ '사이버 호스':[-108,47],'노래하는 꽃들':[-3,-87],'그곳':[89,34],
+ '거대한 평온':[6,47],'여행을 꿈꾸는 자':[32,-40],'시작':[32,24],
  '판교역':[58,60],'중앙광장':[-51,-3],'판교역 북편':[3,-8],
  '개나리교 남단':[28,68],'운중천 보행교':[-99,-44],'운중천 산책로':[93,-30],
  '스마일게이트 북편':[74,-48],'스마일게이트':[91,-18],
@@ -111,11 +137,12 @@ const offsets={
  '위메이드':[78,13],'한컴타워':[147,36],'DTC타워':[204,85],
  'W스퀘어':[-64,88],'광동주유소':[-93,57],'한화비전':[0,-47],'서일주유소':[-53,10]
 }
-function mapPoint(i){
- const [name,x,z]=stops[i],[dx,dz]=offsets[name]||[0,-39]
+function mapPoint(i,collection){
+ const [name,x,z]=collection?[art[i].name,art[i].x,art[i].z]:stops[i]
+ const [dx,dz]=offsets[name]||[0,-39]
  return [x+dx,z+dz]
 }
-export function pinPosition(i){
- const [x,z]=mapPoint(i)
+export function pinPosition(i,collection=false){
+ const [x,z]=mapPoint(i,collection)
  return [50+100*(x+286)/1190,50+100*(z+498)/1460]
 }

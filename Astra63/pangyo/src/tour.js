@@ -1,5 +1,7 @@
-import {barrier,stops,coachStop,walkingLevel,vending,airLimit} from './streets.js'
-import {surfaceAt,hook,deckBelow} from './roofPlan.js'
+import {barrier,inside,stops,coachStop,walkingLevel,vending,airLimit} from './streets.js'
+import {art,artStops} from './sculptures/plan.js'
+import {surfaceAt,hook,deckBelow,buildings} from './roofPlan.js'
+const garden=buildings.find(b=>b.site==='hanwha')
 
 export const dist=(s,x,z)=>Math.hypot(s.x-x,s.z-z)
 const limits={edge:'투어 구역의 끝입니다',closed:'주거단지  ·  진입 불가',water:'하천  ·  다리를 이용하세요'}
@@ -10,12 +12,28 @@ export function newTour(){
  return s
 }
 
-export function travel(s,index){
- if(!Number.isInteger(index)||!stops[index])return
- const [,x,z,yaw,pitch]=stops[index]
- Object.assign(s,{index,x,z,yaw,pitch,level:walkingLevel(x,z),speed:0,stride:0,step:false,tip:'',tipTime:0,
-  vx:0,vy:0,vz:0,grounded:true,onRoof:false,climbing:false,line:null,delay:0,jumpHeld:false,
-  coyote:0,buffer:0,fireHeld:false,launch:false,boost:0,safeX:x,safeZ:z,safeLevel:walkingLevel(x,z)})
+export function travel(s,stop,collection=false,aspect=1){
+ const places=collection?artStops:stops
+ if(!Number.isInteger(stop)||!places[stop])return
+ let [,x,z,yaw,pitch]=places[stop]
+ const item=collection?art[stop]:null
+ const onRoof=!!item?.roof
+ // Move back along the sight line on narrow phones, especially for the horses.
+ if(item&&!onRoof&&aspect<1){
+  const d=Math.hypot(x-item.x,z-item.z)
+  const span=Math.max(item.w,item.d)
+  const offset=clamp(span*.65/Math.max(.42,aspect)-d,0,19-d)
+  const u=x+offset*Math.sin(yaw),v=z+offset*Math.cos(yaw)
+  if(!barrier(u,v)){x=u;z=v;pitch=Math.atan(Math.tan(pitch)*d/(d+offset))}
+  pitch-=Math.min(.082,(1-aspect)*.19)
+ }
+ const index=collection?stops.reduce((best,[,u,v],i)=>
+  Math.hypot(x-u,z-v)<Math.hypot(x-stops[best][1],z-stops[best][2])?i:best,0):stop
+ const level=onRoof?surfaceAt(x,z,garden.h).h:walkingLevel(x,z)
+ const [safeX,safeZ]=onRoof?stops[index].slice(1,3):[x,z]
+ Object.assign(s,{index,art:collection?stop:-1,x,z,yaw,pitch,level,speed:0,stride:0,step:false,tip:'',tipTime:0,
+  vx:0,vy:0,vz:0,grounded:true,onRoof,climbing:false,line:null,delay:0,jumpHeld:false,
+  coyote:0,buffer:0,fireHeld:false,launch:false,boost:0,safeX,safeZ,safeLevel:walkingLevel(safeX,safeZ)})
 }
 function note(s,text,seconds=1.1){s.tip=text;s.tipTime=seconds}
 export function canDrink(s){
@@ -204,6 +222,16 @@ export function tick(s,dt,{f=0,r=0,run=false,jump=false,fire=false}={}){
  }
  const goal=s.grounded?0:clamp((Math.hypot(s.speed,s.vy)-10)/30,0,1)
  s.boost+=(goal-s.boost)*(1-Math.exp(-6*dt))
+ // Keep a selected piece in view while circling it. Walk-up visitors also
+ // get the title, without switching the route while flying overhead.
+ const selected=art[s.art]
+ const onCampus=s.level>=garden.h-.2&&s.x>=garden.a&&s.x<=garden.c&&s.z>=garden.b&&s.z<=garden.d&&inside(s.x,s.z,garden.p)
+ if(selected&&(selected.roof?!onCampus:dist(s,selected.x,selected.z)>21))s.art=-1
+ if(s.grounded){
+  for(const [i,a] of art.entries()){
+   if(a.roof?onCampus:!s.onRoof&&dist(s,a.x,a.z)<Math.max(5,a.w*.55))s.art=i
+  }
+ }
  // Hysteresis keeps the caption stable at the midpoint of two stops.
  let best=dist(s,stops[s.index][1],stops[s.index][2])-5
  stops.forEach(([,x,z],i)=>{

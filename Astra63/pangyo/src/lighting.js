@@ -71,7 +71,7 @@ export function cityLights(renderer,scene,camera,hdr){
  let candidates=sources,sector=NaN
  // Keep a 64 m grid with a halo wider than each lamp's selection distance.
  // Crossing a cell boundary never drops a light still contributing to the view.
- function populate({lamps,entries}){
+ function populate({lamps,entries,gardenLights}){
   function insert(x,y,z,color,cd,radius){
    const source={x,y,z,color,cd,radius,weight:0}
    for(let a=Math.floor((x-40)/64);a<=Math.floor((x+40)/64);a++)
@@ -82,6 +82,7 @@ export function cityLights(renderer,scene,camera,hdr){
     }
   }
   for(const [x,z,,,h] of lamps)insert(x,h??6.42,z,0xffdaaf,h===undefined?73:34,h===undefined?14:9)
+  for(const [x,y,z,cd,radius] of gardenLights)insert(x,y,z,0xffd29c,cd,radius)
   for(const [x,z] of entries)insert(x,3.65,z,0xffd7a2,28,8.2)
   sector=NaN
  }

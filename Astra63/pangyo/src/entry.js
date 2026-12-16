@@ -95,7 +95,7 @@ function credits(){
  show('credits','제작 정보',
   '<div class="about"><h3>판교 투어</h3><p>판교역과 운중천, 테크노밸리 일대를 자유롭게 둘러보는 3D 투어입니다.</p>'+
   '<a class="channel" href="https://www.youtube.com/@bleng_ue" target="_blank" rel="noopener noreferrer" aria-label="유튜브 @bleng_ue 채널 열기"><img src="'+youtube+'" alt="">@bleng_ue</a>'+
-  '<p>거리와 건물은 지도와 항공사진, 로드뷰를 참고해 재구성했습니다. 동선과 옥상 시설 일부는 실제와 다릅니다. 거미음료와 공중 이동은 상상으로 더한 체험입니다.</p>'+
+  '<p>거리와 건물은 지도와 항공사진, 로드뷰를 참고해 재구성했습니다. 조형물의 위치와 크기, 옥상 식재와 시설은 자료를 바탕으로 추정했습니다. 거미음료와 공중 이동은 상상으로 더한 체험입니다.</p>'+
   '<p>지도 · <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap 기여자</a> · <a target="_blank" rel="noopener" href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a><br>거리 참고 · <a target="_blank" rel="noopener" href="https://kko.to/hjLnogaJ0i">카카오맵 스카이뷰·로드뷰</a><br>그래픽 · Three.js · WebGL 2<br>음향 · 실시간 합성</p></div>')
 }
 function settings(){
@@ -111,15 +111,24 @@ function settings(){
  $('quality').onchange=()=>{prefs.quality=$('quality').value;apply()}
  for(const id of ['exposure','sensitivity','volume'])bindRange(id)
 }
-function visit(i){
+function visit(i,collection){
  hint();close()
- app.travel((i+app.stops.length)%app.stops.length)
+ const n=collection?app.artStops.length:app.stops.length
+ app.travel((i+n)%n,collection)
 }
-function map(){
- const here=app.state().index
+function step(delta){
+ const {index,art}=app.state()
+ visit((art>=0?art:index)+delta,art>=0)
+}
+function map(collection=app.state().art>=0){
+ const here=collection?app.state().art:app.state().index
+ const places=collection?app.artStops:app.stops
+ const plan=panel.open&&content.classList.contains('planOnly')
+ $('streets').setAttribute('aria-pressed',String(!collection))
+ $('art').setAttribute('aria-pressed',String(collection))
  const pins=[],items=[]
- app.stops.forEach(([name,,,,,area],i)=>{
-  const [x,y]=app.pinPosition(i)
+ places.forEach(([name,,,,,area],i)=>{
+  const [x,y]=app.pinPosition(i,collection)
   const active=i===here?' aria-current="location"':''
   const n=String(i+1).padStart(2,'0')
   pins.push('<button style="left:'+x+'%;top:'+y+'%" title="'+name+'" aria-label="지도에서 '+name+' 이동" data-stop="'+i+'"'+active+'>'+n+'</button>')
@@ -129,8 +138,8 @@ function map(){
   '<div class="mapBody"><div class="paper"><div class="plan"><canvas id="chart" width="1190" height="1460"></canvas><span class="north">N</span>'+pins.join('')+'</div>'+
   '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>'+
   '<div class="places">'+items.join('')+'</div></div>')
- app.paintMap($('chart'))
- content.querySelectorAll('[data-stop]').forEach(b=>b.onclick=()=>visit(+b.dataset.stop))
+ app.paintMap($('chart'),collection)
+ content.querySelectorAll('[data-stop]').forEach(b=>b.onclick=()=>visit(+b.dataset.stop,collection))
  const tabs=content.querySelectorAll('.tabs button')
  tabs.forEach((b,i)=>b.onclick=()=>{
   content.classList.toggle('planOnly',i===1)
@@ -139,10 +148,11 @@ function map(){
  })
  function focusStop(){
   const current=content.querySelector('.places [aria-current]')
-  current.parentElement.scrollTop=current.offsetTop-(current.parentElement.clientHeight-current.offsetHeight)/2
+  if(current)current.parentElement.scrollTop=current.offsetTop-(current.parentElement.clientHeight-current.offsetHeight)/2
  }
  content.className=''
- focusStop()
+ if(plan)tabs[1].click()
+ else focusStop()
 }
 
 $('credits').onclick=credits
@@ -152,9 +162,11 @@ $('settings').onclick=settings
 $('sound').onclick=()=>volume(prefs.volume?0:60)
 $('clean').onclick=()=>clean(true)
 $('restore').onclick=()=>clean(false)
-$('radar').onclick=$('map').onclick=map
-$('prev').onclick=()=>visit(app.state().index-1)
-$('next').onclick=()=>visit(app.state().index+1)
+$('radar').onclick=$('map').onclick=()=>map()
+$('streets').onclick=()=>map(false)
+$('art').onclick=()=>map(true)
+$('prev').onclick=()=>step(-1)
+$('next').onclick=()=>step(1)
 $('close').onclick=close
 panel.oncancel=e=>{e.preventDefault();close()}
 panel.addEventListener('pointerdown',e=>{

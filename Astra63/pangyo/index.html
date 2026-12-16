@@ -45,6 +45,17 @@
  </div>
  <button id="drink" class="pill" hidden><i data-icon="can"></i>거미음료 마시기</button>
  <div id="flight" hidden><span></span><b></b></div>
+ <div id="heading" role="img" aria-label="바라보는 방향">
+  <svg viewBox="0 0 40 40" aria-hidden="true">
+   <circle cx="20" cy="20" r="18.5" fill="none" stroke="#ffffff50"/>
+   <path d="M20 2v3m0 30v3M2 20h3m30 0h3" stroke="white" stroke-width="1.5"/>
+   <g id="needle">
+    <path d="M20 7 25 22 20 20 15 22Z" fill="#ffcf54"/>
+    <path d="M20 33 25 22 20 20 15 22Z" fill="#e3eff8"/>
+   </g>
+  </svg>
+  <div><b id="direction"></b><span id="bearing"></span></div>
+ </div>
  <button id="radar" aria-label="현재 위치와 투어 지도 보기">
   <canvas width="444" height="296" id="mini"></canvas>
   <span class="north">N</span><i data-icon="expand"></i>
@@ -57,7 +68,9 @@
 </main>
 <button id="restore" class="circle" hidden aria-label="조작 버튼 표시"><i data-icon="eye"></i></button>
 <dialog id="panel" aria-labelledby="panelTitle">
- <div class="cap"><h2 id="panelTitle"></h2><button id="close" aria-label="닫기"><i data-icon="x"></i></button></div>
+ <div class="cap"><h2 id="panelTitle"></h2>
+  <div class="collections" role="group" aria-label="투어 코스"><button id="streets">거리</button><button id="art">조형물·정원</button></div>
+  <button id="close" aria-label="닫기"><i data-icon="x"></i></button></div>
  <div id="content"></div>
 </dialog>
 <noscript>판교 투어를 보려면 자바스크립트가 필요합니다.</noscript>

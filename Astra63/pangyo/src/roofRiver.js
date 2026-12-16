@@ -1,6 +1,7 @@
 // North is -Z. Proportions follow the public aerial views. Raised surfaces are
 // fitted to the simplified facades; the equipment heights are visual estimates.
-export function riverRoofs({buildings,box,cylinder,unit,deck}){
+import {gardenFixtures} from './gardenPlan.js'
+export function riverRoofs({buildings,box,unit,deck}){
  const edge=0xb6bdba,stone=0x959b96,silver=0xb4bebd
  function trim(x,z,y,w,d,color=edge){
   for(const sign of [-1,1]){
@@ -84,38 +85,11 @@ export function riverRoofs({buildings,box,cylinder,unit,deck}){
   unit(-185.51,-1059.65,h+.034,5.3,6.7,1.8,'plant',0,silver)
   box(silver,-180.08,h+.184,-1089.33,.93,.3,25.9)
   box(silver,-176.75,h+.184,-1101.9,7.1,.3,.9)
-  // Branches meet at the southwest corner of the raised garden.
-  const grass=0x546840,turf=0x367c60,earth=0xa2674b
-  box(grass,-149.35,h+.02,-1098.96,40.5,.04,24.86)
-  box(grass,-159.95,h+.02,-1117.32,20.3,.04,11.72)
-  box(grass,-115.12,h+.02,-1083.33,28.6,.04,55.3)
-  function loop(x,z,w,d){
-   cylinder(earth,x,h+.088,z,w,.089,d)
-   cylinder(turf,x,h+.14,z,w-2.7,.066,d-2.7)
-  }
-  loop(-154.25,-1095.68,19.27,15.61)
-  loop(-143.93,-1094.58,11.7,10.8)
-  loop(-114.55,-1068.21,16.4,14.7)
-  const walk=[[-145,-1094.6],[-131,-1094.9],[-124,-1096.9],[-115,-1097.7],[-109,-1095.5],
-   [-105,-1090.6],[-105.47,-1085.3],[-108.3,-1079.65],[-108.81,-1072.42]]
-  for(let i=1;i<walk.length;i++){
-   const [x,z]=walk[i-1],[u,v]=walk[i]
-   box(earth,(x+u)/2,h+.062,(z+v)/2,Math.hypot(u-x,v-z)+.74,.04,2.17,-Math.atan2(v-z,u-x))
-   cylinder(earth,u,h+.061,v,2.22,.036,2.22)
-  }
-  box(0xb79060,-114.1,h+.196,-1075.9,8.72,.058,6.28)
+  gardenFixtures({box,deck},h)
   unit(-124.78,-1105.5,h+.04,10.7,7.89,2.45,'plant',0,stone)
   unit(-124.78,-1103.29,h+2.49,8.5,2.97,.43,'sky',0,0x397867)
   unit(-156.27,-1120.2,h+.04,6.5,4.5,1.67,'fan')
-  unit(-124.47,-1090.2,h+.04,4.88,5.69,1.59,'sky',0,0x427865)
-  for(const [x,z,w,d] of [[-163,-1109,8.48,3.18],[-153,-1110,9,2.7],[-133.7,-1104.3,3.2,10.22],
-    [-116,-1087.21,2.65,12.12],[-104.21,-1063,2.17,10],[-125.66,-1078.66,4,4.86],[-128,-1066,2.2,16]]){
-   unit(x,z,h+.04,w,d,.75,'garden',0,0x3d693f)
-  }
-  for(const z of [-1084,-1072,-1064]){
-   box(0xc5b795,-124.4,h+.36,z,3.42,.14,.87)
-   for(const x of [-125.66,-123.14])box(stone,x,h+.16,z,.26,.32,.71)
-  }
+  unit(-126.42,-1090.2,h+.04,4.25,5.69,1.59,'sky',0,0x427865)
  }
  const layouts={hotel,pangyoTower:tower,square,hanwha:campus}
  for(const b of buildings)layouts[b.site]?.(b)
