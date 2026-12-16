@@ -23,11 +23,11 @@ export function rainfall(scene,time,lights){
  geo.setIndex([0,1,2,0,2,3])
  const mat=new T.ShaderMaterial({
   depthWrite:false,transparent:true,blending:T.AdditiveBlending,side:T.DoubleSide,
-  uniforms:{time,roof:{value:roof},pixel:{value:new T.Vector2()},busX:lights.uniforms.busX,busZ:lights.uniforms.busZ,flash:lights.uniforms.flash},
+  uniforms:{time,roof:{value:roof},pixel:{value:new T.Vector2()},busX:lights.uniforms.busX,busZ:lights.uniforms.busZ,precip:lights.uniforms.precip},
   vertexShader:`
    attribute vec4 particle;
    uniform float time,busX,busZ;
-   uniform vec4 flash;
+   uniform float precip;
    uniform vec2 pixel;
    uniform sampler2D roof;
    varying vec2 rainUV;
@@ -53,7 +53,7 @@ export function rainfall(scene,time,lights){
     float warm=exp2(-.14*dot(lamp,lamp)-.22*abs(6.7-p.y))*step(-142.,p.x)*step(p.x,115.);
     float beam=exp2(-.12*distance(p,vec3(busX+10.,1.12,busZ)))*step(busX+5.8,p.x);
     vec3 tint=vec3(.22,.33,.42)+vec3(1.,.64,.26)*(warm*2.5+beam*1.25);
-    tint+=vec3(.18,.6,.78)*flash.w*exp2(-distance(p,flash.xyz));
+    tint*=.77+precip*.76;
     float shine=.064+.12*particle.w*particle.w;
     radiance=tint*visibility*shine*(1.+splash*.36);
     vec4 a=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -79,8 +79,14 @@ export function rainfall(scene,time,lights){
  const rain=new T.Mesh(geo,mat)
  rain.userData.unlit=true;rain.frustumCulled=false;rain.renderOrder=30
  scene.add(rain)
- return {mesh:rain,resize(w,h,mode){
-  geo.instanceCount=mode==='low'?4700:count
+ let capacity=count
+ function update(){
+  geo.instanceCount=Math.round(capacity*lights.uniforms.precip.value)
+  rain.visible=geo.instanceCount>0
+ }
+ return {mesh:rain,update,resize(w,h,mode){
+  capacity=mode==='low'?4700:count
+  update()
   mat.uniforms.pixel.value.set(1/w,1/h)
  }}
 }

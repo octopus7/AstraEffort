@@ -1,52 +1,66 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#08131b"><meta name="description" content="비 내리는 판교역, 마지막 대피 버스를 출발시켜라. 1인칭 웹 게임.">
-<title>판교  —  마지막 버스</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#132331">
+<meta name="description" content="판교역 광장부터 운중천과 테크노밸리까지, 날씨를 바꾸며 자유롭게 걷는 3D 판교 투어">
+<title>판교 투어 · Pangyo Tour</title>
 <link rel="icon" href="./signal.svg">
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
-<canvas id="world" aria-label="판교역 게임 화면"></canvas>
-<section id="gate">
- <div class="weather"></div>
+<canvas id="world" aria-label="판교 거리의 3D 전경. 드래그하면 시점이 바뀝니다."></canvas>
+<div id="boot" role="status">
+ <div><img src="./signal.svg" alt=""><strong>판교 투어</strong>
+ <span class="track"></span><p id="status">판교역 광장을 준비하고 있어요</p>
+ <button id="retry" hidden>다시 열기</button></div>
+</div>
+<main id="tour" hidden>
  <header>
-  <div class="brand"><img src="./signal.svg" alt="">PANGYO<span></span><small>판교</small></div>
-  <div class="utilities">
-   <button id="sound" aria-label="소리 켜기 또는 끄기" title="소리"><svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2Z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
-   <button id="settings" aria-label="설정" title="설정"><svg viewBox="0 0 24 24"><path d="M2 6h6m4 0h10M2 12h12m4 0h4M2 18h3m4 0h13"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg></button>
-  </div>
+  <h1><img src="./signal.svg" alt="">판교 투어</h1>
+  <nav aria-label="보기 설정">
+   <button id="weather" class="pill" aria-label="날씨 조정" aria-haspopup="dialog"><i id="skyIcon"></i><span id="skyName"></span><i data-icon="down"></i></button>
+   <button id="sound" class="circle" aria-label="소리 켜기"><i data-icon="mute"></i></button>
+   <button id="settings" class="circle" aria-label="설정" aria-haspopup="dialog"><i data-icon="tune"></i></button>
+   <button id="full" class="circle" aria-label="전체 화면" hidden><i data-icon="full"></i></button>
+  </nav>
  </header>
- <main>
-  <div class="eyebrow"><i></i> OPERATION &nbsp; 01</div>
-  <h1>마지막 버스</h1>
-  <p class="eng">THE LAST BUS</p>
-  <p id="story">통신이 끊긴 판교역. 남은 대피 버스는 한 대.<br>해병대 박대박 병장과 함께 마지막 승객을 구출하라.</p>
-  <div class="launch">
-   <button id="start" class="primary"><b id="startText">임무 시작</b><svg viewBox="0 0 32 20"><path d="M1 10h28m-8-8 8 8-8 8"/></svg></button>
-   <button id="explore" class="minor"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17"/></svg>자유 탐색</button>
-  </div>
-  <div id="gateNote"><span></span>데스크톱 브라우저 &nbsp; / &nbsp; 예상 다운로드 __SIZE__</div>
-  <div id="loading" hidden><i></i></div>
- </main>
- <footer><button id="how"><svg viewBox="0 0 28 22"><rect x="1" y="4" width="26" height="15" rx="2"/><path d="M5 8h2m2 0h2m2 0h2m2 0h2m2 0h2M5 11h2m2 0h2m2 0h2m2 0h2m2 0h2M9 15h10"/></svg>조작법</button><span class="sep"></span><button id="credits">제작 정보</button>
- <div class="place"><span class="signal">▮▮▮</span> 성남시 &nbsp;·&nbsp; 판교역 &nbsp; / &nbsp; 18:47</div></footer>
-</section>
-<section id="hud" hidden>
- <div class="vignette"></div><div id="injury"></div>
- <div id="objectives"><small id="mission"></small><strong id="task"></strong></div>
- <div id="heading"></div>
- <div id="radar"><canvas id="mini" width="286" height="286"></canvas><div><kbd>M</kbd> 지도</div></div>
- <div id="indicator"><b>◇</b><span></span></div>
- <div id="cross"><em></em></div><div id="hit">╳</div>
- <div id="status"><label>박대박 병장 <b id="number"></b></label><div class="track"><i id="health"></i></div></div>
- <div id="gauge"><label>펄스 <b>◈</b></label><div class="track"><i id="power"></i></div></div>
- <div id="toast"></div><div id="use"></div>
- <div id="caption"><b></b><span></span></div>
- <div id="save"></div>
-</section>
-<div class="overlay" id="overlay" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></section></div>
+ <div id="placeInfo" aria-live="polite">
+  <div class="context"><i data-icon="pin"></i><span id="area"></span><span class="rule"></span><b id="count"></b><span class="slash">/</span><span id="total"></span></div>
+  <h2 id="place"></h2>
+  <p id="guide"></p>
+ </div>
+ <div id="route">
+  <button id="map" class="pill accent" aria-haspopup="dialog"><i data-icon="map"></i>투어 지도</button>
+  <button id="prev" class="circle" aria-label="이전 장소"><i data-icon="left"></i></button>
+  <button id="next" class="circle" aria-label="다음 장소"><i data-icon="right"></i></button>
+ </div>
+ <div id="stick" role="group" aria-label="이동 패드. 원하는 방향으로 밀거나 길게 누르세요.">
+  <i data-icon="up"></i><i data-icon="right"></i><i data-icon="down"></i><i data-icon="left"></i><div class="knob"></div>
+ </div>
+ <div id="actions">
+  <button id="jump" title="점프 · 벽에서 길게 눌러 오르기 (Space)"><i data-icon="jump"></i><span>점프</span></button>
+  <button id="fire" hidden title="거미줄 발사 · 길게 눌러 연속 이동 (F 또는 마우스 오른쪽)"><i data-icon="thread"></i><span>발사</span></button>
+ </div>
+ <button id="drink" class="pill" hidden><i data-icon="can"></i>거미음료 마시기</button>
+ <div id="flight" hidden><span></span><b></b></div>
+ <button id="radar" aria-label="현재 위치와 투어 지도 보기">
+  <canvas width="444" height="296" id="mini"></canvas>
+  <span class="north">N</span><i data-icon="expand"></i>
+ </button>
+ <div id="hint" hidden><i data-icon="hand"></i><span>화면을 드래그해 둘러보세요</span></div>
+ <div id="tip" role="status" hidden></div>
+ <button id="clean" class="circle" aria-label="풍경만 보기"><i data-icon="hide"></i></button>
+ <button id="credits" aria-haspopup="dialog"><i data-icon="info"></i>제작 정보</button>
+ <a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+</main>
+<button id="restore" class="circle" hidden aria-label="조작 버튼 표시"><i data-icon="eye"></i></button>
+<dialog id="panel" aria-labelledby="panelTitle">
+ <div class="cap"><h2 id="panelTitle"></h2><button id="close" aria-label="닫기"><i data-icon="x"></i></button></div>
+ <div id="content"></div>
+</dialog>
+<noscript>판교 투어를 보려면 자바스크립트가 필요합니다.</noscript>
 <script type="module" src="./src/entry.js"></script>
 </body>
 </html>

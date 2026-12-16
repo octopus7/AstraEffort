@@ -1,7 +1,8 @@
 // Street survey coordinates are in the same east/south metre grid as city.json.
 // Key anonymous footprints by their northwest extent, independent of OSM ordering.
 const sites=new Map([
- ['39.5,-715.5','court'],['40.5,-813.5','idis'],['35,-884','smileSouth'],
+ ['39.5,-715.5','wemix'],['39.5,-667','hancom'],['39.5,-625.5','dtc'],
+ ['40.5,-813.5','idis'],['35,-884','smileSouth'],
  ['27,-910','smile'],['78,-880','annex'],['-22,-678','square'],
  ['-99.5,-323.5','hotel'],['-13.5,-360.5','pangyoTower'],['-18.5,-309','restaurants'],
  ['-13,-605.5','skOffice'],['-248,-1019','terrace'],['-216.5,-980.5','carwash'],

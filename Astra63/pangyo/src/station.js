@@ -44,7 +44,7 @@ function surfaces(scene,shader,uniforms={},transparent=false){
  const pos=[],normal=[],coord=[],id=[],indices=[]
  const material=new T.ShaderMaterial({
   uniforms:{
-   cityReflection:{value:null},rain:{value:wetGlass()},haze:{value:scene.fog.color},density:{value:scene.fog.density},...uniforms
+   cityReflection:{value:null},rain:{value:wetGlass()},wetness:{value:0},haze:{value:scene.fog.color},density:{value:scene.fog.density},...uniforms
   },transparent,depthWrite:!transparent,side:T.DoubleSide,forceSinglePass:true,
   vertexShader:`
    attribute float kind;
@@ -90,7 +90,7 @@ varying float tag;
 uniform samplerCube cityReflection;
 uniform sampler2D rain;
 uniform vec3 haze;
-uniform float density;
+uniform float density,wetness;
 float sat(float x){return clamp(x,0.,1.);}
 float line(float x,float radius,float aa){
  return 1.-smoothstep(radius-aa,radius+aa,abs(x));
@@ -110,7 +110,7 @@ vec3 skyline(vec3 r){
 }
 vec3 tint(vec3 N,vec3 ray,vec2 surface,out float fresnel){
  float grain=hash(floor(surface+vec2(.00001,.003)));
- float nearPane=1.-smoothstep(1.5,10.,distance(cameraPosition,p));
+ float nearPane=wetness*(1.-smoothstep(1.5,10.,distance(cameraPosition,p)));
  vec4 bead=texture2D(rain,surface*vec2(.79,.63))*nearPane;
  vec2 tilt=(bead.rg-.502*nearPane)*.13;
  float warp=.004*sin(surface.y*6.4+grain*6.)+.003*cos(surface.x*6.8);
@@ -639,7 +639,7 @@ void main(){
   vec2 width=clamp(fwidth(uv)*.55,vec2(.001),vec2(.17));
   float joint=max(line(seam(uv.x),.007,width.x),line(seam(uv.y),.009,width.y));
   float grain=hash(floor(st*333.));
-  float bead=texture2D(rain,st).b;
+  float bead=texture2D(rain,st).b*wetness;
   vec3 stone=vec3(.104,.122,.135)*(.82+grain*.22+.08*hash(floor(uv)));
   stone*=1.-.48*joint;
   vec3 N=normalize(n+vec3(bead*.17,0.,(grain-.5)*.09));

@@ -4,7 +4,7 @@ import {members} from './bridges.js'
 
 // Match facade.js. The glass joins the common city draw, while relief and
 // lettering are grouped by building for independent frustum culling.
-export const officeStyles={neowiz:5,nexon:6,nc:7,wemade:9,court:9,smile:12,smileSouth:12,
+export const officeStyles={neowiz:5,nexon:6,nc:7,wemade:9,wemix:9,hancom:9,dtc:9,smile:12,smileSouth:12,
  annex:12,idis:12,square:13,hotel:14,restaurants:13,pangyoTower:13,skOffice:13,
  terrace:13,terraceTop:13,carwash:13,westGlass:14}
 const N=Math.PI,W=-N/2,E=N/2
@@ -24,7 +24,18 @@ function mark(g,label,x,y,z,w,h,yaw=0,fill='#f4f6ee',weight=800){
    return
   }
   const neo=label==='NEOWIZ'
-  const left=neo?167:9
+  const badge=label==='WEMIX',hancom=label==='HANCOM'
+  const left=neo||badge?167:hancom?66:9
+  if(badge){
+   c.lineWidth=10;c.strokeStyle=fill
+   c.beginPath();c.arc(80,80,66,0,2*N);c.stroke()
+   for(const [i,h] of [24,43,29,47,29,43,24].entries())c.fillRect(33+14*i,80-h,9,2*h)
+  }
+  if(hancom){
+   c.fillStyle='#ff854b'
+   c.beginPath();c.arc(31,41,23,0,2*N);c.fill()
+   c.fillStyle=fill
+  }
   c.font=weight+' 170px Arial, "Malgun Gothic", sans-serif'
   const size=c.measureText(label)
   if(neo){
@@ -205,8 +216,12 @@ export function landmark(scene,wall,entries,id,a,b,c,d,h,footprint){
   break
  }
  case 'wemade':
- case 'court':{
-  const main=id==='wemade',north=main?b:-701,south=main?-737.5:d,top=43
+ case 'wemix':
+ case 'hancom':
+ case 'dtc':{
+  const main=id==='wemade',upper=main||id==='hancom'
+  const north=upper?b:id==='wemix'?-701:-610
+  const south=upper?(main?-737.5:-648):d,top=43
   glass(a+3.4,north+.4,66.5,south-.4,0,8,.38)
   glass(a,north,66.5,south,8,top,.32)
   glass(66.51,b,c,d,0,top,.24)
@@ -220,19 +235,37 @@ export function landmark(scene,wall,entries,id,a,b,c,d,h,footprint){
    slab(silver,a-.71,north-.34,66.5,south+.34,f,.4)
    block(ink,a-.33,f+.19,(north+south)/2,.27,.2,south-north+.68)
   }
-  for(let i=b+.8;i<d;i+=2.47)block(0xc4c7c6,c+.1,22,i,.38,43,.96)
+  // Each pair's service cores face each other on the boulevard side.
+  const core=upper?d-5.6:b+5.6
+  block(0x5c6166,c+.26,21.9,core,.65,43.8,11.26)
+  for(let i=1;i<=10;i++)block(silver,c+.61,3.81*i,core,.14,.33,11.2)
   for(let i=9;i<43;i+=3.75)block(silver,66.24,i,z,.69,.55,d-b)
-  for(const f of [b+4,d-4])block(0xc4c9c7,c-.8,22.4,f,2.8,44.8,6)
-  slab(0x5b6971,60,north+2,79,south-2,44.34,2.69)
-  for(let i=0;i<7;i++)block(silver,59.89,43.2+i*.39,(north+south)/2,.34,.09,17)
+  for(const f of [core-5.53,core+5.53])block(0x979fa6,c+.24,22.1,f,1.26,44.2,.52)
   portico(a+3.37,(north+south)/2,4.82,10,W)
+  // Keep the permanent building letters. No temporary advertising wraps.
+  if(id!=='dtc')mark(g,id.toUpperCase(),c+.84,41.15,core,9.42,2.06,E)
   if(main){
    mark(g,'WEMADE',a-.52,40.6,south-5.12,8.47,1.9,W)
    glass(59.2,-737.4,66.45,-701.1,0,10.55,.38)
    for(let j=-737;j<=-702;j+=1.52)block(silver,59.17,5.3,j,.16,10.57,.079)
    for(const y of [5.25,10.42])block(ink,59.11,y,-719,.66,.43,36.5)
    portico(59.03,-719,5.45,17,W)
-   mark(g,'WEMADE',55.93,5.62,-719,6.68,1.14,W)
+   mark(g,'WEMADE',58.87,11.39,-722.9,7.47,1.42,W)
+   mark(g,'WEMIX',58.87,11.39,-715.3,6.19,1.42,W)
+  }else if(id==='wemix'){
+   mark(g,'WEMIX',a-.55,40.58,north+5.93,9.9,2.38,W)
+  }else if(id==='hancom'){
+   mark(g,'HANCOM',a-.57,40.46,north+7.43,11.4,2.27,W)
+   mark(g,'HANCOM',a+7.65,40.46,south+.52,11.4,2.27)
+   glass(59.2,-647.9,66.45,-610.6,0,6.35,.4)
+   for(let j=-647;j< -611;j+=1.6)block(silver,59.1,3.2,j,.17,6.42,.087)
+   slab(silver,58.9,-648,66.4,-610.4,6.45,.35)
+  }else{
+   mark(g,'DTC',a+6.19,40.65,d+.53,6.29,2.26)
+   mark(g,'DISPLAYTECH',c+.33,40.6,d-9.09,15.63,2.12,E)
+   block(metal,53,1.02,d+.74,4.23,2.04,.43)
+   mark(g,'DTC',53,1.51,d+1,3.1,1.12,0,'#77aaff')
+   mark(g,'DISPLAYTECH',53,.67,d+1,3.82,.55)
   }
   break
  }
@@ -253,9 +286,14 @@ export function landmark(scene,wall,entries,id,a,b,c,d,h,footprint){
   slab(silver,a-.56,t-.49,c+.59,d+.52,top,.39)
   for(let i=a+1;i<c;i+=5.2)post(metal,i,43.93,d-2,.12,1.54,.12)
   slab(pale,a-.92,t-.32,c,d+.86,44.63,.32)
-  portico(a+1.98,(d+t)/2,4.87,11,W)
-  if(first)mark(g,'Smilegate',a-.35,40.71,t+8.08,12.34,2.38,W,'#faf9ed',600)
-  else{
+  // The long building has one wordmark facing Pangyo-ro and the
+  // other facing the inner court, on opposite corners of the same wing.
+  if(first){
+   mark(g,'Smilegate',c-6.37,40.87,t-.36,10.25,1.93,N,'#faf9ed',600)
+   mark(g,'Smilegate',a+6.37,40.87,d+.36,10.25,1.93,0,'#faf9ed',600)
+  }else{
+   portico(a+1.98,t+6.42,3.76,6.15,W)
+   mark(g,'Smilegate',a+1.73,4.46,t+6.42,4.32,.84,W,'#faf9ed',600)
    glass(60,-883.95,78,-853.56,0,40.11,.32)
    for(let i=0;i<10;i++){
     const y=3.72+i*3.98
@@ -264,6 +302,12 @@ export function landmark(scene,wall,entries,id,a,b,c,d,h,footprint){
     for(let k=-883;k< -854;k+=2.6)block(metal,57.48,y+.79,k,.12,1.06,.105)
    }
    for(const k of [-881,-876,-861,-856])block(silver,58.45,21.55,k,1.6,43.1,1.1)
+  }
+  for(let j=1;j<9;j++){
+   const y=7.23+j*3.98
+   block(pale,c+.15,y,first?d-6.55:t+6.55,.18,1.03,13.1)
+   if(first)block(pale,a+14.52,y,t-.17,29,1.03,.17)
+   else block(pale,a-.19,y,d-6.55,.17,1.03,13.1)
   }
   break
  }

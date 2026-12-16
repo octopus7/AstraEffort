@@ -7,7 +7,7 @@ import {riverside} from './riverside.js'
 import {map,bounds,inside} from './streets.js'
 import {batch,rand,canvas,panel,group} from './kit.js'
 import {facadeMaterial} from './facade.js'
-import {siteAt} from './officePlan.js'
+import {buildings,roofs,equipment} from './roofPlan.js'
 import {landmark,officeStyles} from './offices.js'
 import {publicSpaces} from './publicSpaces.js'
 
@@ -139,6 +139,51 @@ function detailRanges(root,fog){
  }
 }
 
+// Close the original street-only shells in a single draw. The seams line up
+// in world space so an irregular footprint needs no per-building UV atlas.
+function capRoofs(scene,kit){
+ const verts=[],uv=[]
+ for(const {p,h,a,b,c,d} of roofs){
+  const ring=[]
+  for(let i=0;i<p.length;i+=2)ring.push(new T.Vector2(p[i],p[i+1]))
+  for(const face of T.ShapeUtils.triangulateShape(ring,[])){
+   for(const i of face.reverse()){
+    const {x,y:z}=ring[i]
+    verts.push(x,h,z);uv.push(x/8,z/8)
+   }
+  }
+  if(a>220||c< -820||b>170||d< -1170)continue
+  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+   const dx=p[i]-p[j],dz=p[i+1]-p[j+1],len=Math.hypot(dx,dz)
+   if(len<.1)continue
+   kit.block(0x849096,p[j]+dx*.5,h+.081,p[j+1]+dz*.5,len+.12,.2,.3,-Math.atan2(dz,dx))
+  }
+ }
+ // Keep a distant rooftop's hundreds of details out of nearby street
+ // views. Each sector still shares the same two instanced geometries.
+ const regions=new Map()
+ for(const [round,args] of equipment){
+  const key=Math.floor(args[1]/220)*64+Math.floor(args[3]/220)
+  if(!regions.has(key))regions.set(key,batch(scene))
+  const pool=regions.get(key)
+  if(round)pool.post(...args)
+  else pool.block(...args)
+ }
+ for(const pool of regions.values())pool.finish()
+ const surface=canvas(512,512,c=>{
+  c.fillStyle='#65777b';c.fillRect(0,0,512,512)
+  c.strokeStyle='#4d6066';c.lineWidth=2
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++)c.strokeRect(i*128,j*128,128,128)
+  c.fillStyle='#ffffff26';c.fillRect(0,0,512,3);c.fillRect(0,0,3,512)
+ })
+ surface.wrapS=surface.wrapT=T.RepeatWrapping
+ const geometry=new T.BufferGeometry()
+ geometry.setAttribute('position',new T.Float32BufferAttribute(verts,3))
+ geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ geometry.computeVertexNormals()
+ scene.add(new T.Mesh(geometry,new T.MeshStandardMaterial({map:surface,roughness:.74})))
+}
+
 export function blocks(scene,lights){
  const details=group(scene)
  const kit=batch(scene),{block}=kit
@@ -171,12 +216,8 @@ export function blocks(scene,lights){
   }
  }
 
- for(const [id,levels,apt,p] of map.buildings){
-  const [a,b,c,d]=bounds(p)
-  const x=(a+c)/2,z=(b+d)/2
-  const h=levels?(levels*(apt?3.04:3.92)+2):Math.min(52,Math.sqrt((c-a)*(d-b))*(.6+rand()*.92)+1.5)
-  const style=id==='neowiz'?.89:apt?.24+.53*(Math.abs(x*.71+z*.43)%1):rand()*.76+.015
-  const site=siteAt(id,a,b)
+ capRoofs(scene,kit)
+ for(const {id,apt,p,a,b,c,d,x,z,h,style,site} of buildings){
   profile=officeStyles[site]??profiles[id]??(apt?11:0)
   entry=null
   if(officeStyles[site]){

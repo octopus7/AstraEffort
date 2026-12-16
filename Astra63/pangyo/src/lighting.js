@@ -9,7 +9,6 @@ for(let x=-142;x<=115;x+=22)if(Math.abs(x+32)>=9){
 }
 export const sunDirection=new T.Vector3(-1,.32,.126).normalize()
 const probePosition=new T.Vector3(-32,11,0)
-const red=0xff6142,teal=0x58eddb
 const clamp=T.MathUtils.clamp
 
 // Three r180 uses an RGBA-packed depth attachment for directional shadows.
@@ -51,10 +50,10 @@ export function cityLights(renderer,scene,camera,hdr){
  const up=new T.Vector3().crossVectors(sunDirection,east).normalize()
  const anchor=new T.Vector3(1e5,0,1e5)
  const center=new T.Vector3()
- const flash=new T.Vector4(),beacon=new T.Vector4()
  const uniforms={
   casterDepth:{value:null},lightVP:{value:shadow.matrix},shadowStep:{value:0},
-  keyDir:{value:sunDirection},busX:{value:coachStop.x},busZ:{value:coachStop.z},flash:{value:flash},beacon:{value:beacon},restored:{value:0}
+  keyDir:{value:sunDirection},busX:{value:coachStop.x},busZ:{value:coachStop.z},
+  daylight:{value:0},overcast:{value:0},wetness:{value:0},precip:{value:0},density:{value:scene.fog.density}
  }
  let quality='high',captured=false,lastShadow=-1,probeMap=null
  function resize(mode){
@@ -97,15 +96,32 @@ export function cityLights(renderer,scene,camera,hdr){
  }
  for(const {x,z} of downlights)add(x,7.65,z,0xffdcac,55,12)
  for(const x of [-93,16,82])for(const z of [-11.2,11.2])add(x,1.72,z,0x69dff2,2.8,3.9)
- const screen=add(3,2,-16.22,red,3,5.4)
+ add(3,2,-16.22,0x58eddb,3,5.4)
  const head=new T.SpotLight(0xffdfb3,116,22,.44,.72,2)
  scene.add(head,head.target)
- const tail=add(coachStop.x-6.65,1.1,coachStop.z,0xff421c,1.18,4.8)
- const door=add(coachStop.x+2.5,2,coachStop.z+1.6,0xffd68e,3.9,7)
- const drone=add(0,0,0,red,0,6)
+ add(coachStop.x-6.65,1.1,coachStop.z,0xff421c,1.18,4.8)
+ add(coachStop.x+2.5,2,coachStop.z+1.6,0xffd68e,3.9,7)
+ head.position.set(coachStop.x+5.96,1.12,coachStop.z)
+ head.target.position.set(coachStop.x+18,.38,coachStop.z)
  const local=Array.from({length:5},()=>new T.PointLight(0xffd993,0,10,2))
- const pulse=new T.PointLight(0x65dfff,0,6.4,2)
- scene.add(...local,pulse)
+ scene.add(...local)
+ function climate({day,cloud,wet,rain,mist,density,light}){
+  uniforms.daylight.value=day;uniforms.overcast.value=cloud
+  uniforms.precip.value=rain;uniforms.wetness.value=wet
+  scene.fog.density=uniforms.density.value=density
+  scene.fog.color.setRGB(.125+.36*day+.24*mist,.205+.425*day+.23*mist,.283+.54*day+.21*mist)
+  sun.color.setRGB(1,.55+.38*day,.3+.51*day)
+  sun.intensity=(3.7+1.6*day)*light
+  rim.intensity=.48+.3*day
+  skyFill.intensity=1.44+1.25*day+.22*mist
+  shadow.intensity=.9-.41*cloud
+  // Share fog and glass parameters with custom station surfaces.
+  scene.traverse(o=>{
+   const u=o.material?.uniforms
+   if(u?.density)u.density.value=density
+   if(u?.wetness)u.wetness.value=wet
+  })
+ }
  function update(cam,s){
   const {x,z,time}=s
   const moved=(x-anchor.x)**2+(z-anchor.z)**2
@@ -122,26 +138,6 @@ export function cityLights(renderer,scene,camera,hdr){
    sun.position.copy(center).addScaledVector(sunDirection,245)
    renderer.shadowMap.needsUpdate=true
   }
-  head.position.set(s.bus+5.96,1.12,coachStop.z)
-  head.target.position.set(s.bus+18,.38,coachStop.z)
-  tail.x=s.bus-6.65;door.x=s.bus+2.5
-  screen.color=s.stage>=2?teal:red
-  const amount=Math.min(1,s.flash/.106)
-  pulse.position.set(.18,-.08,-.9).applyMatrix4(cam.matrixWorld)
-  pulse.intensity=amount*3.1
-  flash.set(pulse.position.x,pulse.position.y,pulse.position.z,amount)
-  let best=Infinity,closest
-  for(const d of s.foes){
-   const r=(d.x-x)**2+(d.z-z)**2
-   if(r<best){best=r;closest=d}
-  }
-  if(closest){
-   const d=closest
-   drone.x=d.x;drone.y=d.y-.47;drone.z=d.z
-   drone.cd=d.blink?15:d.cycle<.74?8:2.6
-  }else drone.cd=0
-  beacon.set(drone.x,drone.y,drone.z,drone.cd)
-  uniforms.busX.value=s.bus;uniforms.restored.value=+(s.stage>=2)
   // A bounded light set keeps the material program stable. The first rejected
   // contribution defines a smooth fade at the cutoff, even when walking fast.
   const key=Math.floor(x/64)*4096+Math.floor(z/64)
@@ -217,16 +213,19 @@ export function cityLights(renderer,scene,camera,hdr){
    for(const proxy of proxies.values())proxy.dispose()
   }
  }
- function lose(){
+ function releaseProbe(){
   scene.traverse(o=>{
    const u=o.material?.uniforms
    if(u?.cityReflection)u.cityReflection.value=null
   })
   scene.environment=null;probeMap?.dispose();probeMap=null;captured=false
+ }
+ function lose(){
+  releaseProbe()
   shadow.map?.dispose();shadow.map=null;lastShadow=-1;uniforms.casterDepth.value=null
  }
  function bindShadow(){
   uniforms.casterDepth.value=shadow.map?.texture??null
  }
- return {uniforms,prepare,resize,update,capture,bindShadow,diffuseProxy,lose,populate}
+ return {uniforms,climate,prepare,resize,update,capture,bindShadow,diffuseProxy,lose,populate,releaseProbe}
 }

@@ -147,9 +147,9 @@ uniform vec4 aperture;
 varying vec3 p;
 varying vec4 ndc;
 uniform sampler2D plan,detail,streetLights,districtLights,noiseMap,refl,grit;
-uniform float time,busX,busZ,restored;
+uniform float time,busX,busZ,density;
 uniform bool economy,ultra;
-uniform vec4 flash,beacon;
+uniform float daylight,overcast,wetness,precip;
 uniform vec3 haze;
 float sat(float f){return clamp(f,0.,1.);}
 float sq(float v){return v*v;}
@@ -196,11 +196,8 @@ vec3 direct(vec2 w){
  float red=exp2(-1.55*sq(abs(b.y)-.86)-.5*sq(b.x+6.2));
  float door=exp2(-.39*sq(b.y-1.59)-.075*sq(b.x-1.8));
  vec2 screen=w-vec2(3.,-16.45);
- vec3 board=mix(vec3(.66,.068,.028),vec3(.062,.61,.38),restored)*exp2(-dot(screen,screen)*.58);
+ vec3 board=vec3(.062,.61,.38)*exp2(-dot(screen,screen)*.58);
  vec3 sum=vec3(3.25,2.44,1.54)*cone+vec3(.56,.029,.012)*red+vec3(.48,.30,.16)*door+board;
- vec3 df=flash.xyz-p,dt=beacon.xyz-p;
- sum+=vec3(.15,1.75,2.5)*flash.w/(.3+dot(df,df));
- sum+=vec3(.19,.016,.01)*beacon.w/(.8+dot(dt,dt));
  return sum;
 }
 void main(){
@@ -243,7 +240,7 @@ void main(){
  vec4 gravel=texture2D(grit,w*.674);
  float micro=gravel.r-.546;
  float macro=fbm(w*3.82);
- float puddle=max(water,smoothstep(.465,.669,wet+.057*asphalt+micro*.07))*(1.-mortar*.77);
+ float puddle=max(water,wetness*smoothstep(.465,.669,wet+.057*asphalt+micro*.07))*(1.-mortar*.77);
  // Raise the texture of the tactile pavers independently of the asphalt.
  float amber=smoothstep(.11,.22,base.r-base.b)*paved*region;
  float lane=step(abs(abs(w.y)-12.25),.25);
@@ -262,8 +259,8 @@ void main(){
  bump+=vec2(noise(w*3.),noise(w.yx*3.+.47))*.18-.09;
  float near=1.-smoothstep(9.,31.,d);
  vec2 impacts=vec2(0.);
- if(!economy&&d<31.){
-  impacts=(ripple(w*1.63,time*.972)+.62*ripple(w.yx*2.12+1.37,time*1.16).yx)*near;
+ if(!economy&&precip>0.&&d<31.){
+  impacts=precip*(ripple(w*1.63,time*.972)+.62*ripple(w.yx*2.12+1.37,time*1.16).yx)*near;
  }
  bump+=vec2(relief,-relief)*.38+(gravel.gb-.5)*(.5+.92*asphalt);
  bump*=mix(.87,.067,puddle)*(.76+tarmac*.42);
@@ -292,12 +289,14 @@ void main(){
  vec2 b=w-vec2(busX,busZ);
  ao*=1.-.89*(1.-smoothstep(.73,1.8,abs(b.y)))*(1.-smoothstep(5.,6.2,abs(b.x)));
  vec3 illumination=vec3(.30,.425,.57)+vec3(.49,.27,.123)*shadow;
- illumination+=area.rgb*1.76;
+ illumination=mix(illumination,vec3(.71,.86,1.08)+vec3(.91,.81,.61)*shadow,daylight);
+ illumination*=1.-.17*overcast;
+ illumination+=area.rgb*(1.76-.74*daylight);
  illumination+=direct(w);
  vec3 surface=base*illumination*(.92-.44*puddle)*ao;
  float fresnel=.041+.959*pow(grazing,5.);
  float spec=mix(.068+.35*fresnel,.30+.66*fresnel,puddle);
- spec*=1.-smoothstep(62.,185.,d);
+ spec*=(.145+.855*wetness)*(1.-smoothstep(62.,185.,d));
  spec*=(1.-.52*mortar)*(1.-.88*green);
  spec*=.94+micro*.44+gravel.a*.16-.3*amber;
  spec=mix(min(.96,spec),.29+.56*pow(grazing,2.),water);
@@ -309,10 +308,10 @@ void main(){
  surface=mix(surface,reflection*(.68+.32*ao),spec);
  // Rough asphalt catches narrow bright streaks, even beyond the mirror pools.
  vec3 hot=max(vec3(0.),reflection-.39);
- surface+=hot*(.085+.13*grazing+.08*puddle)*ao*(1.-green);
+ surface+=wetness*hot*(.085+.13*grazing+.08*puddle)*ao*(1.-green);
  surface+=vec3(.016,.023,.034)*length(impacts)*puddle;
  surface+=max(0.,gravel.a-.71)*(.065+.35*area.rgb)*near*(1.-puddle);
- surface=mix(surface,haze,1.-exp(-.000018*d*d));
+ surface=mix(surface,haze,1.-exp(-density*density*d*d));
  gl_FragColor=vec4(max(surface,0.),1.);
  #include <colorspace_fragment>
 }

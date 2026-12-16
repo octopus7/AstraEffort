@@ -88,6 +88,12 @@ export function skyline(scene,noiseMap){
      c+=vec3(1.,.65,.31)*lit*.19;
      c+=.0045*(surface.z-.5);
     }
+    // From a rooftop, dissolve the bases of the distant silhouettes into
+    // the same haze as the end of the terrain rather than exposing the skirts.
+    float base=smoothstep(-.12,.036,dir.y);
+    float altitude=smoothstep(4.,48.,cameraPosition.y);
+    c=mix(fog,c,mix(1.,base,altitude));
+    alpha*=mix(1.,.45+.55*base,altitude);
     gl_FragColor=vec4(c,alpha);
     #include <colorspace_fragment>
    }

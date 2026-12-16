@@ -1,182 +1,237 @@
+import {preferences,climate,skies,storage} from './climate.js'
+import {icon} from './icons.js'
+import youtube from './yt_icon_red_digital.png?inline'
+
 const $=id=>document.getElementById(id)
-const storage='pangyo.bus.1'
-function read(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
-function write(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
-const prefs={volume:60,sensitivity:100,quality:'auto',exposure:100,rain:70,...(read(storage+'.prefs')||{})}
-let app=null,mode='',loading=false,api,ctx,graphicsLost=false
-const gate=$('gate'),panel=$('panel'),overlay=$('overlay'),canvas=$('world')
-if($('gateNote').textContent.includes('__SIZE__'))$('gateNote').innerHTML='<span></span>데스크톱 브라우저 &nbsp; / &nbsp; 개발 빌드'
-function saved(){const m=read(storage);return m?.version===1&&Number.isInteger(m.stage)&&m.stage>0&&m.stage<5?m.stage:0}
-function title(){
- $('startText').textContent=saved()?'임무 이어하기':'임무 시작'
- $('waves').setAttribute('d',prefs.volume?'M16 8q4 4 0 8m3-11q7 7 0 14':'m16 9 6 6m-6 0 6-6')
+const panel=$('panel'),canvas=$('world'),content=$('content')
+let app,loaded=false,lost=false,hintTimer
+function load(){
+ try{return JSON.parse(localStorage.getItem(storage))}catch{return null}
 }
-title()
+const prefs=preferences(load())
+for(const el of document.querySelectorAll('[data-icon]'))el.innerHTML=icon(el.dataset.icon)
+function labels(){
+ $('skyIcon').innerHTML=icon(prefs.sky)
+ $('skyName').textContent=skies[prefs.sky].name
+ $('sound').innerHTML=icon(prefs.volume?'volume':'mute')
+ $('sound').setAttribute('aria-label',prefs.volume?'소리 끄기':'소리 켜기')
+}
 function apply(){
- write(storage+'.prefs',prefs);title()
- app?.settings()
+ try{localStorage.setItem(storage,JSON.stringify(prefs))}catch{}
+ labels()
+ app.settings()
 }
-$('sound').onclick=()=>{prefs.volume=prefs.volume?0:60;apply()}
-function lock(){
- if(document.pointerLockElement!==canvas){
-  try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
+async function volume(v){
+ prefs.volume=v
+ if(v)try{await app.enableSound()}catch{
+  prefs.volume=0
+  hint('이 브라우저에서는 소리를 켤 수 없습니다.')
+ }
+ apply()
+}
+function hint(text){
+ clearTimeout(hintTimer)
+ if(!text){$('hint').hidden=true;return}
+ $('hint').querySelector('span').textContent=text
+ $('hint').hidden=false
+ hintTimer=setTimeout(()=>{$('hint').hidden=true},4200)
+}
+function clean(value){
+ if(!loaded||lost)return
+ $('tour').hidden=value;$('restore').hidden=!value
+ document.body.classList.toggle('clean',value)
+ hint()
+}
+function close(){
+ if(!panel.open)return
+ panel.close()
+ app.block(false)
+}
+function show(mode,title,body){
+ hint()
+ app.block(true)
+ panel.className=mode
+ $('panelTitle').textContent=title
+ content.innerHTML=body
+ panel.showModal()
+}
+const range=(id,title,min=0,max=100,step=1)=>
+ '<label class="range" for="'+id+'">'+title+'<output id="'+id+'Value" for="'+id+'"></output>'+
+ '<input type="range" id="'+id+'" aria-label="'+title+'" min="'+min+'" max="'+max+'" step="'+step+'"></label>'
+function bindRange(id){
+ const input=$(id)
+ input.value=prefs[id]
+ const sync=()=>{
+  $(id+'Value').textContent=input.value+'%'
+  input.style.setProperty('--pct',(input.value-input.min)/(input.max-input.min)*100+'%')
+ }
+ sync()
+ input.oninput=()=>{
+  sync()
+  if(id==='volume')volume(+input.value)
+  else{prefs[id]=+input.value;apply()}
  }
 }
-function hide(){
- mode='';overlay.hidden=true;panel.className=''
- if(gate.hidden){lock();app.resume()}
-}
-function dialog(id,label,content,buttons){
- mode=id;panel.className=id==='map'?'map':''
- overlay.classList.toggle('tune',gate.hidden&&id==='settings')
- overlay.hidden=false
- panel.innerHTML=(id==='map'?'<canvas width="600" height="710" id="chart"></canvas>':'')+'<div><div class="cap">PANGYO &nbsp; / &nbsp; 01</div><h2 id="modalTitle">'+label+'</h2>'+content+'</div>'
- for(const [text,cb,primary] of buttons){
-  const button=document.createElement('button');button.textContent=text;button.className=primary?'primary':'outline'
-  button.onclick=cb;panel.lastElementChild.append(button)
+function weather(){
+ const choices=Object.entries(skies).map(([key,{name}])=>
+  '<button data-sky="'+key+'">'+icon(key)+name+'</button>').join('')
+ show('weather','날씨','<div class="presets">'+choices+'</div>'+range('rain','강수량')+range('mist','안개 농도')+
+ '<button id="resetSky" class="reset">기본 날씨로 돌아가기</button>')
+ const presets=content.querySelectorAll('[data-sky]')
+ function select(){
+  for(const b of presets)b.setAttribute('aria-pressed',String(b.dataset.sky===prefs.sky))
+  bindRange('rain');bindRange('mist')
  }
- panel.querySelector('button')?.focus({preventScroll:true})
-}
-const row=(label,v)=>'<div class="row"><span>'+label+'</span>'+v+'</div>'
-const keys=[['이동 · 달리기','WASD · Shift'],['시점 이동','마우스 / 방향키'],['상호작용','E'],['펄스 방출','왼쪽 클릭 / F'],['점프','Space'],['지도 · 일시정지','M · Esc'],['화면 정보 숨기기','V']]
-function back(){if(gate.hidden)pause();else hide()}
-function help(){
- dialog('how','조작법',keys.map(([a,b])=>row(a,'<kbd>'+b+'</kbd>')).join('')+'<p>포인터가 고정되지 않을 때는 마우스로 드래그해 둘러보세요. 드론에 조준점이 닿으면 붉은색으로 바뀝니다.</p>',[['돌아가기',back,true]])
-}
-let previewFrame=0
-function preview(){
- cancelAnimationFrame(previewFrame)
- let count=8
- function draw(){
-  if(mode!=='settings'||!gate.hidden||graphicsLost)return
-  app.render()
-  if(--count)previewFrame=requestAnimationFrame(draw)
+ function set(key){
+  const {rain,mist}=skies[key]
+  Object.assign(prefs,{sky:key,rain,mist})
+  apply();select()
  }
- previewFrame=requestAnimationFrame(draw)
+ presets.forEach(b=>b.onclick=()=>set(b.dataset.sky))
+ $('resetSky').onclick=()=>set('sunset')
+ select()
 }
-window.addEventListener('resize',()=>{if(mode==='settings')preview()})
+function credits(){
+ show('credits','제작 정보',
+  '<div class="about"><h3>판교 투어</h3><p>판교역과 운중천, 테크노밸리 일대를 자유롭게 둘러보는 3D 투어입니다.</p>'+
+  '<a class="channel" href="https://www.youtube.com/@bleng_ue" target="_blank" rel="noopener noreferrer" aria-label="유튜브 @bleng_ue 채널 열기"><img src="'+youtube+'" alt="">@bleng_ue</a>'+
+  '<p>거리와 건물은 지도와 항공사진, 로드뷰를 참고해 재구성했습니다. 동선과 옥상 시설 일부는 실제와 다릅니다. 거미음료와 공중 이동은 상상으로 더한 체험입니다.</p>'+
+  '<p>지도 · <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap 기여자</a> · <a target="_blank" rel="noopener" href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a><br>거리 참고 · <a target="_blank" rel="noopener" href="https://kko.to/hjLnogaJ0i">카카오맵 스카이뷰·로드뷰</a><br>그래픽 · Three.js · WebGL 2<br>음향 · 실시간 합성</p></div>')
+}
 function settings(){
- const range=(id,label,lo,hi,step=1)=>row(
-  '<label for="'+id+'">'+label+'</label><output for="'+id+'" id="'+id+'Value"></output>',
-  '<input aria-label="'+label+'" id="'+id+'" type="range" min="'+lo+'" max="'+hi+'" step="'+step+'">')
- const quality=row('화질','<select aria-label="화질" id="quality"><option value="auto">자동</option><option value="low">성능 우선</option><option value="high">화질 우선</option><option value="ultra">시네마틱</option></select>')
- dialog('settings','설정',range('volume','음량',0,100)+range('sensitivity','시점 감도',25,200)+
-  quality+range('exposure','화면 밝기',60,150,5)+range('rain','렌즈 빗방울',0,100,5)+'<p id="qualityHint"></p>',[['돌아가기',back,true]])
- const hint={
-  auto:'그래픽 환경에 따라 성능 우선 또는 화질 우선을 선택합니다.',
-  low:'반사와 그림자 해상도를 낮추고 렌즈 빗방울 효과를 끕니다.',
-  high:'부드러운 그림자와 빛이 스며드는 안개를 표현합니다.',
-  ultra:'더 정밀한 반사와 그림자를 위해 해상도를 높입니다. 고성능 그래픽 카드에 권장합니다.'
- }
- for(const id of ['volume','sensitivity','quality','exposure','rain']){
-  const el=$(id)
-  function describe(){
-   if(id==='quality')$('qualityHint').textContent=hint[el.value]
-   else $(id+'Value').textContent=el.value+'%'
-  }
-  el.value=prefs[id];describe()
-  el.oninput=()=>{
-   prefs[id]=id==='quality'?el.value:+el.value
-   apply();describe()
-   if(id==='quality'||id==='exposure'||id==='rain')preview()
-  }
- }
- if(gate.hidden)preview()
+ show('settings','투어 설정',
+  '<label class="quality">화질<select id="quality" aria-label="화질"><option value="auto">자동</option><option value="low">성능 우선</option><option value="high">화질 우선</option><option value="ultra">시네마틱</option></select></label>'+
+  range('exposure','화면 밝기',60,150,5)+range('sensitivity','시점 감도',25,200,5)+range('volume','주변 소리')+
+  '<details open><summary>둘러보는 방법</summary><p>원하는 방향으로 패드를 밀거나 길게 누르세요. 바깥쪽까지 밀면 더 빠르게 이동합니다. 화면을 드래그하면 걸으면서 시선을 돌릴 수 있어요.</p>'+
+  '<p>벽을 향해 점프를 길게 누르면 옥상에 오릅니다. 판교역 1번 출구 자판기에서 거미음료를 마시면 발사 버튼이 생겨요. 꾹 누른 채 밀어 방향을 바꾸고, 놓으면 관성으로 이동합니다.</p>'+
+  '<p>WASD 이동 · Shift 달리기 · 방향키 시점 · Space 점프 · F 또는 우클릭 발사 · M 지도 · V 풍경 보기</p></details>'+
+  '<button class="reset" id="about">제작 정보</button>')
+ $('about').onclick=credits
+ $('quality').value=prefs.quality
+ $('quality').onchange=()=>{prefs.quality=$('quality').value;apply()}
+ for(const id of ['exposure','sensitivity','volume'])bindRange(id)
 }
-$('how').onclick=help;$('settings').onclick=settings
-$('credits').onclick=()=>dialog('credits','제작 정보','<p>판교 〈마지막 버스〉<br>Three.js · WebGL 2 · Vite</p><p>실제 지형에서 영감을 얻은 가상의 이야기입니다. 인물과 사건, 일부 도로 및 외관은 게임을 위해 재구성했습니다.</p><p>지도 원자료 <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap 기여자 · ODbL</a><br>표지 일러스트 · OpenAI 이미지 생성<br>음향 · 실시간 합성</p>',[['닫기',hide,true]])
-function menu(){
- mode='';overlay.hidden=true;gate.hidden=false;$('hud').hidden=true;app.stop();title();document.exitPointerLock?.()
-}
-function pause(){
- const buttons=[['계속하기',hide,true],['지도',map],['조작법',help],['설정',settings]]
- if(!app.state().explore)buttons.push(['임무 처음부터',()=>dialog('reset','임무 재시작','<p>현재 체크포인트를 지우고 판교역에서 시작할까요?</p>',[['처음부터 시작',()=>{write(storage,null);restart(0)},true],['취소',pause]])])
- buttons.push(['시작 화면',menu])
- dialog('pause','일시정지','',buttons)
+function visit(i){
+ hint();close()
+ app.travel((i+app.stops.length)%app.stops.length)
 }
 function map(){
- const s=app.state()
- const b=s.explore?app.stops.map(([, ,z],i)=>({z,i})).sort((a,b)=>b.z-a.z)
-  .map(({i})=>[app.stops[i][0],()=>{app.travel(i);hide()}]):[]
- dialog('map','판교 작전 지도','<p id="key">▲ 현재 위치 &nbsp; ◇ 목표 &nbsp; <span style="color:#76ddc2">━ 보행로</span> &nbsp; <span style="color:#ff9175">■ 진입 불가</span></p><p>'+(s.explore?'장소를 선택하면 바로 이동합니다.':app.objective())+'</p>',[...b,['지도 닫기',hide,true]])
- if(s.explore){
-  const choices=document.createElement('div')
-  choices.className='destinations'
-  const buttons=panel.querySelectorAll('button')
-  for(const button of Array.from(buttons).slice(0,-1))choices.append(button)
-  buttons[buttons.length-1].before(choices)
- }
+ const here=app.state().index
+ const pins=[],items=[]
+ app.stops.forEach(([name,,,,,area],i)=>{
+  const [x,y]=app.pinPosition(i)
+  const active=i===here?' aria-current="location"':''
+  const n=String(i+1).padStart(2,'0')
+  pins.push('<button style="left:'+x+'%;top:'+y+'%" title="'+name+'" aria-label="지도에서 '+name+' 이동" data-stop="'+i+'"'+active+'>'+n+'</button>')
+  items.push('<button aria-label="'+name+'" data-stop="'+i+'"'+active+'><b>'+n+'</b><div>'+name+'<small>'+area+'</small></div>'+icon('right')+'</button>')
+ })
+ show('map','투어 지도','<div class="tabs"><button aria-pressed="true">장소 목록</button><button aria-pressed="false">지도 보기</button></div>'+
+  '<div class="mapBody"><div class="paper"><div class="plan"><canvas id="chart" width="1190" height="1460"></canvas><span class="north">N</span>'+pins.join('')+'</div>'+
+  '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>'+
+  '<div class="places">'+items.join('')+'</div></div>')
  app.paintMap($('chart'))
-}
-function restart(stage,explore=false){app.reset(stage,explore);hide()}
-function open(id){
- if(!app||!gate.hidden||mode)return
- app.pause();document.exitPointerLock?.()
- const s=app.state()
- if(id==='map')return map()
- if(id==='dead')return dialog(id,'통신 두절','<p>보호막이 소진됐습니다. 드론의 교란이 멈추면 보호막이 회복됩니다.</p>',[['체크포인트 재시도',()=>restart(s.stage),true],['시작 화면',menu]])
- if(id==='end')return dialog(id,'마지막 버스 출발','<p>박대박 병장, 두 승객 모두 탑승했습니다.</p>'+row('드론 해제',s.score+' 기')+row('이번 플레이',Math.floor(s.elapsed/60)+'분 '+Math.floor(s.elapsed%60)+'초'),[['자유 탐색',()=>restart(0,true),true],['시작 화면',menu]])
- pause()
-}
-async function enter(explore){
- if(loading||graphicsLost)return
- loading=true
- for(const el of gate.querySelectorAll('button'))el.disabled=true
- $('loading').hidden=false;$('gateNote').textContent='판교역과 주변 거리를 준비하고 있습니다…'
- try{
-  const started=performance.now()
-  ctx??=new AudioContext();ctx.resume().catch(()=>{})
-  lock()
-  api??=await import('./main.js')
-  if(!app)app=api.create(canvas,prefs,ctx,open,stage=>write(storage,{stage,version:1}),lock)
-  app.reset(explore?0:saved(),explore)
-  $('gateNote').textContent='판교역의 노을과 주변 조명을 준비하고 있습니다…'
-  await app.prepare(note=>{$('gateNote').textContent=note})
-  if(graphicsLost)return
-  app.render()
-  await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))
-  if(graphicsLost)return
-  gate.hidden=true;app.resume()
-  if(location.search.includes('measure'))window.pangyo={...app,boot:performance.now()-started}
-  $('gateNote').textContent='데스크톱 브라우저  /  준비 완료'
- }catch(error){
-  document.exitPointerLock?.()
-  $('gateNote').textContent='시작하지 못했습니다. WebGL 2와 연결 상태를 확인하고 다시 시도하세요.'
-  console.error(error)
- }finally{
-  loading=false;$('loading').hidden=true
-  for(const el of gate.querySelectorAll('button'))el.disabled=false
+ content.querySelectorAll('[data-stop]').forEach(b=>b.onclick=()=>visit(+b.dataset.stop))
+ const tabs=content.querySelectorAll('.tabs button')
+ tabs.forEach((b,i)=>b.onclick=()=>{
+  content.classList.toggle('planOnly',i===1)
+  tabs.forEach(t=>t.setAttribute('aria-pressed',String(t===b)))
+  if(!i)focusStop()
+ })
+ function focusStop(){
+  const current=content.querySelector('.places [aria-current]')
+  current.parentElement.scrollTop=current.offsetTop-(current.parentElement.clientHeight-current.offsetHeight)/2
  }
+ content.className=''
+ focusStop()
 }
-// A GPU reset must not advance the mission while the player cannot see it.
+
+$('credits').onclick=credits
+$('drink').onclick=()=>{hint();app.consume()}
+$('weather').onclick=weather
+$('settings').onclick=settings
+$('sound').onclick=()=>volume(prefs.volume?0:60)
+$('clean').onclick=()=>clean(true)
+$('restore').onclick=()=>clean(false)
+$('radar').onclick=$('map').onclick=map
+$('prev').onclick=()=>visit(app.state().index-1)
+$('next').onclick=()=>visit(app.state().index+1)
+$('close').onclick=close
+panel.oncancel=e=>{e.preventDefault();close()}
+panel.addEventListener('pointerdown',e=>{
+ if(e.target!==panel)return
+ const rect=panel.getBoundingClientRect()
+ if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)close()
+})
+if(document.fullscreenEnabled){
+ $('full').hidden=false
+ $('full').onclick=async()=>{
+  try{
+   if(document.fullscreenElement)await document.exitFullscreen()
+   else await document.documentElement.requestFullscreen()
+  }catch{hint('전체 화면을 열 수 없습니다.')}
+ }
+ document.addEventListener('fullscreenchange',()=>{
+  $('full').innerHTML=icon(document.fullscreenElement?'exit':'full')
+  $('full').setAttribute('aria-label',document.fullscreenElement?'전체 화면 종료':'전체 화면')
+ })
+}
+document.addEventListener('keydown',e=>{
+ if(!loaded||lost||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return
+ if(panel.open){
+  if(e.code==='KeyM'&&panel.className==='map')close()
+  return
+ }
+ if(e.code==='KeyM'){clean(false);map()}
+ else if(e.code==='KeyV')clean(!$('tour').hidden)
+ else if(e.code==='Escape')clean(false)
+ else if(e.code==='KeyE'&&!$('drink').hidden)app.consume()
+ else if(e.code==='KeyW')hint()
+})
+for(const el of [canvas,$('stick'),$('jump'),$('fire')])el.addEventListener('pointerdown',()=>hint())
+document.addEventListener('visibilitychange',()=>{
+ if(!loaded||lost)return
+ if(document.hidden)app.pause()
+ else app.resume()
+})
+const report=text=>{$('status').textContent=text}
+function fallback(text){
+ $('boot').hidden=false;$('tour').hidden=true;$('restore').hidden=true
+ $('boot').classList.add('error')
+ report(text);$('retry').hidden=false
+}
+$('retry').onclick=()=>location.reload()
 canvas.addEventListener('webglcontextlost',e=>{
- e.preventDefault()
- graphicsLost=true
- document.exitPointerLock?.()
- dialog('lost','그래픽 연결 일시 중단','<p>화면이 복구되면 이어서 플레이할 수 있습니다. 복구되지 않으면 마지막 저장 지점에서 다시 시작하세요.</p>',[
-  ['다시 불러오기',()=>location.reload(),true]
- ])
+ e.preventDefault();lost=true
+ if(panel.open)close()
+ fallback('그래픽 연결이 끊어졌습니다. 복구를 기다리고 있어요.')
 })
 canvas.addEventListener('webglcontextrestored',()=>requestAnimationFrame(()=>{
- graphicsLost=false;mode='';overlay.hidden=true
- if(gate.hidden){
-  const state=app.state()
-  open(state.dead?'dead':state.ending>7?'end':'pause')
- }else if(!loading) $('gateNote').textContent='그래픽 연결 복구 완료'
+ if(!loaded){location.reload();return}
+ lost=false
+ $('boot').hidden=true
+ clean(false);app.resume()
 }))
-$('start').onclick=()=>enter(false);$('explore').onclick=()=>enter(true)
-document.addEventListener('keydown',e=>{
- if(e.repeat||loading||graphicsLost)return
- if(mode){
-  if(e.code==='Escape'||(e.code==='KeyM'&&mode==='map')){
-   if(['dead','end'].includes(mode))return
-   if(['settings','how','reset'].includes(mode))back();else hide()
-  }
- }else if(gate.hidden){
-  if(e.code==='Escape')open('pause')
-  if(e.code==='KeyM')open('map')
- }else if(e.code==='Enter'&&e.target===document.body)enter(false)
-})
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&!loading&&!mode&&!gate.hidden)open('pause')})
-window.addEventListener('blur',()=>{if(!loading)open('pause')})
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&!loading)open('pause')})
+async function start(){
+ labels()
+ const started=performance.now()
+ try{
+  const {create}=await import('./main.js')
+  app=create(canvas,prefs,climate,report)
+  $('total').textContent=app.stops.length
+  await app.prepare()
+  if(lost)return
+  app.render()
+  await new Promise(ok=>requestAnimationFrame(ok))
+  if(lost)return
+  loaded=true
+  $('boot').hidden=true;$('tour').hidden=false
+  if(!document.hidden)app.resume()
+  if(prefs.volume)document.addEventListener('pointerdown',()=>volume(prefs.volume),{once:true})
+  hint()
+  if(new URLSearchParams(location.search).has('measure'))window.pangyo={...app,boot:performance.now()-started}
+ }catch(e){
+  console.error(e)
+  fallback('거리를 불러올 수 없습니다. WebGL 2 지원 여부와 연결 상태를 확인해 주세요.')
+ }
+}
+start()

@@ -121,6 +121,7 @@ const atmosphere=common+`
  varying vec3 sight;
  uniform sampler2D skyMap;
  uniform vec2 wind;
+ uniform float daylight,overcast;
  vec2 panorama(vec2 p,float y){
   return vec2(.5+atan(p.y,p.x==0.?1.e-7:-p.x)/tau,4.*atan(y,max(length(p),1.e-7))/tau);
  }
@@ -155,18 +156,31 @@ const atmosphere=common+`
   vec3 col=transmit*sky+shade*ambient+silver*light;
   vec3 horizon=vec3(.36,.449,.548)+vec3(.84,.23,.064)*warm;
   col=mix(col,horizon,exp(-y*15.));
+  // Reuse the baked cloud structure for both the thin fair-weather veil
+  // and the deeper layer at dusk. No new volume bake on a slider change.
+  vec3 blue=mix(vec3(.103,.357,.94),vec3(.81,1.13,1.42),exp(-y*3.45));
+  blue+=vec3(1.18,1.10,.88)*(halo+3.*aureole);
+  vec3 cloudDay=vec3(.64,.78,.9)*ambient+vec3(1.55,1.62,1.68)*light;
+  vec3 sunset=sky+vec3(1.1,.285,.092)*pow(sun,5.)*exp(-3.1*y);
+  float spread=smoothstep(.04,.9,overcast);
+  vec3 bright=mix(sunset,blue,daylight);
+  vec3 layer=mix(col,blue*transmit+cloudDay,daylight);
+  col=mix(bright,layer,.1+.9*sqrt(spread));
+  col=mix(col,mix(vec3(.21,.30,.4),vec3(.74,.84,.91),daylight)*(.44+.53*near+ambient*.36),
+   smoothstep(.64,1.,overcast)*.64);
+  col=mix(col,mix(horizon,vec3(.85,1.13,1.38),daylight),exp(-y*15.));
   col=mix(vec3(.041,.064,.075),col,smoothstep(-.36,0.,d.y));
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
  }
 `
 
-export function createSky(scene,renderer){
+export function createSky(scene,renderer,{daylight,overcast}){
  let map,coarse=false
  const wind=new T.Vector2()
  const material=new T.ShaderMaterial({
   depthWrite:false,side:T.BackSide,
-  uniforms:{skyMap:{value:null},wind:{value:wind}},
+  uniforms:{daylight,overcast,skyMap:{value:null},wind:{value:wind}},
   vertexShader:`varying vec3 sight;
    void main(){
     // Center on each active view, including the mirror and all six probe faces.

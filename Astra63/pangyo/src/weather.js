@@ -10,7 +10,7 @@ import {section,waterLevel} from './waterway.js'
 
 export function atmosphere(scene,renderer,lights,hdr){
  const noiseMap={value:noiseTexture()},time={value:0}
- const sky=createSky(scene,renderer)
+ const sky=createSky(scene,renderer,lights.uniforms)
  skyline(scene,noiseMap)
  const mirror=new T.WebGLRenderTarget(1,1,{
   type:hdr?T.HalfFloatType:T.UnsignedByteType,
@@ -61,7 +61,7 @@ export function atmosphere(scene,renderer,lights,hdr){
    restore()
    renderer.setRenderTarget(target)
   }
-  report('유리와 젖은 노면에 비치는 빛을 준비하고 있습니다…')
+  report('유리와 거리의 반사를 준비하고 있어요')
   try{
    renderer.setRenderTarget(mirror)
    await renderer.compileAsync(scene,cam)
@@ -102,7 +102,7 @@ export function atmosphere(scene,renderer,lights,hdr){
   }
   lights.bindShadow()
   streets.visible=true
-  rain.mesh.visible=true
+  rain.update()
  }
- return {resize,render,prepare,lose,populate}
+ return {resize,render,prepare,lose,populate,relight(){lights.releaseProbe();ready=false},refresh(){frame=0;rain.update()}}
 }

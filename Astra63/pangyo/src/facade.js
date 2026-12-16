@@ -222,7 +222,7 @@ export function facadeMaterial(fog,lights){
    haze:{value:fog.color},density:{value:fog.density},
    casterDepth:{value:null},lightVP:{value:new T.Matrix4()},shadowStep:{value:0},
    keyDir:{value:new T.Vector3(-1,.32,.126).normalize()},
-   flash:{value:new T.Vector4(0,0,0,0)},beacon:{value:new T.Vector4(0,0,0,0)},...lights
+   daylight:{value:0},overcast:{value:0},wetness:{value:0},...lights
   },
   vertexShader:`
    attribute vec4 wall;
@@ -246,7 +246,7 @@ export function facadeMaterial(fog,lights){
    uniform samplerCube cityReflection;
    uniform sampler2D offices,distant,droplets;
    uniform vec3 haze;
-   uniform vec4 flash,beacon;
+   uniform float daylight,overcast,wetness;
    uniform float density;
    float hash(vec2 x){
     vec3 q=fract(vec3(x.xyx)*vec3(.1031,.1030,.0973));
@@ -280,17 +280,6 @@ export function facadeMaterial(fog,lights){
     return facing*(1.-.78*coverage*dot(occult,vec4(.25)));
    }
 
-   // Closest approach of the reflected ray to an emitter. Its apparent
-   // radius increases with roughness as the ray travels across the square.
-   float glint(vec3 r,vec3 source){
-    vec3 delta=source-p;
-    float z=dot(delta,r);
-    if(z<=0. || dot(delta,n)<=0.)return 0.;
-    vec3 sep=delta-r*z;
-    float d2=dot(delta,delta);
-    float core=exp2(-dot(sep,sep)/(.018+.00051*d2));
-    return (.33*core+.057/(1.+d2))/(1.+.017*d2);
-   }
 
    // Trace the transmitted ray through a virtual suite, then a shallower
    // furniture layer. This keeps perspective continuous across adjacent panes.
@@ -342,7 +331,8 @@ export function facadeMaterial(fog,lights){
     float tx=dot(sampleP,axis)+seed*229.;
     float sunset=max(dot(r,normalize(vec3(-1.,.1,.13))),0.);
     vec3 blue=mix(vec3(.30,.44,.56),vec3(.049,.11,.22),smoothstep(.0,.95,r.y));
-    blue+=vec3(1.63,.57,.20)*pow(sunset,13.);
+    blue+=vec3(1.63,.57,.20)*pow(sunset,13.)*(1.-overcast);
+    blue=mix(blue,mix(vec3(.86,1.20,1.64),vec3(.12,.4,.86),smoothstep(.02,.95,r.y)),daylight);
     vec2 pos=vec2(tx*.0039,abs(sampleP.y)*.015625);
     vec4 row=textureLod(distant,pos,clamp(log2(1.+d*.029/dotNV),.68,5.));
     vec3 result=mix(blue,row.rgb*(sampleP.y<0.?.34:.94),row.a);
@@ -417,12 +407,12 @@ export function facadeMaterial(fog,lights){
     vec3 r=reflect(ray,n);
     vec3 rain=texture2D(droplets,metres*.485+seed).rgb;
     vec2 warp=(f-.5)*(.016-.014*abs(2.*f-1.));
-    warp+=(rain.xy-vec2(.498))*.055*(1.-smoothstep(12.,55.,d));
+    warp+=wetness*(rain.xy-vec2(.498))*.055*(1.-smoothstep(12.,55.,d));
     r=normalize(r+tangent*(warp.x+.016*(pane-.5))+vec3(0.,warp.y+.009*(roll-.5),0.));
     vec3 reflection=environment(r,tangent,nv,seed,d);
     float fresnel=.255+.582*pow(1.-nv,3.23);
-    float solar=sunlight(d);
-    float rim=pow(max(0.,dot(r,keyDir)),10.);
+    float solar=sunlight(d)*(1.-.86*overcast);
+    float rim=pow(max(0.,dot(r,keyDir)),10.)*(1.-.85*overcast);
     vec3 sunRim=vec3(1.,.60,.27)*rim*smoothstep(-5.,31.,p.y);
     metal*=vec3(.71,.80,.93)+vec3(.76,.46,.19)*solar;
     metal+=sunRim*.116;
@@ -441,11 +431,8 @@ export function facadeMaterial(fog,lights){
      glass=mix(glass,vec3(.32,.42,.46),frost*(.29+.4*dots));
     }
     glass+=sunRim*.041+vec3(.029,.015,.006)*solar;
-    if(flash.w>0.&&d<13.)
-     glass+=vec3(.12,.84,1.39)*flash.w*glint(r,flash.xyz)*(1.-smoothstep(8.,13.,d));
-    if(beacon.w>0.&&d<54.)
-     glass+=vec3(.13,.008,.003)*beacon.w*glint(r,beacon.xyz)*(1.-smoothstep(36.,54.,d));
-    glass+=vec3(.041,.069,.091)*(rain.b*.26+max(0.,rain.y-.50));
+    glass*=1.+.52*daylight;
+    glass+=wetness*vec3(.041,.069,.091)*(rain.b*.26+max(0.,rain.y-.50));
     glass*=1.-.28*line(side.x,.057,aa.x)-.28*line(side.y,.121,aa.y);
     glass*=1.-.21*line(abs(f.y-.899),.055,aa.y);
     vec3 panel=metal*(.43+.22*pane+.22*nv);

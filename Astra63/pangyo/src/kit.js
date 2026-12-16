@@ -1,7 +1,6 @@
 import * as T from 'three'
-// Preserve the city seed independently of sky, droplets and texture resolution.
-let seed=3851966873
-export const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+import {rand} from './citySeed.js'
+export {rand}
 export const pick=a=>a[Math.floor(rand()*a.length)]
 export function canvas(w,h,draw){
  const el=document.createElement('canvas')

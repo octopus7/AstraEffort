@@ -343,6 +343,7 @@ export function film(renderer,camera,lights,hdr){
   }
  }
  function render(scene,brightness,time=0,rain=0){
+  air.uniforms.proj.value.set(camera.projectionMatrixInverse.elements[0],camera.projectionMatrixInverse.elements[5])
   let prev=aa.render(renderer,scene,draw)
   finish.uniforms.source.value=prev.texture
   if(!economy)draw(air,atmosphere)

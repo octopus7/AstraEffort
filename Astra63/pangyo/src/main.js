@@ -4,13 +4,15 @@ import {atmosphere} from './weather.js'
 import {cityLights} from './lighting.js'
 import {film} from './film.js'
 import {plaza} from './plaza.js'
-import {actors} from './actors.js'
-import {newGame,tick,goal,interact,travel} from './game.js'
-import {stops} from './streets.js'
-import {interfaceLayer} from './ui.js'
-import {audio} from './audio.js'
+import {pedestrians} from './actors.js'
+import {dispenser,tether} from './swing.js'
+import {newTour,tick,travel,drink,canDrink} from './tour.js'
+import {stops,vending} from './streets.js'
+import {interfaceLayer,pinPosition} from './ui.js'
+import {ambience} from './audio.js'
+import {controls} from './controls.js'
 
-export function create(canvas,prefs,ctx,open,save,lock){
+export function create(canvas,prefs,climate,report){
  const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
  const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
  const gpu=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'WebGL 2'
@@ -22,125 +24,128 @@ export function create(canvas,prefs,ctx,open,save,lock){
  const sky=atmosphere(scene,renderer,lights,hdr)
  const post=film(renderer,cam,lights,hdr)
  const district=blocks(scene,lights.uniforms)
+ dispenser(scene)
+ const silk=tether(scene)
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)')
  sky.populate(district)
- const animate=plaza(scene),cast=actors(scene,cam),ui=interfaceLayer(),sound=audio(ctx)
+ const animate=plaza(scene),people=pedestrians(scene),ui=interfaceLayer(),sound=ambience()
  lights.prepare()
- const hud=document.getElementById('hud'),saveMessage=document.getElementById('save')
- const held=new Set(),frames=[]
- let pressed=false
- let active=false,low=false,pointer=null,fire=false,s=newGame(),raf=0,last=0,saveTime=0,hideUI=false,quality=''
+ const frames=[],s=newTour()
+ const mobile=matchMedia('(pointer: coarse)').matches||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)
+ let preset,baseFov=65,stationYaw=stops[0][3],tilt=0
+ let active=false,low=false,raf=0,last=0,quality='',weather,blocked=false
+ const input=controls(canvas,document.getElementById('stick'),turn,()=>active&&!blocked,tap)
+ function consume(){
+  if(drink(s)){sound.fizz();ui.update(s,true)}
+ }
+ function tap(x,y){
+  if(!canDrink(s))return
+  const ray=new T.Raycaster()
+  ray.setFromCamera({x:2*x/canvas.clientWidth-1,y:1-2*y/canvas.clientHeight},cam)
+  const point=ray.ray.intersectBox(new T.Box3(
+   new T.Vector3(vending.x-.55,0,vending.z-.86),new T.Vector3(vending.x+.65,2.3,vending.z+.86)),new T.Vector3())
+  if(point)consume()
+ }
  function settings(){
-  const next=prefs.quality==='auto'?(!hdr||/SwiftShader|llvmpipe|Intel.*UHD/i.test(gpu)?'low':'high'):prefs.quality
+  const next=prefs.quality==='auto'?(mobile||!hdr||/SwiftShader|llvmpipe|Intel.*UHD/i.test(gpu)?'low':'high'):prefs.quality
   if(next!==quality){quality=next;low=quality==='low';resize()}
-  if(active)sound.volume(prefs.volume)
+  const nextWeather=climate(prefs)
+  if(!weather||Object.keys(nextWeather).some(k=>weather[k]!==nextWeather[k])){
+   if(weather&&preset!==prefs.sky)sky.relight()
+   preset=prefs.sky
+   weather=nextWeather
+   lights.climate(weather)
+   sky.refresh()
+   post.invalidate()
+  }
+  sound.adjust(active?prefs.volume:0,weather.rain)
  }
  function resize(){
-  if(!innerWidth||!innerHeight||gl.isContextLost())return
-  const ultra=quality==='ultra'
+  if(!canvas.clientWidth||!canvas.clientHeight||gl.isContextLost())return
+  const w=canvas.clientWidth,h=canvas.clientHeight,ultra=quality==='ultra'
   const maxWidth=low?1152:ultra?3200:1920
-  const pixels=low?850000:ultra?5760000:2073600
-  const ratio=Math.min(ultra?Math.max(1.25,devicePixelRatio):devicePixelRatio,low?.86:1.5,maxWidth/innerWidth,Math.sqrt(pixels/(innerWidth*innerHeight)))
-  renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight,false)
-  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
+  const pixels=low?(mobile?560000:850000):ultra?5760000:2073600
+  const ratio=Math.min(ultra?Math.max(1.25,devicePixelRatio):devicePixelRatio,low?(mobile?1.45:.86):1.5,maxWidth/w,Math.sqrt(pixels/(w*h)))
+  renderer.setPixelRatio(ratio);renderer.setSize(w,h,false)
+  cam.aspect=w/h;baseFov=65+Math.max(0,1-cam.aspect)*35
+  cam.fov=baseFov;cam.updateProjectionMatrix()
+  const yaw=stops[0][3]+Math.min(.27,Math.max(0,.96-cam.aspect)*.62)
+  if(s.x===stops[0][1]&&s.z===stops[0][2]&&s.yaw===stationYaw)s.yaw=yaw
+  stationYaw=yaw
   lights.resize(quality);sky.resize(canvas.width,canvas.height,quality);post.resize(canvas.width,canvas.height,quality)
+  post.invalidate()
  }
- settings();window.addEventListener('resize',resize)
+ settings()
+ new ResizeObserver(resize).observe(canvas)
  canvas.addEventListener('webglcontextlost',()=>{
-  pause()
-  sky.lose();lights.lose();post.lose()
+  pause();sky.lose();lights.lose();post.lose()
  })
  canvas.addEventListener('webglcontextrestored',resize)
- async function prepare(report){
-  cam.position.set(s.x,1.68,s.z);cam.rotation.set(s.pitch,s.yaw,0,'YXZ')
+ function syncCamera(){
+  cam.position.set(s.x,1.68+s.level,s.z);cam.rotation.set(s.pitch,s.yaw,0,'YXZ')
   cam.updateMatrixWorld()
-  animate(s,low);cast(s,0,[]);lights.update(cam,s)
-  cam.visible=false
-  try{await sky.prepare(cam,low,report)}finally{cam.visible=true}
+ }
+ async function prepare(){
+  syncCamera()
+  animate(s,low);people(s,0);lights.update(cam,s)
+  await sky.prepare(cam,low,report)
  }
  function render(dt=0){
   if(gl.isContextLost())return
   renderer.info.reset()
-  const k=Math.min(1,s.speed/4)
-  cam.position.set(s.x,1.68+s.level+s.y+.027*Math.cos(s.stride*2)*k+Math.sin(s.time*2)*.008,s.z)
-  cam.rotation.set(s.pitch+s.flash*.069,s.yaw,Math.sin(s.stride)*.01*k+s.damage*Math.sin(s.time*50)*.04,'YXZ')
+  const k=s.grounded?Math.min(1,s.speed/4):0
+  const boost=reduce.matches?0:s.boost
+  const fov=baseFov+9*boost
+  if(Math.abs(fov-cam.fov)>.04){cam.fov=fov;cam.updateProjectionMatrix()}
+  const height=T.MathUtils.clamp((s.level-4)/48,0,1)
+  const look=s.climbing?1.11:height*(-.32+Math.min(0,s.vy*.005))
+  tilt+=(look-tilt)*(1-Math.exp(-dt*5))
+  if(s.grounded&&s.level<5&&Math.abs(tilt)<.001)tilt=0
+  cam.position.set(s.x,1.68+s.level+.016*Math.cos(s.stride*2)*k,s.z)
+  cam.rotation.set(T.MathUtils.clamp(s.pitch+tilt,-1.49,1.49),s.yaw,0,'YXZ')
   cam.updateMatrixWorld()
-  for(const e of s.fx)if(e.kind==='sound')sound.play(e.id)
-  saveMessage.hidden=s.time>=saveTime
-  animate(s,low);cast(s,dt,s.fx);s.fx.length=0
-  // Reflect only the world, never the first-person hands.
+  if(s.launch){sound.shoot();s.launch=false}
+  sound.breeze(s.boost)
+  if(s.step){sound.step();s.step=false}
+  animate(s,low);people(s,dt)
   lights.update(cam,s)
-  cam.visible=false
   district.update(s.time,cam.position)
+  silk(null,cam)
   sky.render(cam,s.time,low)
-  cam.visible=true
-  post.render(scene,prefs.exposure,s.time,prefs.rain)
-  if(!hideUI)ui.hud(s,cam)
+  silk(s,cam)
+  post.render(scene,prefs.exposure,s.time,prefs.rain*.76)
+  ui.update(s)
  }
- function clear(){
-  held.clear();fire=pressed=false;pointer=null
- }
- const key=k=>held.has(k)?1:0
  function loop(now){
   if(!active)return
   const ms=now-last;last=now
   if(ms>0&&ms<5000){frames.push(ms);if(frames.length>900)frames.shift()}
   const dt=Math.max(.001,Math.min(.12,ms*.001))
-  const input={f:key('KeyW')-key('KeyS'),r:key('KeyD')-key('KeyA'),fire:pressed||fire||key('KeyF'),run:key('ShiftLeft')||key('ShiftRight'),jump:key('Space')}
-  pressed=false
-  turn((key('ArrowRight')-key('ArrowLeft'))*dt*1.87,(key('ArrowDown')-key('ArrowUp'))*dt*1.28)
+  const intent=input.read(dt)
   const steps=Math.ceil(dt*60)
-  for(let i=0;i<steps;i++)tick(s,dt/steps,input)
+  if(!blocked)for(let i=0;i<steps;i++)tick(s,dt/steps,intent)
+  else s.time+=dt
   render(dt)
-  if(s.dead)return open('dead')
-  if(s.ending>7)return open('end')
   raf=requestAnimationFrame(loop)
  }
  function turn(dx,dy){
-  s.yaw-=dx;s.pitch=Math.max(-1.28,Math.min(1.34,s.pitch-dy))
+  s.yaw-=dx*prefs.sensitivity/100
+  s.pitch=Math.max(-1.28,Math.min(1.44,s.pitch-dy*prefs.sensitivity/100))
  }
- window.addEventListener('keydown',e=>{
-  if(!active||e.ctrlKey||e.metaKey||e.altKey)return
-  held.add(e.code)
-  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
-  if(e.repeat)return
-  if(e.code==='KeyF')pressed=true
-  if(e.code==='KeyE'){
-   const previous=s.stage
-   interact(s)
-   // Persist before the next animation frame so an immediate reload is safe.
-   if(s.stage!==previous){
-    saveMessage.textContent=save(s.stage)?'◇   체크포인트 저장됨':'저장할 수 없습니다'
-    saveTime=s.time+2.6
-    if(s.stage===5)sound.play('bus')
-   }
-  }
-  if(e.code==='KeyV'){hideUI=!hideUI;hud.hidden=hideUI}
- })
- window.addEventListener('keyup',e=>held.delete(e.code))
- document.addEventListener('mousedown',e=>{
-  if(!active||e.target!==canvas&&document.pointerLockElement!==canvas)return
-  pointer=[e.clientX,e.clientY];if(e.button===0)fire=pressed=true
-  if(!document.pointerLockElement)lock()
- })
- document.addEventListener('mousemove',e=>{
-  if(!active)return
-  const locked=document.pointerLockElement===canvas
-  if(!pointer&&!locked)return
-  const dx=locked?e.movementX:e.clientX-pointer[0],dy=locked?e.movementY:e.clientY-pointer[1]
-  if(pointer)pointer=[e.clientX,e.clientY]
-  turn(dx*.000022*prefs.sensitivity,dy*.000022*prefs.sensitivity)
- })
- document.addEventListener('mouseup',()=>{pointer=null;fire=false})
- document.addEventListener('contextmenu',e=>{if(active)e.preventDefault()})
- function pause(){active=false;clear();cancelAnimationFrame(raf);sound.volume(0)}
+ function pause(){active=false;input.clear();cancelAnimationFrame(raf);sound.adjust(0,0)}
  function resume(){
   if(active||gl.isContextLost())return
-  active=true;last=performance.now();clear();sound.volume(prefs.volume);hud.hidden=hideUI;raf=requestAnimationFrame(loop)
+  active=true;last=performance.now();input.clear();settings();raf=requestAnimationFrame(loop)
  }
- function reset(stage=0,explore=false){
-  post.invalidate();s=newGame(stage,explore);saveTime=0;frames.length=0;hideUI=false
+ function visit(i){
+  input.clear();travel(s,i);tilt=0
+  if(i===0)s.yaw=stationYaw
+  syncCamera();post.invalidate();ui.update(s,true)
  }
- return {reset,resume,pause,stop:pause,render,prepare,settings,state:()=>s,frames,stops,
-  objective:()=>goal(s)?.text||'임무 완료',paintMap:c=>ui.paint(c,s),travel:i=>{post.invalidate();travel(s,i)},
-  stats:()=>({gpu,quality,hdr,width:canvas.width,height:canvas.height,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles})}
+ return {resume,pause,render,prepare,settings,state:()=>s,frames,stops,
+  consume,
+  enableSound:sound.enable,block(value){blocked=value;input.clear()},
+  pinPosition,paintMap:c=>ui.paint(c,s),travel:visit,
+  stats:()=>({gpu,quality,hdr,width:canvas.width,height:canvas.height,weather,
+   calls:renderer.info.render.calls,triangles:renderer.info.render.triangles})}
 }

@@ -69,21 +69,21 @@ function streetFurniture(scene,{block,strip,post}){
  }
 }
 
-function display(active){
+function display(){
  return canvas(768,448,(c,w,h)=>{
-  const ink=active?'#51f1c9':'#ff8446'
+  const ink='#51f1c9'
   c.fillStyle='#09131a';c.fillRect(0,0,w,h)
   c.fillStyle='#273d47';c.fillRect(0,0,w,65)
   c.font='bold 31px "Malgun Gothic"';c.fillStyle='#c1d6df'
   c.fillText('성남시   /   버스 운행 정보',29,43)
-  c.fillText('18:47',631,43)
+  c.fillText('BUS',631,43)
   c.textAlign='center';c.fillStyle=ink
-  c.font='900 119px "Malgun Gothic",sans-serif';c.fillText(active?'대피 승차':'운행 중단',384,222)
-  c.font='bold 25px Arial';c.fillText(active?'B O A R D I N G':'O F F L I N E',384,273)
+  c.font='900 119px "Malgun Gothic",sans-serif';c.fillText('판교역 북편',384,222)
+  c.font='bold 25px Arial';c.fillText('P A N G Y O   S T A T I O N',384,273)
   c.fillStyle='#223a44';c.fillRect(22,324,724,2)
   c.fillStyle='#c6d4d8';c.font='bold 45px "Malgun Gothic"'
   c.fillText('751',93,402);c.fillText('판교역 북편',308,402)
-  c.fillStyle=ink;c.fillText(active?'승차 가능':'대기 중',602,402)
+  c.fillStyle=ink;c.fillText('승차 위치',602,402)
   c.fillStyle='#01081229'
   for(let i=70;i<h;i+=4)c.fillRect(0,i,w,1)
  })
@@ -101,8 +101,7 @@ function information(scene,{block,strip,post}){
   block(edge,3+sign*.756,1.392,-16.568,.048,2.76,.036)
   strip(0xc4efff,3+sign*.335,1.155,-16.536,.33,.017,.03)
  }
- const off=display(false),on=display(true)
- const board=panel(scene,off,3,1.98,-16.523,1.448,.843)
+ panel(scene,display(),3,1.98,-16.523,1.448,.843)
  lettering(scene,3,2.66,-16.539,1.42,.264,0,'판교역  |  성남시','#1c456c','#ffffee')
  const z=coachStop.z+3.6,x=coachStop.x+7
  post(steel,x,1.977,z,.136,3.955,.136)
@@ -119,7 +118,6 @@ function information(scene,{block,strip,post}){
    strip(0x88aec6,x+sign*.095,2.08-i*.137,z,.008,.086,.326)
   }
  }
- return s=>{board.material.map=s.stage>=2?on:off}
 }
 
 export function plaza(scene){
@@ -129,7 +127,7 @@ export function plaza(scene){
  const wind=stationTrees(scene,kit)
  streetFurniture(scene,kit)
  parkedCars(scene,kit)
- const signs=information(scene,kit)
+ information(scene,kit)
  kit.finish()
  const coach=bus(scene)
  const headlamps=[-1,1].map(sign=>glow(coach,5.9,.947,sign*.876,0xffd696,2.4,.94))
@@ -140,6 +138,5 @@ export function plaza(scene){
   coach.userData.animate(s.bus,s.time)
   const dx=s.x-s.bus-5.82,angle=Math.max(0,dx/Math.hypot(dx,s.z-coachStop.z,1.2))
   for(const lamp of headlamps)lamp.material.opacity=.24+1.15*angle**3
-  signs(s)
  }
 }

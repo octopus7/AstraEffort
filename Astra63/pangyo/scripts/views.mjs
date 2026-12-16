@@ -1,7 +1,6 @@
-import {openGame} from './browser.mjs'
-await openGame(async(p,ready,shot)=>{
- await shot('gate')
- await p.click('#start');await ready()
+import {openTour} from './browser.mjs'
+await openTour(async(p,ready,shot)=>{
+ await ready()
  await shot('first')
  console.log(await p.evaluate(()=>({boot:pangyo.boot,stats:pangyo.stats(),lock:!!document.pointerLockElement,frames:pangyo.frames.slice(-10)})))
  await p.keyboard.press('m');await shot('map');await p.keyboard.press('m')

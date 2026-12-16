@@ -1,6 +1,6 @@
 // The same camera poses, clock and weather seed on every build.
 import fs from 'node:fs'
-import {openGame} from './browser.mjs'
+import {openTour} from './browser.mjs'
 import {barrier,walkingLevel} from '../src/streets.js'
 const cameras={
  station:[66,13,1.61,.025], ring:[36,-14,1.88,.086],
@@ -25,11 +25,12 @@ const [label='current',quality='high',...select]=process.argv.slice(2)
 if(!/^[a-z0-9_-]+$/i.test(label))throw Error('Invalid capture folder')
 const dir='.cache/lighting/'+label
 fs.mkdirSync(dir,{recursive:true})
-await openGame(async(p,ready)=>{
- await p.evaluate(q=>localStorage.setItem('pangyo.bus.1.prefs',JSON.stringify({volume:0,quality:q})),quality)
+await openTour(async(p,ready)=>{
+ await p.evaluate(q=>localStorage.setItem('pangyo.tour.1',JSON.stringify({volume:0,quality:q})),quality)
  await p.reload()
- await p.click('#start');await ready()
+ await ready()
  await p.keyboard.press('v')
+ await p.addStyleTag({content:'#restore{display:none!important}'})
  await p.evaluate(()=>pangyo.pause())
  const shots={}
  for(const key of select.length?select:Object.keys(cameras)){
@@ -37,7 +38,7 @@ await openGame(async(p,ready)=>{
   const [x,z]=cameras[key]
   if(barrier(x,z))throw Error('Inaccessible camera '+key)
   shots[key]=await p.evaluate(async([x,z,yaw,pitch,level])=>{
-   pangyo.reset(0)
+   pangyo.travel(0)
    const state=pangyo.state()
    Object.assign(state,{x,z,yaw,pitch,level,speed:0,stride:0,time:8.45})
    for(let frame=0;frame<10;frame++){

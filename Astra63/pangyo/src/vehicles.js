@@ -217,8 +217,8 @@ function livery(){
     label(i?'E X I T':'E N T R A N C E',145,82,22,'#bbe7ec',222,'Arial')
    })
   }
-  area('evac',0,422,456,88,'#ffe6ab',()=>{
-   label('대 피 버 스',228,46,68,'#20383e',395)
+  area('localBus',0,422,456,88,'#ffe6ab',()=>{
+   label('판 교 역',228,46,68,'#20383e',395)
   })
   area('notice',464,422,552,88,'#162a39',()=>{
    label('P A N G Y O    •    7 5 1',276,48,42,'#f7ecce',480,'Arial')
@@ -444,7 +444,7 @@ function coachEnds(f,sign){
  for(let i=0;i<9;i++)paint.end(0x507895,-5.795,.662+i*.055,0,1.382,.027)
  label.end(light(0xffffff,2.45),-5.8,2.187,0,1.632,.276,rects.led)
  label.end(0xfce9d6,-5.814,.496,0,.542,.151,rects.plate)
- label.end(0xffffff,-5.799,1.847,0,.924,.176,rects.evac)
+ label.end(0xffffff,-5.799,1.847,0,.924,.176,rects.localBus)
  for(const side of sides){
   const z=side*.876
   const round=(x,y,z,radius,tint,intensity=1)=>{
@@ -556,7 +556,7 @@ function coachCabin(f,sign){
  passengers(cabin,4.55,-.611,0x36434c,true)
  trim.shell(seal,[.226,.255].map(r=>ellipse(16,(u,v)=>[4.95+r*u*.694,1.553+r*u*.71,-.61+r*v])))
  trim.box(seal,5.39,1.69,.693,.045,.241,.811)
- sign.surface.end(light(0xe6e3d2,1.05),5.419,1.695,.694,.775,.141,sign.rects.evac)
+ sign.surface.end(light(0xe6e3d2,1.05),5.419,1.695,.694,.775,.141,sign.rects.localBus)
  trim.box(seal,5.034,2.366,-.081,.112,.146,.339)
  trim.box(seal,5.034,2.51,-.081,.038,.26,.042)
  lights.end(0x6b6651,5.097,2.364,-.081,.306,.117)

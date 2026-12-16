@@ -1,10 +1,10 @@
 // Exercise the production renderer through the settings UI, including a GPU reset.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {openGame} from './browser.mjs'
+import {openTour} from './browser.mjs'
 
 const records=[]
-await openGame(async(p,ready,shot)=>{
+await openTour(async(p,ready,shot)=>{
  const warnings=[]
  p.on('console',m=>{
   if(m.type()==='warning'&&/WebGL|shader|GL_INVALID|framebuffer/i.test(m.text()))warnings.push(m.text())
@@ -37,14 +37,13 @@ await openGame(async(p,ready,shot)=>{
   return result
  }
  const change=async(mode,exposure)=>{
-  await p.keyboard.press('Escape')
   await button('설정')
   await p.selectOption('#quality',mode)
   await p.locator('#exposure').fill(String(exposure))
-  await button('돌아가기');await button('계속하기')
+  await p.click('#close')
   return sample(mode+'-'+exposure)
  }
- await p.click('#explore');await ready()
+ await ready()
  const initial=await sample('auto')
  const low=await change('low',100)
  assert.equal(low.quality,'low')
@@ -56,11 +55,11 @@ await openGame(async(p,ready,shot)=>{
  assert.equal(ultra.quality,'ultra')
  assert(low.width<high.width&&high.width<ultra.width)
  await shot('cinematic')
- await p.keyboard.press('Escape')
- await button('설정')
+ await p.click('#weather')
+ await p.click('[data-sky=clear]')
  await p.locator('#rain').fill('0')
  assert.equal(await p.textContent('#rainValue'),'0%')
- await button('돌아가기');await button('계속하기')
+ await p.click('#close')
  await sample('clear-lens')
  await p.setViewportSize({width:1001,height:777})
  await p.waitForFunction(()=>pangyo.stats().width===1251)
@@ -70,18 +69,18 @@ await openGame(async(p,ready,shot)=>{
  await p.waitForFunction(()=>pangyo.state().time>8.51)
  const previous=await p.evaluate(()=>{
   window.resetGPU=document.getElementById('world').getContext('webgl2').getExtension('WEBGL_lose_context')
-  const {x,z,stage}=pangyo.state()
+  const {x,z,index}=pangyo.state()
   window.resetGPU.loseContext()
-  return [x,z,stage]
+  return [x,z,index]
  })
- await p.getByRole('heading',{name:'그래픽 연결 일시 중단'}).waitFor()
+ await p.locator('#retry').waitFor()
  const t=await p.evaluate(()=>pangyo.state().time)
  await p.waitForTimeout(180)
  assert.equal(await p.evaluate(()=>pangyo.state().time),t)
  await p.evaluate(()=>window.resetGPU.restoreContext())
- await button('계속하기')
+ await p.locator('#tour').waitFor()
  await p.waitForFunction(t=>pangyo.state().time>t+.08,t)
- assert.deepEqual(await p.evaluate(()=>{const {x,z,stage}=pangyo.state();return [x,z,stage]}),previous)
+ assert.deepEqual(await p.evaluate(()=>{const {x,z,index}=pangyo.state();return [x,z,index]}),previous)
  const resumed=await sample('restored')
  assert.equal(resumed.quality,'ultra')
  await shot('graphics-restored')
@@ -89,9 +88,10 @@ await openGame(async(p,ready,shot)=>{
  await p.click('#settings')
  assert.equal(await p.inputValue('#quality'),'ultra')
  assert.equal(await p.inputValue('#exposure'),'100')
+ await p.click('#close');await p.click('#weather')
  assert.equal(await p.inputValue('#rain'),'0')
- await button('돌아가기')
- await p.evaluate(()=>localStorage.removeItem('pangyo.bus.1.prefs'))
+ await p.click('#close')
+ await p.evaluate(()=>localStorage.removeItem('pangyo.tour.1'))
  // Simulate a WebGL 2 implementation with no renderable floating-point buffers.
  await p.addInitScript(()=>{
   const ext=WebGL2RenderingContext.prototype.getExtension
@@ -99,7 +99,7 @@ await openGame(async(p,ready,shot)=>{
    return /color_buffer_.*float/i.test(name)?null:ext.call(this,name)
   }
  })
- await p.reload();await p.click('#explore');await ready()
+ await p.reload();await ready()
  const fallback=await sample('ldr')
  assert.equal(fallback.hdr,false)
  assert.equal(fallback.quality,'low')
