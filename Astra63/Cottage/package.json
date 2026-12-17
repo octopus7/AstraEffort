@@ -1,0 +1,13 @@
+{
+  "name": "cottage-procedural-comparison",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node preview.mjs all",
+    "verify": "node verify.mjs",
+    "report": "node report.mjs"
+  },
+  "dependencies": { "three": "0.180.0" },
+  "devDependencies": { "esbuild": "0.25.10", "playwright-core": "1.56.1" }
+}

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Astra 6.3 — 3D Modeling Benchmark</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="mark.svg">
+<script src="dist/gallery.js" defer></script>
+</head>
+<body>
+<header><div class="wrap mast">
+  <div class="brand"><img src="mark.svg" alt="" width="51" height="51"><h1>Astra 6.3</h1><span data-text="subtitle">3D Modeling Benchmark</span></div>
+  <nav id="languages" data-aria="language" aria-label="Language">
+    <a href="#en" lang="en" hreflang="en" aria-current="page">English</a>
+    <a href="#ko" lang="ko" hreflang="ko">한국어</a>
+    <a href="#ja" lang="ja" hreflang="ja">日本語</a>
+  </nav>
+  <div class="actions">
+    <button id="guide" class="quiet" data-icon="info"><span data-text="guide">Metrics</span></button>
+    <button id="reference" data-icon="image"><span data-text="reference">Reference</span></button>
+  </div>
+</div></header>
+<main class="wrap">
+  <div class="toolbar">
+    <div class="initial" id="initial"><strong></strong><span>6</span></div>
+    <button id="loadMore" aria-live="polite" hidden></button>
+    <nav data-aria="method" id="filters" hidden></nav>
+    <div class="actions"><button id="reset" class="quiet" data-icon="reset" data-aria="reset"></button><button id="spin" class="spin"></button></div>
+  </div>
+  <div id="gallery" data-aria="gallery"><p id="loading" data-text="loading">Loading 3D viewer…</p></div>
+  <footer><span>Cottage &nbsp; / &nbsp; GPT-6.3 Astra</span><a href="REPORT.md" data-text="report">Benchmark report (Korean) ↗</a></footer>
+</main>
+<dialog id="detail" data-aria="detail">
+ <div class="expanded">
+  <div class="orbit"><canvas id="big" tabindex="0" data-aria="orbit"></canvas>
+   <div class="floatControls">
+    <button id="motion" title="Auto-rotate"></button>
+    <button id="home" data-icon="reset" data-aria="home"></button>
+    <button id="smaller" data-icon="minus" data-aria="smaller"></button>
+    <button id="larger" data-icon="plus" data-aria="larger"></button>
+   </div><span id="progress" role="status"></span>
+  </div>
+  <aside><div id="facts"></div>
+    <div class="step"><button id="prev" data-aria="prev" data-icon="left"></button><span id="position"></span><button id="next" data-aria="next" data-icon="right"></button></div>
+  </aside>
+  <button class="close" data-aria="close" data-icon="close" autofocus></button>
+ </div>
+</dialog>
+<dialog id="image" data-aria="image"><img alt=""><button class="close" data-icon="close" data-aria="close" autofocus></button></dialog>
+<dialog id="help" data-aria="guide">
+ <button class="close" data-icon="close" data-aria="close" autofocus></button>
+ <h2 data-text="guide">Metrics</h2>
+ <div id="legend"></div>
+ <p></p><p></p><p></p>
+</dialog>
+<noscript>This viewer requires JavaScript and WebGL 2.</noscript>
+</body>
+</html>
