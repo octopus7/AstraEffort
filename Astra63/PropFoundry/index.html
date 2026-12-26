@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PropFoundry · 소품 도감</title><link rel="icon" href="/crest.svg"><link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module" src="/app.js"></script></head><body>
+<header>
+ <div class="row wrap"><img src="crest.svg" width="42" alt=""><div><h1>PropFoundry</h1><div class="subtitle">3D 소품 도감</div></div>
+ <div class="meter"><div><span>평가 진행률</span><strong id="score">0 / 1,408</strong></div><progress max="1408" value="0"></progress></div>
+ <a class="export" href="/api/ratings" download title="별점 JSON 저장"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v12m-5-5 5 5 5-5M4 14v6h16v-6"/></svg><span>평가 내보내기</span></a>
+ </div>
+</header>
+<main class="wrap">
+ <div class="tools"><div class="tabs" aria-label="상태">
+   <button data-filter="all" class="on">전체 <i></i></button>
+   <button data-filter="unrated">미평가 <i></i></button>
+   <button data-filter="rated">평가 완료 <i></i></button>
+   <button data-filter="busy">진행 중 <i></i></button>
+   <button data-filter="glb">GLB <i></i></button>
+ </div>
+ <div class="finder"><label><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></svg>
+ <input type="search" aria-label="소품 검색" placeholder="소품 검색"></label>
+ <select id="order" aria-label="정렬"><option value="featured">추천순</option><option value="id">번호순</option><option value="high">별점 높은 순</option><option value="low">별점 낮은 순</option><option value="recent">최근 완성순</option></select></div></div>
+ <div class="row filters"><nav aria-label="분류"></nav><div id="count"></div></div>
+ <section id="grid" aria-label="소품 목록"></section>
+ <p id="empty" hidden>해당하는 소품이 없습니다.</p>
+</main>
+<dialog aria-labelledby="title">
+ <div class="row top"><span id="num"></span><h2 id="title"></h2><button class="close" aria-label="닫기">✕</button></div>
+ <div class="viewer"><div id="canvas"></div><span class="status" id="loading"></span>
+ <button id="prev" aria-label="이전 소품">‹</button><button id="next" aria-label="다음 소품">›</button>
+ <div class="dock"><button id="home">시점 초기화</button><button id="toggle" hidden>GLB 보기</button><a id="download" hidden>GLB ↓</a></div></div>
+ <div class="meta row"><div id="details"></div><div id="actions"></div></div><div id="jobinfo"></div>
+</dialog>
+<div id="note" role="status" hidden></div>
+</body></html>
