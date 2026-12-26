@@ -1,0 +1,22 @@
+.visitor-tools,.uv-bar,.uv-bar label{display:flex;gap:8px;align-items:center}
+.visitor-tools{order:2;margin-left:auto}
+.visitor-tools button,.uv-bar button{padding:8px 13px;border-radius:7px;border:1px solid #455166;background:#242e3e;font-weight:600;font-size:13px}
+#export-glb{background:var(--gold);color:#211c11;border-color:var(--gold)}
+.visitor-tools button:hover,.uv-bar button:hover{filter:brightness(1.2)}
+.visitor-tools button:disabled,.uv-bar button:disabled{opacity:.5}
+#uv-panel{position:absolute;inset:0;background:#111823;display:grid;grid-template-rows:minmax(0,1fr) auto}
+.uv-scroll{overflow:auto;display:flex;overscroll-behavior:contain}
+.uv-scroll canvas{margin:auto;flex:none;background:repeating-conic-gradient(#253042 0% 25%,#18212e 0% 50%) 0/24px 24px}
+.uv-bar{padding:7px 12px;background:#141c28;font-size:12px;color:#c6d4e2}
+.uv-bar input{accent-color:var(--gold);width:16px;height:16px;cursor:pointer}
+.uv-bar label{white-space:nowrap}
+.uv-scroll.zoomed{cursor:grab}
+.uv-scroll.zoomed:active{cursor:grabbing}
+.uv-scroll canvas{touch-action:pan-x pan-y;user-select:none}
+.uv-bar output{margin:auto}
+.uv-bar button{padding:3px 10px;font-size:17px}
+.uv-open .dock,.uv-open + .meta small{display:none}
+.uv-open #canvas{visibility:hidden}
+.uv-open #loading{z-index:1}
+.viewer #loading:not(:empty){background:#11182390}
+@media(max-width:630px){.uv-bar{padding:6px;gap:4px;font-size:11px}.uv-bar label{gap:3px}.visitor-tools{order:0;margin:0}.meta{gap:8px}.meta small{font-size:11px}}

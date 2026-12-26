@@ -59,8 +59,11 @@ let html=read('index.html','utf8').replace(/<script type="importmap">.+?<\/scrip
  .replace(/<button id="toggle"[\s\S]*?<\/a>/,'')
  .replace('<div id="actions"></div>','<small>드래그로 회전 · 휠로 확대 · 방향키로 이전 / 다음</small>')
  .replace('3D 소품 도감','3D 소품 도감 · '+size.toLocaleString('ko-KR'));
+const worker=await build({entryPoints:['web-export/worker.js'],bundle:true,format:'esm',minify:true,write:false,target:'es2022'});
+files['uv-worker.js']=worker.outputFiles[0].contents;
 files['index.html']=Buffer.from(html);
 files['style.css']=Buffer.from(read('style.css','utf8')+'\n.caption{margin-bottom:16px}article{cursor:pointer}header .finder{order:0;width:auto;margin-top:0;min-width:0}header .finder input{width:min(30vw,190px)}header h1{white-space:nowrap}@media(max-width:500px){header .finder label{padding:0 8px} header .finder input{width:20vw}}');
+files['style.css']=Buffer.concat([files['style.css'],read('visitor.css')]);
 files['crest.svg']=read('crest.svg');
 files['three-license.txt']=read('node_modules/three/LICENSE');
 files['_headers']=Buffer.from('/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n');

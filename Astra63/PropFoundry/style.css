@@ -98,6 +98,24 @@ h2{font-size:20px}
 .themes label{color:#bfc8d5;font-size:13px;gap:6px;white-space:nowrap}
 .themes input{accent-color:var(--gold);width:16px;height:16px;cursor:pointer}
 .themes select{margin-left:auto}
+#language{margin-left:0;padding:0 8px}
+.themes>div{max-width:100%;overflow:auto;scrollbar-width:thin}
+.themes select{max-width:100%}
+html:not([lang=ko]) .subtitle{letter-spacing:1px}
+html:not([lang=ko]) .caption{align-items:start;flex-direction:column}
+.caption h3,.top h2{overflow-wrap:anywhere}
+.top h2{flex:1;min-width:0}
+article{display:flex;flex-direction:column}
+article .actions{margin-top:auto;padding-top:10px}
+@media(max-width:700px){
+ .themes #source{flex:1;min-width:100px}
+ .themes label:not([hidden]){width:100%}
+ .themes button{flex-shrink:0}
+ .meter span{display:none}
+ .meter strong{margin-left:auto}
+ .finder select{max-width:46%}
+ .dock{flex-wrap:wrap;justify-content:end}
+}
 .theme{position:absolute;bottom:9px;right:10px;font-size:11px;letter-spacing:.2px;padding:3px 7px;z-index:1;border-radius:5px;opacity:.94}
 .id{font:12px/1.2 Consolas,monospace}
 nav button:disabled{opacity:.42}

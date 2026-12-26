@@ -5,9 +5,25 @@ import {createHash} from 'node:crypto';
 import {unzipSync} from 'three/addons/libs/fflate.module.js';
 const get=path=>JSON.parse(fs.readFileSync(path));
 import {catalog as all,relativeDir,findAsset} from '../paths.mjs';
+import {names} from '../lang/catalog.js';
+import categories from '../lang/categories.js';
+import {detect} from '../lang/text.js';
 const release=get('Archive/PropFoundry-1152.json');
 const archive='Archive/PropFoundry-1152-Cloudflare.zip';
 const archiveOnly={skip:fs.existsSync(archive)?false:'Local release ZIP is not included in Git'};
+
+test('English and Japanese translations cover all prop names and categories',()=>{
+ assert.equal(detect(['fr','ja-JP','ko-KR']),'ja');
+ assert.equal(detect(['ko-KR','en']),'ko');
+ assert.equal(detect(['es-MX']),'en');
+ assert.deepEqual(Object.keys(names).sort(),all.map(p=>p.code).sort());
+ for(const p of all){
+  for(const pair of [names[p.code],categories[p.category],categories[p.detail]]){
+   assert.equal(pair?.length,2,p.code);
+   assert(pair.every(v=>v.trim()&&!/[가-힣<>"]/.test(v)),p.code);
+  }
+ }
+});
 
 test('unique identities and stable locations across both original projects',()=>{
  for(const key of ['id','code'])assert.equal(new Set(all.map(x=>x[key])).size,all.length);

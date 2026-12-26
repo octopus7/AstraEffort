@@ -1,3 +1,5 @@
+import {localize} from './lang/catalog.js';
+import {t,count,stars} from './lang/text.js';
 import {controls,label,description,featuredOrder} from './filters.js';
 import {thumbnails} from './stage.js';
 const $=s=>document.querySelector(s),grid=$('#grid'),dialog=$('dialog'),nav=$('nav'),search=$('input');
@@ -14,15 +16,15 @@ async function update(path,id,rating){
  try{
   const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,rating})});
   const body=await r.json();if(!r.ok)throw Error(body);
-  await refresh();if(path==='convert')note('GLB 작업 대기열에 추가했습니다.');
- }catch(e){note(e.message)}
+  await refresh();if(path==='convert')note(t('GLB 작업 대기열에 추가했습니다.'));
+ }catch(e){note(t(e.message))}
 }
 function actions(p){
  const disabled=p.version?'':' disabled';
- let html='<div class="stars" aria-label="'+p.name+' 별점">';
- for(let i=1;i<=5;i++)html+='<button data-rate="'+i+'" class="'+(i<=p.rating?'lit':'')+'" aria-label="'+i+'점" aria-pressed="'+(i===p.rating)+'" title="'+(i===p.rating?'별점 지우기':i+'점')+'"'+disabled+'><svg viewBox="0 0 24 24"><path d="m12 2 3 6.2 6.9 1-5 4.8 1.2 6.9-6.1-3.3-6.1 3.3L7 14 2 9.2l6.9-1Z"/></svg></button>';
+ let html='<div class="stars" aria-label="'+p.name+' · '+t('별점')+'">';
+ for(let i=1;i<=5;i++)html+='<button data-rate="'+i+'" class="'+(i<=p.rating?'lit':'')+'" aria-label="'+stars(i)+'" aria-pressed="'+(i===p.rating)+'" title="'+(i===p.rating?t('별점 지우기'):stars(i))+'"'+disabled+'><svg viewBox="0 0 24 24"><path d="m12 2 3 6.2 6.9 1-5 4.8 1.2 6.9-6.1-3.3-6.1 3.3L7 14 2 9.2l6.9-1Z"/></svg></button>';
  const ready=p.job?.stage==='done';
- return html+'</div><button data-convert title="'+(ready?'GLB 다운로드':'이미지 생성 · UV 배치 · GLB 변환')+'" class="convert"'+(pending(p)?' disabled':'')+'>GLB '+(ready?'↓':'→')+'</button>'
+ return html+'</div><button data-convert title="'+(ready?t('GLB 다운로드'):t('이미지 생성 · UV 배치 · GLB 변환'))+'" class="convert"'+(pending(p)?' disabled':'')+'>GLB '+(ready?'↓':'→')+'</button>'
 }
 function bind(el,p){
  el.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{const n=+b.dataset.rate;update('rating',p.id,p.rating===n?0:n)});
@@ -48,7 +50,7 @@ function redraw(){
   b.onclick=()=>{filter=b.dataset.filter;redraw()}
  }
  const list=filtered(scope);
- $('#count').textContent=list.length.toLocaleString()+'개';
+ $('#count').textContent=count(list.length);
  $('#empty').hidden=!!list.length;
  const keep=new Set(list.map(p=>p.id));
  for(const el of Array.from(grid.children))if(!keep.has(el.id))el.remove();
@@ -59,9 +61,9 @@ function redraw(){
   if(key!==el.dataset.key){
     const reused=el.querySelector('canvas[data-prop]');
     el.dataset.key=key;
-    const state=p.job?'<span class="badge '+p.job.stage+'">'+(pending(p)?spin:'')+phases[p.job.stage]+'</span>':'';
-    el.innerHTML='<button class="art" aria-label="'+p.name+' 3D 보기" '+(p.version?'':'disabled')+'>'+label(p)+''+state+
-     (p.version?'<canvas width="1" height="1" data-prop="'+p.id+'" data-v="'+p.version+'"></canvas><span class="status">'+spin+'</span>':'<span class="waiting">'+spin+'제작 중</span>')+'</button>'+
+    const state=p.job?'<span class="badge '+p.job.stage+'">'+(pending(p)?spin:'')+t(phases[p.job.stage])+'</span>':'';
+    el.innerHTML='<button class="art" aria-label="'+p.name+' · '+t('3D 보기')+'" '+(p.version?'':'disabled')+'>'+label(p)+''+state+
+     (p.version?'<canvas width="1" height="1" data-prop="'+p.id+'" data-v="'+p.version+'"></canvas><span class="status">'+spin+'</span>':'<span class="waiting">'+spin+t('제작 중')+'</span>')+'</button>'+
      '<div class="caption"><h3>'+p.name+'</h3><small>'+p.category+'</small></div><div class="actions">'+actions(p)+'</div>';
     if(reused&&+reused.dataset.v===p.version)el.querySelector('canvas').replaceWith(reused);
     el.querySelector('.art').onclick=()=>openProp(p);
@@ -74,17 +76,17 @@ function redraw(){
 function details(){
  const p=data.find(p=>p.id===current);
  $('#title').textContent=p.name;$('#num').textContent=p.code;
- $('#details').textContent=description(p)+'  ·  '+p.info.triangles.toLocaleString()+' tris';
+ $('#details').textContent=description(p)+'  ·  '+p.info.triangles.toLocaleString()+' '+t('삼각형');
  $('#actions').innerHTML=actions(p);bind($('#actions'),p);
  $('#toggle').hidden=$('#download').hidden=p.job?.stage!=='done';
- $('#toggle').textContent=usingGLB?'코드 보기':'GLB 보기';
+ $('#toggle').textContent=usingGLB?t('코드 보기'):t('GLB 보기');
  if(p.job?.stage==='done')$('#download').href=file(p)+'?download';
- $('#jobinfo').textContent=p.job?phases[p.job.stage]+'   '+(p.job.error||'CodeOnly/'+p.folder+'/'+p.id+'/GLB/'+p.job.key+'/'):'드래그로 회전 · 휠로 확대 · 방향키로 이전 / 다음';
+ $('#jobinfo').textContent=p.job?t(phases[p.job.stage])+'   '+(t(p.job.error)||'CodeOnly/'+p.folder+'/'+p.id+'/GLB/'+p.job.key+'/'):t('드래그로 회전 · 휠로 확대 · 방향키로 이전 / 다음');
 }
 function unload(){token++;live?.dispose();live=null;$('#canvas').replaceChildren()}
 async function openProp(p,glb=false){
  unload();current=p.id;usingGLB=glb;const key=token;
- if(!dialog.open)dialog.showModal();details();$('#loading').innerHTML=spin+' 3D 불러오는 중';
+ if(!dialog.open)dialog.showModal();details();$('#loading').innerHTML=spin+' '+t('3D 불러오는 중');
  try{
   const [{mount},mod]=await Promise.all([import('./stage.js'),import(url(p)+'model.js?v='+p.version)]);
   let model=mod;
@@ -95,7 +97,7 @@ async function openProp(p,glb=false){
   if(key!==token)return;
   const canvas=document.createElement('canvas');$('#canvas').append(canvas);
   live=mount(canvas,model,true);$('#loading').textContent='';
- }catch(e){if(key===token)$('#loading').textContent='3D 로딩 실패 · '+e.message}
+ }catch(e){if(key===token)$('#loading').textContent=t('3D 로딩 실패')+' · '+e.message}
 }
 function step(n){
  const list=filtered().filter(p=>p.version);if(!list.length)return;
@@ -110,8 +112,8 @@ dialog.onclose=()=>{unload();current=null};
 $('#order').onchange=redraw;
 async function refresh(){
  const version=++seq;
- try{const r=await fetch('/api/props');if(!r.ok)throw Error();const s=await r.text();if(version!==seq||last===s)return;data=JSON.parse(s);redraw();last=s}
- catch(e){note('로컬 서버 연결을 확인해 주세요.')}
+ try{const r=await fetch('/api/props');if(!r.ok)throw Error();const s=await r.text();if(version!==seq||last===s)return;data=JSON.parse(s).map(localize);redraw();last=s}
+ catch(e){note(t('로컬 서버 연결을 확인해 주세요.'))}
 }
 async function poll(){
  if(!document.hidden)await refresh();

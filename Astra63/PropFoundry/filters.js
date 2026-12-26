@@ -1,3 +1,4 @@
+import {t,translatePage,count} from './lang/text.js';
 export {featuredOrder} from './order.js';
 const $=s=>document.querySelector(s);
 const themes={All:'전체',Fantasy:'판타지',Industrial:'산업혁명',Shared:'공용'};
@@ -16,6 +17,8 @@ const series={
 };
 for(const [key,[title]] of Object.entries(series))bar.querySelector('select').add(new Option(title,key));
 $('.filters').before(bar);
+translatePage();
+for(const k in themes)themes[k]=t(themes[k]);
 const shared=$('#shared'),select=$('#source'),nav=$('nav');
 shared.checked=params.get('shared')!=='0';select.value=source;source=select.value;
 const thematic=()=>theme==='Fantasy'||theme==='Industrial';
@@ -33,9 +36,10 @@ function accepts(p,t){
  return t==='All'||p.theme===t||(t!=='Shared'&&shared.checked&&p.theme==='Shared')
 }
 export function label(p){
- return '<span class="id" title="원본 '+themes[p.source]+'">'+p.code+'</span><span class="theme '+p.theme+'">'+themes[p.theme]+'</span>';
+ return '<span class="id" title="'+sourceTitle(p)+'">'+p.code+'</span><span class="theme '+p.theme+'">'+themes[p.theme]+'</span>';
 }
-export const description=p=>themes[p.theme]+' · '+p.category+' / '+p.detail+' · '+themes[p.source]+' 원본';
+const sourceTitle=p=>t(p.source==='Fantasy'?'판타지 원본':'산업혁명 원본');
+export const description=p=>themes[p.theme]+' · '+p.category+' / '+p.detail+' · '+sourceTitle(p);
 export function controls(draw){
  function changed(){
   const url=new URL(location.href);
@@ -52,14 +56,14 @@ export function controls(draw){
  shared.onchange=changed;term.oninput=changed;
  return data=>{
   const q=term.value.trim().toLowerCase();
-  const base=data.filter(p=>from(p)&&[p.code,p.name,p.id,p.category,p.detail,p.folder,themes[p.theme]].join(' ').toLowerCase().includes(q));
+  const base=data.filter(p=>from(p)&&[p.code,p.keywords,p.id,p.folder,themes[p.theme]].join(' ').toLowerCase().includes(q));
   shared.parentElement.hidden=!thematic();
   for(const b of bar.querySelectorAll('button')){
    const t=b.dataset.theme;b.classList.toggle('on',t===theme);b.setAttribute('aria-pressed',String(t===theme));
    b.querySelector('i').textContent=base.filter(p=>accepts(p,t)&&(!folder||p.folder===folder)).length;
   }
   const scoped=base.filter(p=>accepts(p,theme));
-  const groups=new Map([['','전체'],...data.map(p=>[p.folder,p.category])]);
+  const groups=new Map([['',t('전체')],...data.map(p=>[p.folder,p.category])]);
   const order=['','Vegetation','Terrain','Architecture','Village','Interior','Farming','Roads','Maritime','Craft','Equipment','Magic','Dungeons','Military','Transport','Industry','Mining','Cargo','Office'];
   const keys=[...new Set([...order,...groups.keys()])].filter(k=>groups.has(k));
   if(folder&&!groups.has(folder))folder='';
@@ -73,7 +77,7 @@ export function controls(draw){
   for(const b of nav.children){
    const k=b.dataset.group;
    b.classList.toggle('on',folder===k);b.setAttribute('aria-pressed',String(folder===k));
-   b.title=(k?(counts[k]?.length||0):scoped.length)+'개';
+   b.title=count(k?(counts[k]?.length||0):scoped.length);
    b.disabled=!!k&&!counts[k]&&k!==folder;
   }
   return scoped.filter(p=>!folder||p.folder===folder)

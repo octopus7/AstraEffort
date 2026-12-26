@@ -103,6 +103,7 @@ const server=http.createServer(async(req,res)=>{
   }
   let file;
   if(path==='/')file=resolve('index.html');
+  else if(/^\/lang\/[a-z0-9-]+\.js$/.test(path))file=resolve(path.slice(1));
   else if(['/app.js','/filters.js','/order.js','/stage.js','/style.css','/crest.svg'].includes(path))file=resolve(path.slice(1));
   else if(/^\/three\/[\w./-]+\.js$/.test(path))file=resolve('node_modules/three',path.slice(7));
   else {

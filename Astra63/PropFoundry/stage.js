@@ -1,3 +1,4 @@
+import {t} from './lang/text.js';
 import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -80,7 +81,7 @@ export function mount(canvas,prop,interactive=false,pool=null){
    let active=false;
    stateButton=document.createElement('button');
    stateButton.id='prop-state';stateButton.type='button';
-   stateButton.textContent='상태 전환';stateButton.setAttribute('aria-pressed','false');
+   stateButton.textContent=t('상태 전환');stateButton.setAttribute('aria-pressed','false');
    stateButton.onclick=()=>{
     active=!active;
     obj.traverse(o=>{if(o.isMesh)detached.add(o)});
@@ -92,7 +93,7 @@ export function mount(canvas,prop,interactive=false,pool=null){
      o.receiveShadow=true;
     });
     stateButton.setAttribute('aria-pressed',String(active));
-    stateButton.textContent=active?'기본 상태로':'상태 전환';
+    stateButton.textContent=active?t('기본 상태로'):t('상태 전환');
     // Keep the user's orbit. Pull back only for props that expand beyond the initial frame.
     wrap.position.copy(center).multiplyScalar(-scale);
     wrap.scale.setScalar(scale);
@@ -123,7 +124,7 @@ export function mount(canvas,prop,interactive=false,pool=null){
   renderer.renderLists.dispose();
   if(!pool){env.dispose();renderer.dispose();renderer.forceContextLoss()}
  }
- return {renderer,show,dispose,info:{triangles,meshes,dimensions:dims.toArray().map(n=>+n.toFixed(4)),view:dir.clone().normalize().toArray()}};
+ return {object:obj,renderer,show,dispose,info:{triangles,meshes,dimensions:dims.toArray().map(n=>+n.toFixed(4)),view:dir.clone().normalize().toArray()}};
 }
 
 // One renderer for all thumbnails. Keep only a bounded cache of flat, locally rendered frames.
@@ -164,7 +165,7 @@ export function thumbnails(load){
       }
      }catch(e){
       console.error(c.dataset.prop,e);c.dataset.drawn='error';
-      if(c.nextElementSibling)c.nextElementSibling.textContent='3D 로딩 실패';
+      if(c.nextElementSibling)c.nextElementSibling.textContent=t('3D 로딩 실패');
      }finally{stage?.dispose()}
     }
    }finally{running=false}

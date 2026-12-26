@@ -4,6 +4,8 @@
 
 ## 시작하기
 
+로컬과 쇼케이스는 브라우저의 선호 언어 중 처음 지원하는 언어를 사용한다. 한국어, 영어, 일본어 중 일치하는 언어가 없으면 영어로 표시한다. 출처 옆에서 직접 선택하면 이 브라우저에 저장한다. 자동으로 되돌릴 수 있고, 주소에 `?lang=ko`, `?lang=en`, `?lang=ja`를 붙여 언어를 지정할 수도 있다. 세 언어의 소품명과 분류로 검색할 수 있다. 원본 ID와 평가 기록은 모든 언어가 공유한다.
+
 Windows에서 [Start-PropFoundry.cmd](Start-PropFoundry.cmd)를 실행한다. 명령줄에서는 이 폴더에서 `npm ci` 후 `npm start`를 실행한다. Node.js 22 이상, npm과 WebGL 2를 지원하는 브라우저가 필요하다. 예전 산업혁명 주소인 4189번 포트는 4178번의 산업혁명 원본 목록으로 연결된다.
 
 - **테마**는 소품을 사용할 수 있는 배경이다. 판타지와 산업혁명은 기본적으로 공용 소품도 함께 표시한다. 공용 포함을 끄면 전용 소품만 보인다.
@@ -43,7 +45,11 @@ CodeOnly/<folder>/<id>/
 
 [1,152종 고정 ZIP](Archive/PropFoundry-1152-Cloudflare.zip)과 [당시 목록](Archive/PropFoundry-1152.json)은 후속 제작과 별개로 보관한다. 판타지 원본 640종과 산업혁명 원본 512종이며, 테마별로 판타지 전용 197종, 산업혁명 전용 341종, 공용 614종이다. 18개 대분류에 식생 228종이 포함된다.
 
-현재 목록의 모델과 렌더 정보가 모두 준비되면 `npm run showcase`로 루트의 `PropFoundry-Cloudflare.zip`을 갱신한다. [Cloudflare Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/)용 정적 ZIP이다. 압축을 풀어 HTTP 서버에서 볼 수도 있다. 별점·GLB 기능, 평가 데이터, PNG와 변환 파일은 공개판에 들어가지 않는다. 빌드 명령은 로컬 ZIP만 만든다.
+현재 목록의 모델과 렌더 정보가 모두 준비되면 `npm run showcase`로 루트의 [PropFoundry-Cloudflare.zip](PropFoundry-Cloudflare.zip)을 갱신한다. [Cloudflare Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/)용 정적 ZIP이다. 압축을 풀어 HTTP 서버에서 볼 수도 있다. 별점, 평가 데이터, 로컬 변환 작업, 미리 만든 PNG와 GLB는 공개판에서 제외한다. 빌드 명령은 로컬 ZIP만 만든다.
+
+현재 공개판 1,408종에는 [산업혁명 추가 256종](docs/IndustrialExpansion.md)이 포함된다. 소품을 열고 **UV 미리보기**로 기본색 텍스처와 UV 선을 확인한다. 선 표시를 끄거나 +, − 버튼으로 확대·축소하고 드래그로 이동할 수 있다. **GLB ↓**는 현재 보이는 상태를 정적 모델로 저장한다. 미리보기와 다운로드는 같은 UV와 텍스처를 사용한다. 소품이나 상태를 바꾸면 새로 계산한다.
+
+방문자용 변환은 브라우저에서 원본 색상과 기존 표면 맵을 베이크한다. 이미지 생성 서비스나 로컬 Rust 작업을 호출하지 않는다. [웹 변환기 재사용 안내](web-export/README.md)에 지원 범위와 사용 예가 있다. 1,152종 보관본은 당시 기능을 그대로 유지한다.
 
 공개판에서는 첫 화면에 함께 나오는 16종과 이후 최대 24종씩을 각 파일에 묶는다. 필요한 묶음만 불러오며, 그 안에서도 보이는 카드의 모델만 만든다. 파일명에 내용 해시를 넣고 `/assets/`에 장기 캐시를 적용한다.
 
@@ -56,6 +62,8 @@ CodeOnly/<folder>/<id>/
 [묶음 크기별 비교](docs/bundle-costs-1152.json)는 공통 라이브러리와 페이지를 제외한 모델 JS의 파일 수와 gzip 바이트다. 실제 접속 속도는 네트워크와 캐시 상태에 따라 달라진다. 한 소품만 검색할 때는 같은 묶음의 다른 코드도 내려받는다. `node pack.mjs --compare`로 현재 목록을 비교하면 `.local/bundle-costs.json`이 생성된다.
 
 ## 검사와 재사용
+
+- `node tests/visitor.mjs`는 최신 ZIP의 언어 전환과 UV 미리보기, 샘플 다운로드 및 Three.js 재로딩을 검사한다. `node tests/visitor.mjs local`은 로컬 언어 선택과 방문자용 기능의 분리를 검사한다.
 
 - `npm test`는 통합판 1,152종의 경로, 원본 중복, 렌더 기록과 고정 ZIP을 검사한다. `node tests/flora.mjs`는 신규 식생의 삼각형 수와 정점 가중치를 검사한다.
 - `node verify-web.mjs local`은 실행 중인 로컬 서버, `node verify-web.mjs --release-1152 --all`은 고정 ZIP, `node verify-web.mjs --all`은 최신 목록과 루트 ZIP을 Chrome에서 검사한다. 공개판에서 `--all`을 생략하면 첫 화면과 주요 조작만 점검한다.
