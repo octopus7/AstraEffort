@@ -1,4 +1,16 @@
 .visitor-tools,.uv-bar,.uv-bar label{display:flex;gap:8px;align-items:center}
+article{position:relative}
+.heart,#liked-only{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #ffffff25;border-radius:20px;background:#111927df;font-size:12px;color:#d8e0ec;padding:0 9px;min-width:34px;height:34px;font-variant-numeric:tabular-nums}
+article .heart{position:absolute;right:8px;top:8px;z-index:2}
+.heart svg,#liked-only svg{stroke:currentColor;fill:none;stroke-width:1.8}
+.heart:hover,.heart[aria-pressed=true],#liked-only[aria-pressed=true]{color:#ff92a7;background:#33212f;border-color:#ff91a562}
+.heart[aria-pressed=true] svg,#liked-only[aria-pressed=true] svg{fill:currentColor}
+#liked-only{white-space:nowrap;padding:0 12px}
+#liked-only i{color:#ffafbe}
+#as-of{display:block;font-size:11px;letter-spacing:0}
+.visitor-tools button[data-total]::after{content:' · ' attr(data-total);font-weight:400;font-size:12px}
+#note{pointer-events:none;max-width:90vw;min-width:max-content;font-size:13px}
+@media(max-width:700px){#as-of{font-size:9px}.heart{height:32px;min-width:32px;padding:0 7px}#liked-only span{display:none}#liked-only{padding:0 8px}.visitor-tools{flex-wrap:wrap}.top{gap:7px}.top h2{font-size:16px}}
 .visitor-tools{order:2;margin-left:auto}
 .visitor-tools button,.uv-bar button{padding:8px 13px;border-radius:7px;border:1px solid #455166;background:#242e3e;font-weight:600;font-size:13px}
 #export-glb{background:var(--gold);color:#211c11;border-color:var(--gold)}

@@ -1,4 +1,12 @@
 export default {
+  "군용 차량·항공기": ["Military Vehicles & Aircraft", "軍用車両・航空機"],
+  "화기·개인 장비": ["Firearms & Personal Gear", "火器・個人装備"],
+  "방어시설·엄폐물": ["Fortifications & Cover", "防御施設・遮蔽物"],
+  "군사기지 시설": ["Military Base Facilities", "軍事基地施設"],
+  "통신·전자 장비": ["Communications & Electronics", "通信・電子機器"],
+  "보급·정비 물자": ["Supplies & Maintenance", "補給・整備用品"],
+  "시가지 전장": ["Urban Battlefield", "市街戦"],
+  "전투 흔적·잔해": ["Battle Damage & Wreckage", "戦闘跡・残骸"],
   "무기·장비": ["Weapons & Gear", "武器・装備"],
   "마법·유물": ["Magic & Relics", "魔法・遺物"],
   "공구·작업": ["Tools & Crafting", "工具・作業"],

@@ -1,6 +1,6 @@
 import {localize} from './lang/catalog.js';
 import {t,count,stars} from './lang/text.js';
-import {controls,label,description,featuredOrder} from './filters.js';
+import {controls,label,description,featuredOrder,scoreOrder,showAssessment} from './filters.js';
 import {thumbnails} from './stage.js';
 const $=s=>document.querySelector(s),grid=$('#grid'),dialog=$('dialog'),nav=$('nav'),search=$('input');
 const narrow=controls(redraw);
@@ -36,6 +36,7 @@ function bind(el,p){
 function filtered(scope=narrow(data)){
  const a=scope.filter(match[filter]);
  const by=$('#order').value;
+ if(by==='score')return scoreOrder(a);
  if(by==='featured')return featuredOrder(a);
  return a.sort((a,b)=>by==='recent'?b.version-a.version:by==='high'?b.rating-a.rating:by==='low'?(a.rating||6)-(b.rating||6):0)
 }
@@ -75,6 +76,7 @@ function redraw(){
 }
 function details(){
  const p=data.find(p=>p.id===current);
+ showAssessment(p.code);
  $('#title').textContent=p.name;$('#num').textContent=p.code;
  $('#details').textContent=description(p)+'  ·  '+p.info.triangles.toLocaleString()+' '+t('삼각형');
  $('#actions').innerHTML=actions(p);bind($('#actions'),p);

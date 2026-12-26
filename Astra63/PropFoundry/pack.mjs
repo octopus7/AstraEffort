@@ -2,11 +2,13 @@ import {build} from 'esbuild';
 import {zipSync} from 'three/addons/libs/fflate.module.js';
 import {readFileSync as read,writeFileSync as write,mkdirSync,statSync} from 'node:fs';
 import {resolve,relative} from 'node:path';
-import {featuredOrder} from './order.js';
+import {scoreOrder} from './order.js';
 import {gzipSync} from 'node:zlib';
+import {summary} from './stats/summary.mjs';
 const get=p=>JSON.parse(read(p,'utf8'));
 const catalog=get('catalog.json');
 const size=catalog.length;
+const stats=summary('stats',new Set(catalog.map(p=>p.code)));
 const items=catalog.map(({id,folder,code,name,category,theme,source,detail})=>{
  const dir='CodeOnly/'+folder+'/'+id+'/';
  const {triangles}=get(dir+'render.json');
@@ -18,7 +20,7 @@ mkdirSync('.local',{recursive:true});
 // Group static module definitions for the Pages upload limit. Factories run only on demand.
 const benchmark=process.argv.includes('--compare');
 const rows=[];
-const shown=featuredOrder(items);
+const shown=scoreOrder(items);
 for(const width of benchmark?[0,6,12,24,32,48,'adaptive']:['adaptive']){
 const order=width?shown:items;
 const loaders=[],groups=[];
@@ -34,7 +36,7 @@ for(let i=0;i<items.length;){
  });
  write('.local/'+file,exports.join('\n'));
 }
-write('.local/edition.js','export const items='+JSON.stringify(items)+';export const models={'+loaders.join(',')+'};');
+write('.local/edition.js','export const stats='+JSON.stringify(stats)+';export const items='+JSON.stringify(items)+';export const models={'+loaders.join(',')+'};');
 const outdir=resolve('.local/dist-'+size);
 const res=await build({entryPoints:['showcase.js'],outdir,bundle:true,splitting:true,format:'esm',minify:true,target:'es2022',write:false,chunkNames:'assets/[name]-[hash]'});
 const files={};
@@ -53,6 +55,7 @@ if(benchmark){
  rows.push(row);console.log(JSON.stringify(row));continue;
 }
 let html=read('index.html','utf8').replace(/<script type="importmap">.+?<\/script>/,'')
+ .replace('src="crest.svg"','src="/crest.svg"')
  .replace('/app.js','/showcase.js').replace('소품 도감</title>','소품 쇼케이스</title>')
  .replace(/<div class="meter">[\s\S]*?<\/a>/,'<div class="finder" style="margin-left:auto"><label><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="소품 검색" placeholder="소품 검색"></label></div>')
  .replace(/<div class="tools">[\s\S]*?(?=<div class="row filters">)/,'')

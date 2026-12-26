@@ -1,7 +1,9 @@
 import {t,translatePage,count} from './lang/text.js';
-export {featuredOrder} from './order.js';
+import {assessment} from './order.js';
+export {featuredOrder,scoreOrder} from './order.js';
 const $=s=>document.querySelector(s);
-const themes={All:'전체',Fantasy:'판타지',Industrial:'산업혁명',Shared:'공용'};
+const themes={All:'전체',Fantasy:'판타지',Industrial:'산업혁명',Modern:'현대 전장',Shared:'공용'};
+const sources={Fantasy:'판타지 원본',Industrial:'산업혁명 원본',Modern:'현대 전장 원본'};
 const params=new URLSearchParams(location.search);
 let theme=Object.hasOwn(themes,params.get('theme'))?params.get('theme'):'All';
 let folder=params.get('group')||'',source=params.get('source')||'';
@@ -9,7 +11,9 @@ const term=$('input[type=search]');
 term.value=params.get('q')||'';
 const bar=document.createElement('div');
 bar.className='themes';
-bar.innerHTML='<div role="group" aria-label="테마"></div><label><input type="checkbox" id="shared"> 공용 포함</label><select id="source" aria-label="원본 프로젝트"><option value="">모든 출처</option><option value="Fantasy">판타지 원본</option><option value="Industrial">산업혁명 원본</option><option value="Flora">신규 식생 128종</option></select>';
+bar.innerHTML='<div role="group" aria-label="테마"></div><label><input type="checkbox" id="shared"> 공용 포함</label><select id="source" aria-label="원본 프로젝트"><option value="">모든 출처</option></select>';
+for(const [key,title] of Object.entries(sources))bar.querySelector('select').add(new Option(title,key));
+bar.querySelector('select').add(new Option('신규 식생 128종','Flora'));
 const series={
  Expansion:['산업혁명 추가 256종',513,768],
  Buildings:['건물 부품 128종',513,640],
@@ -20,8 +24,11 @@ $('.filters').before(bar);
 translatePage();
 for(const k in themes)themes[k]=t(themes[k]);
 const shared=$('#shared'),select=$('#source'),nav=$('nav');
-shared.checked=params.get('shared')!=='0';select.value=source;source=select.value;
-const thematic=()=>theme==='Fantasy'||theme==='Industrial';
+// Modern opens on the 64 originals. Preserve the existing shared defaults in other themes.
+const include={modern:theme==='Modern'&&params.get('shared')==='1',classic:theme==='Modern'||params.get('shared')!=='0'};
+const mode=k=>k==='Modern'?'modern':'classic';
+shared.checked=include[mode(theme)];select.value=source;source=select.value;
+const thematic=()=>Object.hasOwn(sources,theme);
 function from(p){
  if(!source)return true;
  const n=Number(p.code.slice(1));
@@ -33,32 +40,38 @@ function from(p){
  return p.source===source;
 }
 function accepts(p,t){
- return t==='All'||p.theme===t||(t!=='Shared'&&shared.checked&&p.theme==='Shared')
+ return t==='All'||p.theme===t||(t!=='Shared'&&include[mode(t)]&&p.theme==='Shared')
 }
 export function label(p){
  return '<span class="id" title="'+sourceTitle(p)+'">'+p.code+'</span><span class="theme '+p.theme+'">'+themes[p.theme]+'</span>';
 }
-const sourceTitle=p=>t(p.source==='Fantasy'?'판타지 원본':'산업혁명 원본');
+const sourceTitle=p=>t(sources[p.source]||p.source);
+export function showAssessment(code){
+ const el=$('#assessment'),score=assessment(code);
+ el.hidden=score==null;
+ el.querySelector('strong').textContent=score==null?'':String(score);
+}
 export const description=p=>themes[p.theme]+' · '+p.category+' / '+p.detail+' · '+sourceTitle(p);
 export function controls(draw){
  function changed(){
   const url=new URL(location.href);
-  for(const [k,v] of Object.entries({theme:theme==='All'?'':theme,group:folder,shared:shared.checked?'':'0',q:term.value.trim(),source})){
+  const preference=shared.checked===(theme!=='Modern')?'':Number(shared.checked).toString();
+  for(const [k,v] of Object.entries({theme:theme==='All'?'':theme,group:folder,shared:preference,q:term.value.trim(),source})){
    if(v)url.searchParams.set(k,v);else url.searchParams.delete(k)
   }
   history.replaceState(null,'',url);draw();
  }
  for(const [id,title] of Object.entries(themes)){
   const b=document.createElement('button');b.dataset.theme=id;b.innerHTML=title+' <i></i>';
-  b.onclick=()=>{theme=id;changed()};bar.firstChild.append(b);
+  b.onclick=()=>{theme=id;shared.checked=include[mode(theme)];changed()};bar.firstChild.append(b);
  }
  select.onchange=()=>{source=select.value;changed()};
- shared.onchange=changed;term.oninput=changed;
+ shared.onchange=()=>{include[mode(theme)]=shared.checked;changed()};term.oninput=changed;
  return data=>{
   const q=term.value.trim().toLowerCase();
   const base=data.filter(p=>from(p)&&[p.code,p.keywords,p.id,p.folder,themes[p.theme]].join(' ').toLowerCase().includes(q));
   shared.parentElement.hidden=!thematic();
-  for(const b of bar.querySelectorAll('button')){
+  for(const b of bar.querySelectorAll('button[data-theme]')){
    const t=b.dataset.theme;b.classList.toggle('on',t===theme);b.setAttribute('aria-pressed',String(t===theme));
    b.querySelector('i').textContent=base.filter(p=>accepts(p,t)&&(!folder||p.folder===folder)).length;
   }

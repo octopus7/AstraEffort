@@ -46,13 +46,14 @@ try{
  const query=page.locator('input[type=search]');
  await query.fill('여명의');assert.equal(await page.locator('article').count(),1);
  await query.fill('');
- for(const theme of ['Fantasy','Industrial','Shared','All']){
+ for(const theme of ['Fantasy','Industrial',...(archive?[]:['Modern']),'Shared','All']){
   await page.locator('[data-theme='+theme+']').click();
-  assert.equal(await page.locator('article').count(),catalog.filter(p=>theme==='All'||p.theme===theme||p.theme==='Shared').length);
-  if(['Fantasy','Industrial'].includes(theme)){
+  assert.equal(await page.locator('article').count(),catalog.filter(p=>theme==='All'||p.theme===theme||(theme!=='Modern'&&p.theme==='Shared')).length);
+  if(['Fantasy','Industrial','Modern'].includes(theme)){
    await page.locator('#shared').uncheck();
    assert.equal(await page.locator('article').count(),catalog.filter(p=>p.theme===theme).length);
    await page.locator('#shared').check();
+   assert.equal(await page.locator('article').count(),catalog.filter(p=>p.theme===theme||p.theme==='Shared').length);
   }
  }
  await page.locator('[data-group=Vegetation]').click();

@@ -1,4 +1,5 @@
 import {t,lang} from './lang/text.js';
+import {activity,clearActivity} from './activity.js';
 
 // This module is imported only by the static showcase.
 export function visitorTools(dialog){
@@ -73,7 +74,7 @@ export function visitorTools(dialog){
  });
  async function run(save){
   if(!object||busy)return;
-  if(!save&&!panel.hidden){toggle(false);return}
+  if(!save&&!panel.hidden){clearActivity();toggle(false);return}
   controller=new AbortController();
   const {signal}=controller;
   lock(true);
@@ -94,6 +95,7 @@ export function visitorTools(dialog){
     setTimeout(()=>URL.revokeObjectURL(url),60000);
    }else toggle(true);
    status.textContent='';
+   activity(save?'glb':'uv',code);
   }catch(e){
    if(signal.aborted)return;
    console.error(e);status.textContent=t(save?'GLB 내보내기 실패':'UV 미리보기 실패');

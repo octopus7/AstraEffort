@@ -3,9 +3,11 @@ import {build} from 'esbuild';
 import {chromium} from 'playwright-core';
 const catalog=JSON.parse(fs.readFileSync('catalog.json'));
 const path=p=>'./CodeOnly/'+p.folder+'/'+p.id+'/model.js';
-const expansion=catalog.filter(p=>p.source==='Industrial'&&parseInt(p.id)>=513&&parseInt(p.id)<=768);
-if(expansion.length!==256)throw Error('Expected 256 industrial additions');
-fs.mkdirSync('.local/industrial',{recursive:true});
+const modern=process.argv.includes('--modern');
+const kind=modern?'modern':'industrial';
+const expansion=catalog.filter(p=>modern?p.source==='Modern':p.source==='Industrial'&&parseInt(p.id)>=513&&parseInt(p.id)<=768);
+if(expansion.length!==(modern?64:256))throw Error('Unexpected collection size for '+kind);
+fs.mkdirSync('.local/'+kind,{recursive:true});
 const items=expansion.filter(p=>/\bsetState\b/.test(fs.readFileSync(path(p),'utf8')));
 const imports=items.map(p=>p.code+':()=>import("'+path(p)+'")').join(',');
 const src=await build({stdin:{resolveDir:process.cwd(),contents:`
@@ -62,6 +64,6 @@ try{
  }
  const issues=rows.filter(x=>!x.changed||!x.restored);
  console.log('Interactive renders',rows.length,'issues',issues);
- fs.writeFileSync('.local/industrial/state-check.json',JSON.stringify(rows,null,2));
+ fs.writeFileSync('.local/'+kind+'/state-check.json',JSON.stringify(rows,null,2));
  if(issues.length)process.exitCode=1;
 }finally{await browser.close()}

@@ -94,6 +94,7 @@ h2{font-size:20px}
 .themes .on{background:#3a332b;color:var(--gold)}
 .themes [data-theme=Fantasy].on,.theme.Fantasy{color:#d4bdff;background:#342c4a}
 .themes [data-theme=Industrial].on,.theme.Industrial{background:#3e3027;color:#ffc390}
+.themes [data-theme=Modern].on,.theme.Modern{background:#2c3927;color:#c4e6a4}
 .themes [data-theme=Shared].on,.theme.Shared{background:#1c3634;color:#8fe1cc}
 .themes label{color:#bfc8d5;font-size:13px;gap:6px;white-space:nowrap}
 .themes input{accent-color:var(--gold);width:16px;height:16px;cursor:pointer}
@@ -105,6 +106,14 @@ html:not([lang=ko]) .subtitle{letter-spacing:1px}
 html:not([lang=ko]) .caption{align-items:start;flex-direction:column}
 .caption h3,.top h2{overflow-wrap:anywhere}
 .top h2{flex:1;min-width:0}
+#assessment{display:flex;align-items:baseline;gap:4px;white-space:nowrap;color:#c8cfd9;font-size:12px;font-variant-numeric:tabular-nums}
+#assessment strong{font-size:19px;margin-left:6px;color:var(--gold)}
+#assessment span:last-child{color:var(--muted)}
+@media(max-width:700px){
+ #assessment{order:1;flex-basis:100%;line-height:1.2}
+ #assessment strong{font-size:16px}
+ .top:has(#assessment:not([hidden])){row-gap:5px}
+}
 article{display:flex;flex-direction:column}
 article .actions{margin-top:auto;padding-top:10px}
 @media(max-width:700px){

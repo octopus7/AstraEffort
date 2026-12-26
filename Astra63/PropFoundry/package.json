@@ -2,7 +2,7 @@
   "name":"prop-foundry",
   "private":true,
   "type":"module",
-  "scripts":{"start":"node server.mjs","preview":"node preview.mjs","test":"node --test tests/catalog.test.mjs","showcase":"node pack.mjs","check:bake":"node tests/bake.mjs F001 F513 I001 I121"},
+  "scripts":{"stats":"node stats/import.mjs","start":"node server.mjs","preview":"node preview.mjs","test":"node --test tests/catalog.test.mjs tests/stats.test.mjs","showcase":"node pack.mjs","check:bake":"node tests/bake.mjs F001 F513 I001 I121"},
   "dependencies":{"three":"0.180.0","playwright-core":"1.56.1","esbuild":"0.25.10"}
 }
 

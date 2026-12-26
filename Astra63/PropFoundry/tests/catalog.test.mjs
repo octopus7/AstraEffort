@@ -8,9 +8,30 @@ import {catalog as all,relativeDir,findAsset} from '../paths.mjs';
 import {names} from '../lang/catalog.js';
 import categories from '../lang/categories.js';
 import {detect} from '../lang/text.js';
+import {assessment,reviews,scoreOrder,featuredOrder} from '../order.js';
 const release=get('Archive/PropFoundry-1152.json');
 const archive='Archive/PropFoundry-1152-Cloudflare.zip';
 const archiveOnly={skip:fs.existsSync(archive)?false:'Local release ZIP is not included in Git'};
+
+test('Astra 6.3 reviews cover each prop once and rank consistently inside filters',()=>{
+ const limits=[35,25,20,20];
+ assert.deepEqual(Object.keys(reviews).sort(),all.map(p=>p.code).sort());
+ for(const {code} of all){
+  const parts=reviews[code];
+  assert.equal(parts.length,limits.length);
+  assert(parts.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=limits[i]),code);
+  assert.equal(assessment(code),parts.reduce((n,v)=>n+v,0));
+ }
+ const ranked=scoreOrder(all);
+ assert(ranked.every(({code},i)=>!i||assessment(ranked[i-1].code)>=assessment(code)));
+ const modern=p=>p.source==='Modern';
+ assert.equal(all.filter(modern).length,64);
+ assert.deepEqual(scoreOrder(all.filter(modern)),ranked.filter(modern));
+ const missing={code:'future'};
+ assert.equal(scoreOrder([missing,...all]).at(-1),missing);
+ const same=all.filter(p=>assessment(p.code)===assessment('F001'));
+ assert.deepEqual(scoreOrder(same),featuredOrder(same));
+});
 
 test('English and Japanese translations cover all prop names and categories',()=>{
  assert.equal(detect(['fr','ja-JP','ko-KR']),'ja');

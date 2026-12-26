@@ -1,4 +1,4 @@
-// Run from PropFoundry. Validate the Industrial expansion in a real browser, including optional alternate states.
+// Run from PropFoundry. Pass --modern for the Modern Warfare collection.
 import fs from 'node:fs';
 import {chromium} from 'playwright-core';
 import {build} from 'esbuild';
@@ -6,12 +6,13 @@ import assert from 'node:assert/strict';
 const read=f=>JSON.parse(fs.readFileSync(f));
 const dir=p=>'CodeOnly/'+p.folder+'/'+p.id+'/';
 const all=read('catalog.json');
-const registered=all.filter(p=>p.source==='Industrial'&&Number(p.code.slice(1))>=513&&Number(p.code.slice(1))<=768);
-const candidates=registered;
-assert.equal(candidates.length,256);
-const start=Number(process.argv[2])||513,end=Number(process.argv[3])||768;
+const modern=process.argv.includes('--modern');
+const kind=modern?'modern':'industrial';
+const candidates=all.filter(p=>modern?p.source==='Modern':p.source==='Industrial'&&Number(p.code.slice(1))>=513&&Number(p.code.slice(1))<=768);
+assert.equal(candidates.length,modern?64:256);
+const start=Number(process.argv[2])||(modern?1:513),end=Number(process.argv[3])||(modern?64:768);
 const items=candidates.filter(p=>+p.code.slice(1)>=start&&+p.code.slice(1)<=end);
-const mandatory=new Set([641,644,649,652,653,657,658,659,660,666,667,671,672,674,675,676]);
+const mandatory=new Set(modern?candidates.filter(p=>/\bToggle\b/.test(p.brief)).map(p=>+p.code.slice(1)):[641,644,649,652,653,657,658,659,660,666,667,671,672,674,675,676]);
 const results=[],errors=[];
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',headless:true});
 try{
@@ -85,8 +86,8 @@ try{
   await page.close();
  }
 }finally{await browser.close()}
-fs.mkdirSync('.local/industrial',{recursive:true});
-fs.writeFileSync('.local/industrial/report-'+start+'-'+end+'.json',JSON.stringify({results,errors},null,2));
+fs.mkdirSync('.local/'+kind,{recursive:true});
+fs.writeFileSync('.local/'+kind+'/report-'+start+'-'+end+'.json',JSON.stringify({results,errors},null,2));
 console.log('Verified',results.length,'of',items.length,'triangles',results.reduce((n,p)=>n+p.triangles,0),'interactive',results.filter(p=>p.alternate).length);
 console.log('Errors',errors);
 if(errors.length)process.exitCode=1;
