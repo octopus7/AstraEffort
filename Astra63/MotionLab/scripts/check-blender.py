@@ -50,8 +50,9 @@ with (nullcontext() if qa else zipfile.ZipFile(archive)) as bundle:
     for clip in data["clips"]:
         by_file[clip["path"]].append(clip)
     for filename, clips in by_file.items():
-        assert re.fullmatch(r"(Fantasy|Modern)/[a-z0-9-]+\.glb", filename), filename
-        target = out / pathlib.Path(filename).name
+        assert re.fullmatch(r"(Fantasy|Modern|Apocalypse|Life|Romance|Shared)/[a-z0-9-]+\.glb", filename), filename
+        target = out / filename
+        target.parent.mkdir(exist_ok=True)
         target.write_bytes(read(filename))
         bpy.ops.wm.read_factory_settings(use_empty=True)
         scene = bpy.context.scene

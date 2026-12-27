@@ -11,12 +11,12 @@ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--ena
 const base=pathToFileURL(resolve('dist/index.html')).href
 const code=i=>'W'+String(i+1).padStart(3,'0')
 try{
-  const p=await browser.newPage({viewport:{width:1220,height:3340},reducedMotion:'reduce'})
-  await p.goto(base+'?theme=modern&sort=code')
+  const p=await browser.newPage({locale:'ko-KR',viewport:{width:1220,height:3340},reducedMotion:'reduce'})
+  await p.goto(base+'?theme=modern&group=military&shared=1&original=1&sort=code')
   await p.locator('.card canvas[data-drawn]').first().waitFor()
   await p.evaluate(()=>document.fonts.ready)
   const codes=await p.locator('.card .code').allTextContents()
-  assert.deepEqual(codes,Array.from({length:128},(_,i)=>code(i)))
+  assert.deepEqual(codes,Array.from({length:160},(_,i)=>code(i)))
   async function sheet(name,size) {
     await p.waitForFunction(n=>{
       const visible=Array.from(document.querySelectorAll('.card')).filter(c=>c.offsetHeight)
@@ -39,13 +39,13 @@ try{
     await slice(start)
     await sheet('modern-'+code(start)+'-'+code(start+31),32)
   }
-  await p.goto(base+'?group=duo&sort=code')
+  await p.goto(base+'?group=duo&original=1&sort=code')
   await p.locator('.card canvas[data-drawn]').first().waitFor()
   await p.evaluate(()=>document.fonts.ready)
-  await sheet('modern-duo',18)
-  await p.goto(base+'?theme=fantasy')
+  await sheet('modern-duo-v1.2',34)
+  await p.goto(base+'?theme=fantasy&shared=1&original=1&q=fantasy')
   await p.locator('.card canvas[data-drawn]').first().waitFor()
   await p.evaluate(()=>document.fonts.ready)
   await slice(0)
-  await sheet('fantasy-schools-v1.1',32)
+  await sheet('fantasy-schools-v1.2',32)
 } finally {await browser.close()}

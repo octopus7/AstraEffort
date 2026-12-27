@@ -1,9 +1,13 @@
 import { Sword, WandSparkles, Swords, Shield, Axe, Feather, Sun, Footprints, Wind, HeartPulse, Hand, BowArrow, BicepsFlexed, Hammer, Crown, Backpack, PersonStanding, Sparkles, FlameKindling, TreePine, Orbit, Skull, MountainSnow, Lamp, Pickaxe, RotateCw, MoonStar, Activity, BookOpen, FlaskConical, Crosshair, CircleDot, type LucideIcon } from 'lucide-react'
 import type { School } from './catalog'
+import { icons as apocalypse } from './apocalypse/icons'
+import { icons as romance } from './romance/icons'
+import { icons as life } from './life/icons'
 import { Package, BedSingle, Truck, DoorOpen } from 'lucide-react'
 import {Settings2, MoveUpRight, Fence, ShieldCheck, Users, HandHelping, ChevronsDown, Medal, PlaneLanding, Binoculars, Shovel, Bandage} from 'lucide-react'
 
 export const icons:Record<School,LucideIcon>={
+  ...apocalypse,...romance,...life,
   sword:Sword,
   arcane:WandSparkles,
   rogue:Swords,

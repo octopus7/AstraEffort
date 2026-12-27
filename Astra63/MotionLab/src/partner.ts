@@ -1,5 +1,9 @@
 import {createRig} from './rig'
 import {dressPartner} from './modern/uniform'
+import {dressMannequin} from './mannequin'
+import {dressLifePartner} from './life/uniform'
+import {isLife} from './life/groups'
+import {dressRomance,isRomance} from './romance/cast'
 import {joints} from './types'
 import {Float32BufferAttribute,SkinnedMesh,type BufferGeometry} from 'three'
 import {clamp} from './pose'
@@ -10,7 +14,7 @@ export const partnerPrefix='partner_'
 // The back stays on the ground. Deflect just the front of the light vest.
 // A relative glTF shape key keeps this movement on the same clock as both rigs.
 export const vestTravel=.042
-let flexible:BufferGeometry|undefined
+const flexible=new WeakMap<BufferGeometry,BufferGeometry>()
 function softVest(source:BufferGeometry) {
   const geometry=source.clone()
   const xyz=geometry.getAttribute('position'), index=geometry.getAttribute('skinIndex')
@@ -31,13 +35,17 @@ function softVest(source:BufferGeometry) {
   return geometry
 }
 
-export function createPartner(compressible=false){
+export function createPartner(compressible=false,group?:string,mannequin=false,gripping=false){
   const rig=createRig()
-  dressPartner(rig,true)
+  if(mannequin)dressMannequin(rig,true,gripping)
+  else if(group&&isLife(group))dressLifePartner(rig)
+  else if(isRomance(group))dressRomance(rig,true)
+  else dressPartner(rig,true)
   for(const name of joints) rig.bones[name].name=partnerPrefix+name
   const skin=rig.group.children.find(n=>n instanceof SkinnedMesh)!
   if(compressible){
-    skin.geometry=flexible??=softVest(skin.geometry)
+    if(!flexible.has(skin.geometry))flexible.set(skin.geometry,softVest(skin.geometry))
+    skin.geometry=flexible.get(skin.geometry)!
     skin.updateMorphTargets()
   }
   return {...rig,skin}

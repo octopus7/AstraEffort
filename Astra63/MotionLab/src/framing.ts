@@ -2,7 +2,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import type { Joint, Motion, V } from './types'
 import { createRig } from './rig'
 import { rad } from './pose'
-import { isModern, muzzleHeight, reach } from './loadout'
+import { isModern, isSurvivor, muzzleHeight, reach } from './loadout'
 import { createProp, propBounds } from './modern/props'
 
 export const fov = 27
@@ -90,6 +90,10 @@ export function fit(m:Motion,aspect:number,angle:Angle='default'):Frame {
     }
     sphere('root',.19)
     sphere('chest',.23,0,.08)
+    if(isSurvivor(m.group)){
+      sphere('chest',.17,0,.06,-.16)
+      for(const x of [-.13,.13]) sphere('chest',.083,x,.21,-.18)
+    }
     if(isModern(m.group)&&m.group!=='rescue'&&!m.prop){
       // The carrier and flexible aerial project behind the torso when
       // viewed side-on. They are not bounded by the shoulder joints.
@@ -124,6 +128,10 @@ export function fit(m:Motion,aspect:number,angle:Angle='default'):Frame {
         sphere(grip,.345,0,0,.1)
       } else {
         sphere(grip,.043,0,muzzleHeight(m.weapon),length)
+        if(m.weapon==='longrifle'||m.weapon==='shotgun'){
+          sphere(grip,.084,0,.045,-.226)
+          if(m.weapon==='longrifle')sphere(grip,.058,0,.159,.25)
+        }
         if(m.weapon==='rifle'){
           sphere(grip,.068,0,.075,-.245)
           sphere(grip,.048,0,.159,.05)

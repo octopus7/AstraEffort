@@ -7,6 +7,7 @@ import { dirname, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import validator from 'gltf-validator'
+import { strFromU8 } from 'fflate'
 
 const {version}=JSON.parse(readFileSync('package.json','utf8'))
 const archive='MotionLab-v'+version+'-web.zip'
@@ -39,7 +40,7 @@ const errors=[],external=[]
 const browser=await chromium.launch({channel,headless:true,args:['--enable-unsafe-swiftshader']})
 console.log(channel,browser.version())
 try {
-  const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce',acceptDownloads:true})
+  const page=await browser.newPage({locale:'ko-KR',viewport:{width:1440,height:960},reducedMotion:'reduce',acceptDownloads:true})
   page.setDefaultTimeout(12000)
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error') errors.push(m.text().slice(0,400))})
@@ -58,7 +59,7 @@ try {
   await drawn()
   await page.evaluate(()=>document.fonts.ready)
   const fantasy=await $('.card').count()
-  assert.equal(fantasy,256)
+  assert.equal(fantasy,226)
   assert.ok(await page.evaluate(()=>document.fonts.check('14px "Pretendard Variable"')))
   await shot('fantasy')
   assert.equal(await $('.toggle').getAttribute('aria-label'),'전체 재생')
@@ -91,25 +92,45 @@ try {
   await click('.tabs button:last-child')
   assert.equal(await $('.card').count(),1)
   await click('.tabs button:first-child')
-  await click('.themes button:last-child')
+  await click('[data-theme=modern]')
   const modern=await $('.card').count()
-  assert.equal(modern,128)
+  assert.equal(modern,126)
   await drawn()
   await shot('modern')
-  await click('.filters button:nth-child(2)')
-  assert.equal(await $('.card').count(),18)
-  assert.equal(await $('.card .pair-tag').count(),18)
+  await click('.include-shared')
+  await click('[data-group=duo]')
+  assert.equal(await $('.card').count(),34)
+  assert.equal(await $('.card .pair-tag').count(),34)
   await $('.search input').fill('흉부 압박')
   assert.equal(await $('.card .code').textContent(),'W032')
   await click('.open')
   await $('dialog canvas[data-drawn]').waitFor()
   await $('.trajectory select').selectOption('partnerChest')
   await click('.beats button:nth-child(2)')
-  const press=await detailArt()
+  // GPU and software canvas readbacks can round a color channel by one
+  // step. Compare pixels and the playhead, independent of PNG encoding.
+  const chest=$('dialog canvas')
+  const frame=await $('.frame').textContent()
+  const press=await chest.evaluateHandle(c=>c.getContext('2d').getImageData(0,0,c.width,c.height))
+  const difference=()=>chest.evaluate((c,first)=>{
+    if(c.width!==first.width||c.height!==first.height)throw Error('Viewer resized during seek')
+    const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+    let changed=0,max=0
+    for(let i=0;i<pixels.length;i++){
+      const delta=Math.abs(pixels[i]-first.data[i])
+      if(delta>1)changed++
+      max=Math.max(max,delta)
+    }
+    return {changed,max}
+  },press)
   await click('.beats button:nth-child(3)')
-  assert.notEqual(press===await detailArt(),true)
+  assert.ok((await difference()).changed>1000,'CPR compression did not change the image')
   await click('.beats button:nth-child(2)')
-  assert.equal(press===await detailArt(),true)
+  assert.equal(await $('.frame').textContent(),frame)
+  const replay=await difference()
+  await press.dispose()
+  assert.ok(replay.max<=1,'CPR seek mismatch '+JSON.stringify(replay))
+  console.log('CPR seek',frame,'max channel difference',replay.max)
   await click('.close')
   await $('.search input').fill('')
   await $('.subfilter select').selectOption('teamwork')
@@ -166,17 +187,22 @@ try {
     const data=readFileSync(await d.path())
     const {issues}=await validator.validateBytes(data)
     assert.equal(issues.numErrors+issues.numWarnings,0,JSON.stringify(issues.messages))
+    const glb=JSON.parse(strFromU8(data.subarray(20,20+data.readUInt32LE(12))))
+    assert.equal(glb.animations.length,1)
+    const key=glb.animations[0].extras.modelKey
+    assert.equal(key,'ast63')
+    assert.equal(glb.scenes[glb.scene].extras.generatorModels[key],'Astra 6.3')
     console.log('GLB',d.suggestedFilename(),data.length)
   }
   await save()
   await page.keyboard.press('Escape')
   await $('dialog').waitFor({state:'detached'})
   await click('.themes button:first-child')
-  assert.equal(await $('.card').count(),fantasy+modern)
+  assert.equal(await $('.card').count(),576)
   await click('.tabs button:nth-child(2)')
   const loops=await $('.card').count()
   await click('.tabs button:nth-child(3)')
-  assert.equal(loops+await $('.card').count(),fantasy+modern)
+  assert.equal(loops+await $('.card').count(),576)
   await click('.tabs button:first-child')
   await $('.sort select').selectOption('short')
   const lengths=(await $('.duration').allTextContents()).map(parseFloat)
@@ -204,7 +230,7 @@ try {
   }
   await save()
   await click('.close')
-  await click('.themes button:nth-child(2)')
+  await click('[data-theme=fantasy]')
   await $('.subfilter select').selectOption('archer')
   assert.equal(await $('.card').count(),8)
   await click('.open')
@@ -234,7 +260,7 @@ try {
   }
   await page.goto(url+'?group=duo&sort=code')
   await drawn()
-  assert.equal(await $('.card').count(),18)
+  assert.equal(await $('.card').count(),34)
   for(const width of [320,375,390,640,768,1060,1280]){
     await page.setViewportSize({width,height:844})
     await idle()
@@ -259,7 +285,7 @@ try {
   assert.equal(await $('.subfilter select').inputValue(),'engineer')
   await page.goto(url+'?group=military')
   await drawn()
-  assert.equal(await $('.card').count(),modern)
+  assert.equal(await $('.card').count(),160)
   assert.deepEqual(errors,[])
   assert.deepEqual(external,[])
   console.log({mode:served?'HTTP subfolder':'offline',fantasy,modern,loops,errors,external})

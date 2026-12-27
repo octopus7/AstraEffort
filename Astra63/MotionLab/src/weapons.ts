@@ -6,14 +6,15 @@ import { Batch, finishes, type Point } from './weapons/forge'
 import { lantern, lanternLight } from './weapons/lantern'
 
 type Side = 'L' | 'R'
-type Item = Exclude<Weapon, 'none' | 'bow' | 'rifle' | 'pistol'>
+type Item = Exclude<Weapon, 'none' | 'bow' | 'rifle' | 'pistol' | import('./types').SurvivorGun>
 const tip: Record<Item, number> = {
   sword: 1, axe: .91, spear: 1.42, staff: 1.2, daggers: .42, shield: .18,
   greatsword: 1.31, hammer: 1.02, lantern: 0,
 }
 
 function held(weapon: Weapon, side: Side): Item | undefined {
-  if (weapon === 'none' || weapon === 'bow' || weapon === 'rifle' || weapon === 'pistol') return
+  if (weapon === 'none' || weapon === 'bow' || weapon === 'rifle' || weapon === 'pistol' ||
+      weapon === 'shotgun' || weapon === 'revolver' || weapon === 'longrifle') return
   if (side === 'R') return weapon === 'shield' ? 'sword' : weapon
   if (weapon === 'daggers' || weapon === 'shield') return weapon
 }

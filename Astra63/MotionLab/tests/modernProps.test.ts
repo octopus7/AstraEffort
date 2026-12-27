@@ -6,7 +6,7 @@ import {bakeMotion,exportGlb} from '../src/export'
 import {World} from '../src/world'
 import type {V} from '../src/types'
 
-const added=entries.filter(m=>m.prop)
+const added=entries.filter(m=>m.theme==='modern'&&m.prop)
 const sides=['L','R'] as const
 const point=(node:Object3D,xyz:V=[0,0,0])=>new Vector3(...xyz).applyMatrix4(node.matrixWorld)
 

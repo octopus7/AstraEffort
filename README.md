@@ -19,11 +19,11 @@ Both Rust builds use the same camera angle. In the 6.3 scene, a timber house ris
 
 ### MotionLab
 
-Compare **416 3D game motions** in [MotionLab](https://motionlab7.pages.dev/), including 256 fantasy and 160 modern warfare animations. For two-character scenes like [Radio Handoff](https://motionlab7.pages.dev/?motion=modern-teamwork-radio&lang=en), you can save the movements of both characters and their shared gear in a single GLB file.
+Compare **576 3D game motions** in [MotionLab](https://motionlab7.pages.dev/) across five themes (Fantasy, Modern Warfare, Apocalypse, Dating Sim, and Life Sim). The Shared tab shows 90 motions on gray mannequins. For scenes like [Radio Handoff](https://motionlab7.pages.dev/?motion=modern-teamwork-radio&lang=en), you can save both characters and their gear in one GLB file.
 
 [![MotionLab cover illustration of two soldiers in olive and blue uniforms passing a radio](Astra63/MotionLab/public/motionlab-modern.webp)](https://motionlab7.pages.dev/?theme=modern)
 
-[Open in browser](https://motionlab7.pages.dev/) · [34 Duo Moves](https://motionlab7.pages.dev/?group=duo&lang=en) · [Usage and local setup](Astra63/MotionLab/README.en.md) · [한국어](Astra63/MotionLab/README.md) · [日本語](Astra63/MotionLab/README.ja.md)
+[Open in browser](https://motionlab7.pages.dev/) · [53 Duo Moves](https://motionlab7.pages.dev/?theme=all&group=duo&lang=en) · [Usage and local setup](Astra63/MotionLab/README.en.md) · [한국어](Astra63/MotionLab/README.md) · [日本語](Astra63/MotionLab/README.ja.md)
 
 ### RustCraft
 

@@ -89,7 +89,7 @@ export function previewTime(entry:Entry,seconds:number) {
   // A paused gallery is still useful on first visit. Open near a distinct
   // pose, then cycle from there without synchronizing unrelated attacks.
   const cue = entry.cues?.find(c=>['slash','fire','frost','lightning','heal','burst'].includes(c.kind))
-  const start=beats[entry.id] ?? (cue?cue.at+(cue.end-cue.at)*.43:entry.loop?.25:.5)
+  const start=entry.preview ?? beats[entry.id] ?? (cue?cue.at+(cue.end-cue.at)*.43:entry.loop?.25:.5)
   const length=entry.duration+(entry.loop?0:.24)
   return Math.min(1,((seconds+start*entry.duration)%length)/entry.duration)
 }

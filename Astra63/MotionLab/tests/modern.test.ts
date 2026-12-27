@@ -15,7 +15,7 @@ test('modern groups have independent labels, consecutive codes and Korean marker
   assert.equal(motions.length,160)
   const list=entries.filter(e=>e.theme==='modern')
   assert.equal(totals.fantasy,256)
-  assert.equal(totals.all,256+motions.length)
+  assert.equal(totals.modern,motions.length)
   assert.deepEqual(list.map(e=>e.id),motions.map(m=>m.id))
   assert.deepEqual(list.map(e=>e.code),motions.map((_,i)=>'W'+String(i+1).padStart(3,'0')))
   for (const key of ['id','title','en'] as const)
@@ -260,7 +260,9 @@ test('articulated rifle parts stay with the supporting glove during contact',()=
     rifleStock:[.29,.71,.037,.055,-.181]}
   for(const m of motions.filter(m=>m.part)) {
     const world=new World(m)
-    const [a,b,x,y,z]=contacts[m.part!.name]
+    const name=m.part!.name
+    assert.ok(name in contacts,name)
+    const [a,b,x,y,z]=contacts[name as keyof typeof contacts]
     const part=world.rig.group.getObjectByName(m.part!.name)!
     let travel=0
     try{

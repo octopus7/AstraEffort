@@ -23,7 +23,7 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   varying vec2 floorPosition;
   uniform vec3 innerStone, outerStone, gold, silver;
-  uniform bool modern;
+  uniform bool modern, wasteland;
   uniform vec2 fade;
   uniform vec4 shadow[SHADOW_COUNT];
 
@@ -45,7 +45,16 @@ const fragmentShader = /* glsl */ `
     float dt = max(0.0001, length(vec2(dot(dx,tangent), dot(dy,tangent))));
 
     vec3 color = mix(innerStone, outerStone, smoothstep(0.15, 1.95, r));
-    if (modern) {
+    if (wasteland) {
+      // Broken amber lane markings on the concrete pad.
+      float lane = abs(p.x) - .73;
+      float worn = smoothstep(.29, .38, abs(fract(p.y * 2.0) - .5));
+      float bars = stroke(lane, .022, dr) * (1.0 - worn);
+      float line = stroke(lane - .065, .006, dr);
+      float seam = stroke(abs(p.y) - .82, .003, dr);
+      color = mix(color, gold, .32 * bars + .17 * line);
+      color = mix(color, outerStone, .65 * seam);
+    } else if (modern) {
       vec2 line = abs(fract(p*2.0+.5)-.5)*.5;
       vec2 px = max(abs(dx)+abs(dy),vec2(.0001));
       float grid=max(stroke(line.x,.002,px.x),stroke(line.y,.002,px.y));
@@ -99,7 +108,7 @@ const fragmentShader = /* glsl */ `
   }
 `
 
-export function createStage(modern=false,paired=false,footprint?:{spots:Spot[],extent:number}): THREE.Group {
+export function createStage(modern=false,paired=false,footprint?:{spots:Spot[],extent:number},wasteland=false): THREE.Group {
   const stage = new THREE.Group()
   stage.name = 'Celestial floor'
   const samples = Array.from({ length: paired?2:1 }, () =>
@@ -111,10 +120,10 @@ export function createStage(modern=false,paired=false,footprint?:{spots:Spot[],e
     name: 'Engraved brass on slate',
     defines: { SHADOW_COUNT: sampleCount*samples.length+contacts.length },
     uniforms: {
-      modern: { value: modern },
+      modern: { value: modern }, wasteland: { value:wasteland },
       shadow: { value: [...samples.flat(),...contacts] },
       fade: { value: new THREE.Vector2(extent>2.85?extent*.55:1.08,extent) },
-      innerStone: { value: new THREE.Color(modern?0x3d4948:0x2d444f) },
+      innerStone: { value: new THREE.Color(wasteland?0x55463d:modern?0x3d4948:0x2d444f) },
       outerStone: { value: new THREE.Color(0x132431) },
       gold: { value: new THREE.Color(0xc3a06b) },
       silver: { value: new THREE.Color(0x6394a7) },
@@ -131,6 +140,12 @@ export function createStage(modern=false,paired=false,footprint?:{spots:Spot[],e
   const key = new THREE.DirectionalLight(0xffe8cd, modern?2.84:2.30)
   const fill = new THREE.DirectionalLight(0xbadbff, 1.10)
   const rim = new THREE.DirectionalLight(modern?0xb9efff:0x91e8ff, modern?3.65:2.45)
+  if(wasteland){
+    key.intensity=2.65
+    rim.color.setHex(0xffc488)
+    rim.intensity=3.6
+    fill.intensity=1.45
+  }
   key.position.set(-3, 4.5, 4)
   fill.position.set(4, 1.8, 3)
   rim.position.set(1.5, 2.2, -4)

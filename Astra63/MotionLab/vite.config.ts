@@ -30,9 +30,9 @@ export default defineConfig({
   build:{
     target:'es2022',
     modulePreload:false,
-    // The portable archive deliberately has one script, including Three.js
-    // and all motion data. Keep a 1.8 MB uncompressed budget for it.
-    chunkSizeWarningLimit:1800,
+    // One offline script includes Three.js, three languages and the public motions.
+    // The release script also checks its size over the wire.
+    chunkSizeWarningLimit:2750,
     rollupOptions:{output:{format:'iife',inlineDynamicImports:true}}
   }
 })

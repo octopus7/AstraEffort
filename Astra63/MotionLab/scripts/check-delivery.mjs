@@ -5,7 +5,8 @@ import { createHash } from 'node:crypto'
 import { unzipSync, strFromU8 } from 'fflate'
 import validator from 'gltf-validator'
 import assert from 'node:assert/strict'
-import { entries, totals } from '../src/catalog.ts'
+import { entries, totals, themeTotals, themeList, pairCount } from '../src/catalog.ts'
+import { generatorModels, modelsIn } from '../src/generators.ts'
 
 const {version}=JSON.parse(readFileSync('package.json','utf8'))
 const qa=process.argv.includes('--qa')
@@ -34,19 +35,37 @@ for (const [name,bytes] of Object.entries(web)) {
 }
 const manifest=JSON.parse(strFromU8(animations['motions.json']))
 assert.equal(manifest.version,version)
-assert.deepEqual(manifest.totals,totals)
+assert.deepEqual(manifest.totals,themeTotals)
+assert.deepEqual(manifest.sourceTotals,totals)
+assert.equal(manifest.pairCount,pairCount)
+assert.deepEqual(manifest.generatorModels,modelsIn(entries))
 const {clips}=manifest
 assert.equal(clips.length,entries.length)
-assert.deepEqual(totals,{fantasy:256,modern:160,all:416})
-assert.equal(clips.filter(c=>c.actors===2).length,34)
-assert.equal(clips.filter(c=>c.prop).length,32)
+assert.deepEqual(totals,{fantasy:256,modern:160,apocalypse:64,romance:32,life:64,all:576})
+assert.equal(new Set(clips.map(c=>c.id)).size,576)
+assert.equal(clips.filter(c=>c.actors===2).length,53)
+assert.deepEqual(clips.filter(c=>c.sourceTheme==='romance').map(c=>c.code),
+  Array.from({length:32},(_,i)=>'R'+String(i+9).padStart(3,'0')))
+assert.equal(clips.filter(c=>c.sourceTheme==='modern'&&c.actors===2).length,34)
+assert.equal(clips.filter(c=>c.sourceTheme==='modern'&&c.prop).length,32)
+assert.equal(clips.filter(c=>c.theme==='shared').length,90)
 const csv=strFromU8(animations['motions.csv']).split(/\r?\n/)
 assert.equal(csv.length,clips.length+1)
+assert.ok(csv[0].endsWith(',"생성 모델 키"'))
 const paths=new Map()
 for(const [i,clip] of clips.entries()){
-  for (const key of ['code','title','en','id','weapon','duration','loop','group','theme'])
+  assert.ok(Object.hasOwn(generatorModels,clip.modelKey),clip.id)
+  assert.equal(clip.modelKey,entries[i].modelKey,clip.id)
+  assert.ok(csv[i+1].endsWith(',"'+clip.modelKey+'"'),clip.id)
+  for (const key of ['code','title','en','id','weapon','duration','loop','group'])
     assert.equal(clip[key],entries[i][key],clip.id+' '+key)
-  assert.match(clip.path,/^(Fantasy|Modern)\/[a-z0-9-]+\.glb$/)
+  const {theme,shared}=entries[i]
+  assert.equal(clip.sourceTheme,theme)
+  assert.equal(clip.theme,shared?'shared':theme)
+  assert.equal(clip.mannequin,shared?true:undefined)
+  assert.equal(clip.sharedKind,shared?.kind)
+  assert.deepEqual(clip.sharedWith,shared?.themes)
+  assert.match(clip.path,/^(Fantasy|Modern|Apocalypse|Romance|Life|Shared)\/[a-z0-9-]+\.glb$/)
   assert.equal(clip.path.split('/')[0].toLowerCase(),clip.theme)
   assert.equal(clip.actors,entries[i].partner?2:1)
   assert.equal(clip.partner,entries[i].partner?.role)
@@ -78,8 +97,12 @@ for (const [name,expected] of paths) {
     }
   }
   assert.deepEqual(glb.animations.map(a=>a.name),expected.map(c=>c.id))
+  assert.deepEqual(glb.scenes[glb.scene].extras.generatorModels,modelsIn(expected),name)
   for(const [i,animation] of glb.animations.entries()){
     const clip=expected[i]
+    assert.equal(animation.extras.modelKey,clip.modelKey,clip.id)
+    assert.equal(animation.extras.mannequin,clip.mannequin,clip.id)
+    assert.equal(glb.nodes.some(n=>n.name==='Mannequin'),!!clip.mannequin,clip.id)
     if(clip.sharedProp) assert.ok(animation.channels.some(c=>glb.nodes[c.target.node].name===clip.sharedProp))
     if(clip.propRoot)assert.ok(glb.nodes.some(n=>n.name===clip.propRoot),clip.code)
     for(const node of clip.propNodes??[])assert.ok(
@@ -104,7 +127,7 @@ for (const [name,expected] of paths) {
   }
 }
 console.log({webFiles:names.length,glbs:paths.size,keys,infos,uniqueTracks:motionData.size})
-for(const theme of ['fantasy','modern','all']){
+for(const theme of themeList){
   const list=clips.filter(m=>theme==='all'||m.theme===theme)
   console.log(theme,{groups:new Set(list.map(m=>m.group)).size,total:list.length,
     loops:list.filter(m=>m.loop).length,seconds:+list.reduce((sum,c)=>sum+c.duration,0).toFixed(3)})

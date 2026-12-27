@@ -10,14 +10,14 @@ mkdirSync(out,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
 const errors=[]
 try{
-  const p=await browser.newPage({viewport:{width:1440,height:995},reducedMotion:'reduce'})
+  const p=await browser.newPage({locale:'ko-KR',viewport:{width:1440,height:995},reducedMotion:'reduce'})
   p.on('pageerror',e=>errors.push(e.message))
   p.on('console',m=>{if(m.type()==='error') errors.push(m.text().slice(0,240))})
   await p.goto(pathToFileURL(resolve('dist/index.html')).href+'?theme=all&sort=code')
   await p.locator('.card canvas[data-drawn]').first().waitFor({timeout:15000})
   await p.evaluate(()=>document.fonts.ready)
   const total=await p.locator('.card').count()
-  assert.equal(total,384)
+  assert.equal(total,576)
   const records=[]
   const cols=await p.evaluate(()=>getComputedStyle(document.querySelector('.grid')).gridTemplateColumns.split(' ').length)
   for(let i=0;i<total;i+=cols*3){

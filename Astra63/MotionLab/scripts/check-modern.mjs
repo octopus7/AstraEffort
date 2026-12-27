@@ -14,7 +14,7 @@ import { createProp } from '../src/modern/props.ts'
 
 const items=entries.filter(m=>m.theme==='modern')
 assert.equal(items.length,160)
-assert.equal(entries.length,416)
+assert.equal(entries.length,576)
 assert.equal(items.filter(m=>m.partner).length,34)
 const qa=process.argv.includes('--qa')
 const propsOnly=process.argv.includes('--props')
@@ -88,7 +88,7 @@ try{
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,250))})
   p.on('request',req=>{if(/^https?:/.test(req.url()))errors.push(req.url())})
   const url=pathToFileURL(resolve(qa?'.qa/modern/build-160':'dist','index.html')).href
-  await p.goto(url+'?theme=modern&sort=code')
+  await p.goto(url+'?theme=modern&group=military&shared=1&original=1&sort=code')
   await p.locator('.card canvas[data-drawn]').first().waitFor()
   await p.evaluate(()=>document.fonts.ready)
   assert.deepEqual(await p.locator('.card .code').allTextContents(),items.map(m=>m.code))

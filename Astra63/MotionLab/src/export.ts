@@ -9,6 +9,9 @@ import { createRig, type Rig } from './rig'
 import { createPartner, partnerPrefix } from './partner'
 import { createRadio, radioNode } from './modern/handset'
 import { createProp } from './modern/props'
+import { modelsIn } from './generators'
+import { romanceTracks, isRomance } from './romance/cast'
+import { rad } from './pose'
 import { joints, type Joint, type Motion } from './types'
 
 function sampleTimes(motion: Motion, fps: number): number[] {
@@ -146,6 +149,10 @@ export function bakeMotion(motion: Motion, fps = 60): AnimationClip {
   }
   const part = motion.part
   const partPositions = part ? new Float32Array(times.length*3) : undefined
+  if(part?.rotation){
+    equip(rig,motion.weapon,[part.name])
+    turning.push(rig.bones.gripR.getObjectByName(part.name)!)
+  }
   const scales = moving.map(vector)
   const rotations = [...joints.map(name => rig.bones[name]), ...moving, ...turning].map(node => ({
     node, values: new Float32Array(times.length * 4),
@@ -159,6 +166,10 @@ export function bakeMotion(motion: Motion, fps = 60): AnimationClip {
     rig.apply(motion.sample(t))
     prop?.apply(t)
     if(part && partPositions) partPositions.set(part.position(t),i*3)
+    if(part?.rotation){
+      const [x,y,z]=part.rotation(t)
+      rig.bones.gripR.getObjectByName(part.name)!.rotation.set(rad(x),rad(y),rad(z),'YXZ')
+    }
     if (arrow) updateBow(rig, motion, t)
 
     // The live bow parks an invisible arrow back at its rest. Retain its last
@@ -211,11 +222,14 @@ export function bakeMotion(motion: Motion, fps = 60): AnimationClip {
     if(partner.radio) tracks.push(new VectorKeyframeTrack(
       radioNode+'.position',times,Float32Array.from(samples.flatMap(partner.radio))))
   }
+  if(!motion.mannequin && isRomance(motion.group))tracks.push(...romanceTracks(motion,times))
   const clip = new AnimationClip(id, duration, tracks)
   clip.userData = {
     fps, weapon: motion.weapon, loop: motion.loop,
     markers: motion.markers.map(({ at, label }) => ({ time: at * duration, label })),
   }
+  if(motion.modelKey!==undefined) clip.userData.modelKey=motion.modelKey
+  if(motion.mannequin)clip.userData.mannequin=true
   if (motion.shots?.length) {
     clip.userData.shots = motion.shots.map(({ start, release, end }) => ({
       start: start * duration, release: release * duration, end: end * duration,
@@ -234,6 +248,7 @@ export async function exportGlb(motions: Motion[], fps = 60): Promise<ArrayBuffe
   const ids = new Set<string>()
   for (const motion of motions) {
     if (motion.weapon !== weapon) throw new Error('All motions must use the same weapon')
+    if (!!motion.mannequin!==!!motions[0].mannequin || isRomance(motion.group)!==isRomance(motions[0].group)) throw new Error('Incompatible character models')
     if (!!motion.partner!==!!motions[0].partner) throw new Error('All motions must use the same actor count')
     if (!!motion.partner?.radio!==!!motions[0].partner?.radio) throw new Error('Incompatible shared prop')
     if (motion.prop?.id!==motions[0].prop?.id) throw new Error('Incompatible scene props')
@@ -241,15 +256,18 @@ export async function exportGlb(motions: Motion[], fps = 60): Promise<ArrayBuffe
     ids.add(motion.id)
   }
 
+  const generatorModels = modelsIn(motions)
   const animations = motions.map(motion => bakeMotion(motion, fps))
   const rig = createRig()
   const scene = new Scene()
+  if(Object.keys(generatorModels).length) scene.userData.generatorModels=generatorModels
   // A multi-school selection shares the first motion's character and palette.
-  dress(rig, motions[0].group)
+  const first=motions[0]
+  dress(rig, first.group,first.mannequin,!!first.prop||weapon!=='none'||first.group==='engineer')
   const skin = rig.group.children.find(node => node instanceof SkinnedMesh)
   if (!skin) throw new Error('Missing character skin')
   scene.name = `${skin.name || 'MotionLab'} - ${weapon}`
-  const partner=motions[0].partner?createPartner(motions.some(m=>m.partner?.compression)):undefined
+  const partner=first.partner?createPartner(motions.some(m=>m.partner?.compression),first.group,first.mannequin,!!first.prop):undefined
   try {
     equip(rig, weapon, motions.flatMap(m=>m.part?[m.part.name]:[]))
     // Skins stay at scene level. Give each paired root its own identity

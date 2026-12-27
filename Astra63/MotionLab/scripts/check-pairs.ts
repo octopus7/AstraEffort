@@ -23,7 +23,7 @@ function indices(g:BufferGeometry){
 
 const samples=30
 const results=[]
-for(const m of entries.filter(m=>m.partner||m.prop)){
+for(const m of entries.filter(m=>m.theme==='modern'&&(m.partner||m.prop))){
   const w=new World(m)
   const cameras=[.58,.86,1.09,1.25,1.9].flatMap(aspect=>
     (['default','front','side','back'] as const).map(angle=>{
@@ -67,7 +67,7 @@ for(const m of entries.filter(m=>m.partner||m.prop)){
 }
 mkdirSync('.qa/modern',{recursive:true})
 writeFileSync('.qa/modern/pair-geometry.json',JSON.stringify(results,null,2))
-assert.equal(entries.filter(m=>m.partner).length,34)
+assert.equal(entries.filter(m=>m.theme==='modern'&&m.partner).length,34)
 assert.equal(results.length,50)
 for(const x of results){
   assert.ok(x.ndc<.975,x.code+' outside framing margin')

@@ -12,11 +12,13 @@ export type V = [number,number,number]
 export const joints = ['root','spine','chest','neck','head','upperArmL','forearmL','handL','upperArmR','forearmR','handR','thighL','shinL','footL','thighR','shinR','footR','gripL','gripR'] as const
 export type Joint = typeof joints[number]
 export type Pose = Partial<Record<Joint | 'move' | 'ankleL' | 'ankleR' | 'poleL' | 'poleR', V>>
-export type Weapon = 'sword'|'axe'|'staff'|'spear'|'daggers'|'shield'|'none'|'bow'|'greatsword'|'hammer'|'lantern'|'rifle'|'pistol'
+export type SurvivorGun = 'shotgun'|'revolver'|'longrifle'
+export type Weapon = 'sword'|'axe'|'staff'|'spear'|'daggers'|'shield'|'none'|'bow'|'greatsword'|'hammer'|'lantern'|'rifle'|'pistol'|SurvivorGun
 export type Effect = 'slash'|'spark'|'rune'|'burst'|'heal'|'dust'|'frost'|'fire'|'lightning'|'shadow'
 export type Anchor = 'gripL'|'gripR'|'tipR'|'tipL'|'floor'|'chest'|'head'|'footL'|'footR'
 export interface Cue { at:number; end:number; kind:Effect; anchor:Anchor; scale?:number; color?:string }
 export type RiflePart = 'rifleMagazine' | 'rifleHandle' | 'rifleStock'
+export type GunPart = RiflePart | 'pumpSlide' | 'revolverDrum' | 'huntingBolt'
 /** Local coordinates relative to the named node's parent. Rotation uses
  * the rig's YXZ order in degrees. The prop root is in the actors' world. */
 export type PropTrack = {
@@ -31,6 +33,10 @@ export interface SceneProp {
 }
 export interface Motion {
  id:string // lower-case English kebab
+ readonly modelKey?:import('./generators').ModelKey // required on registered catalog entries
+ mannequin?:boolean // use the neutral body with the original skeleton and props
+  readonly excludeFromRelease?:boolean // pending final review, including shared variants
+  readonly catalogCode?:string // reserved code when a source has unpublished slots
  title:string // Korean, short distinctive name
  en:string // English name
  group:string // = module basename
@@ -40,7 +46,8 @@ export interface Motion {
  sample:(t:number)=>Pose // normalized 0..1, deterministic
  markers:{at:number;label:string}[] // normalized 0..1 Korean e.g. 준비, 타격, 회수
  cues?:Cue[] // normalized
- part?:{name:RiflePart;position:(t:number)=>V} // local offset relative to gripR, metres
+ part?:{name:GunPart;position:(t:number)=>V;rotation?:(t:number)=>V} // local to gripR
+ preview?:number // normalized starting beat for gallery tiles
  prop?:SceneProp
  partner?:{
    role:string

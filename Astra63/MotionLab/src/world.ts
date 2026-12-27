@@ -5,9 +5,12 @@ import {
 import type { Motion } from './types'
 import { createRig } from './rig'
 import { createPartner } from './partner'
+import { applyRomance, isRomance } from './romance/cast'
 import { createRadio } from './modern/handset'
 import { createProp, propFootprint } from './modern/props'
-import { dress,equip,isModern } from './loadout'
+import { survivorFootprint } from './apocalypse/footprint'
+import { dress,equip,isModern,isSurvivor } from './loadout'
+import { rad } from './pose'
 import { updateBow } from './bow'
 import { createStage, disposeStage, updateStage } from './stage'
 import { createFx } from './fx'
@@ -29,15 +32,16 @@ export class World {
 
   constructor(readonly motion:Motion) {
     this.prop=motion.prop?createProp(motion.prop):undefined
-    const footprint=motion.prop&&this.prop?propFootprint(motion.prop.id,this.prop.root):undefined
-    this.stage=createStage(isModern(motion.group),!!motion.partner,footprint)
-    dress(this.rig,motion.group)
+    const footprint=motion.prop&&this.prop
+      ?(isSurvivor(motion.group)?survivorFootprint:propFootprint)(motion.prop.id,this.prop.root):undefined
+    this.stage=createStage(isModern(motion.group),!!motion.partner,footprint,isSurvivor(motion.group))
+    dress(this.rig,motion.group,motion.mannequin,!!motion.prop||motion.weapon!=='none'||motion.group==='engineer')
     equip(this.rig,motion.weapon,motion.part?[motion.part.name]:[])
     this.fx=createFx(this.rig,motion)
     this.scene.add(this.stage,this.rig.group,this.fx.group)
     if(this.prop)this.scene.add(this.prop.root)
     if(motion.partner) {
-      this.partner=createPartner(!!motion.partner.compression)
+      this.partner=createPartner(!!motion.partner.compression,motion.group,motion.mannequin,!!motion.prop)
       this.scene.add(this.partner.group)
       if(motion.partner.radio) {
         this.radio=createRadio()
@@ -60,10 +64,18 @@ export class World {
       if(compression) this.partner.skin.morphTargetInfluences![0]=compression(t)
       if(this.radio && this.motion.partner.radio) this.radio.position.fromArray(this.motion.partner.radio(t))
     }
+    if(!this.motion.mannequin && isRomance(this.motion.group)){
+      applyRomance(this.rig,this.motion,t)
+      if(this.partner)applyRomance(this.partner,this.motion,t,true)
+    }
     const part=this.motion.part
     if(part){
       const piece=this.rig.bones.gripR.getObjectByName(part.name)!
       piece.position.fromArray(part.position(t))
+      if(part.rotation){
+        const [x,y,z]=part.rotation(t)
+        piece.rotation.set(rad(x),rad(y),rad(z),'YXZ')
+      }
       piece.updateMatrixWorld()
     }
     if(this.motion.weapon==='bow') updateBow(this.rig,this.motion,t)

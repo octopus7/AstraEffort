@@ -68,6 +68,14 @@ const nod: Motion = {
 - 각 리그의 루트 상위에는 항등 변환을 둡니다. Blender가 두 골격을 서로 다른 Armature로 가져오도록 `RangerRig`, `PartnerRig` 이름을 유지합니다. 스킨 메시는 장면 바로 아래에 둡니다.
 - 분류를 추가할 때는 `src/modern/index.ts`, `src/loadout.ts`, `src/sets.ts`, `src/icons.ts`, `src/catalog.ts`를 함께 확인합니다. 새 장비의 범위는 `src/framing.ts`에 반영하고 궤적 끝점과 장비 끝점을 대조합니다.
 
+## 여러 테마에서 쓰는 모션
+
+기존 동작과 자세, 타이밍, 소품 접촉이 같다면 `src/shared.ts`에서 해당 ID의 사용 테마를 추가합니다. 동작은 원본 분류에 한 번만 두고 카드 번호와 생성 모델 키를 유지하세요. 같은 ID를 두 번 등록하면 빌드에서 오류가 발생합니다.
+
+`themeTotals`는 공용으로 옮긴 동작을 한 번만 셉니다. `totals`는 제작 당시의 테마별 수량입니다. `displayEntry`는 공용 카드의 기본 외형을 회색 마네킹으로 바꾸고, 원본 보기를 선택하면 원래 인물을 돌려줍니다. 소품과 상대역은 두 외형에 모두 연결해야 합니다.
+
+애니메이션 ZIP의 `motions.json`에는 표시 테마 `theme`, 제작 테마 `sourceTheme`, 공용 분류 `sharedKind`와 사용 테마 목록 `sharedWith`가 기록됩니다. `npm.cmd run check:shared`로 표시 수량, 외형 전환, 두 인물의 GLB 저장을 검사하세요.
+
 ## 화면과 내보내기
 
 `src/framing.ts`는 각 모션의 49개 시점에서 모든 인물과 장비의 범위를 측정합니다. 기본 구도는 `yaw`, `pitch`, `focus`, `height`로 조정합니다. 화면의 궤적·뼈대·시각 효과는 재생용 오버레이입니다. `src/world.ts`와 `src/export.ts`는 같은 장비 선택 함수와 자세 샘플러를 사용합니다.

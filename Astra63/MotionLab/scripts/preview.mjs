@@ -13,11 +13,12 @@ const {clips}=JSON.parse(new TextDecoder().decode(unzipSync(readFileSync('Motion
 const modern=process.argv.includes('--modern')
 const playlist=modern
   ?['W032','W031','W073','W074','W075','W076','W077','W078','W079','W080',
-    'W065','W067','W068','W069','W070','W071','W072','W066']
+    'W065','W067','W068','W069','W070','W071','W072','W066',
+    ...clips.filter(c=>c.actors===2 && c.code>='W129').map(c=>c.code)]
   :['M001','M090','M008','M122','M175','W002','W011','W019','W025','W028']
-if(modern)assert.deepEqual([...playlist].sort(),clips.filter(c=>c.actors===2).map(c=>c.code))
+if(modern)assert.deepEqual([...playlist].sort(),clips.filter(c=>c.sourceTheme==='modern'&&c.actors===2).map(c=>c.code))
 const fps=30
-const out=modern?'Screenshots/modern-duo.mp4':'Screenshots/preview.mp4'
+const out=modern?'Screenshots/modern-duo-v1.2.mp4':'Screenshots/preview.mp4'
 mkdirSync('Screenshots',{recursive:true})
 mkdirSync('.qa/reel',{recursive:true})
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
@@ -25,10 +26,10 @@ const encoder=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','imag
 const finish=once(encoder,'exit')
 let count=0
 try{
-  const p=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'})
+  const p=await browser.newPage({locale:'ko-KR',viewport:{width:1440,height:960},reducedMotion:'reduce'})
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
-  await p.goto(pathToFileURL(resolve('dist/index.html')).href+(modern?'?group=duo':'?theme=all'))
+  await p.goto(pathToFileURL(resolve('dist/index.html')).href+(modern?'?group=duo&original=1':'?theme=all'))
   await p.locator('canvas[data-drawn]').first().waitFor()
   await p.evaluate(()=>document.fonts.ready)
   await p.addStyleTag({content:modern?'dialog{width:954px}.viewport{height:660px}':'dialog{width:1282px}.viewport{height:720px}'})

@@ -2,19 +2,27 @@
 
 [한국어](README.md) · [English](README.en.md) · **日本語**
 
-[ウェブ版を開く](https://motionlab7.pages.dev/) · [現代戦 160種](https://motionlab7.pages.dev/?theme=modern&lang=ja) · [2人の連携 34種](https://motionlab7.pages.dev/?group=duo&lang=ja) · [ファンタジー 256種](https://motionlab7.pages.dev/?theme=fantasy&lang=ja) · [すべて 416種](https://motionlab7.pages.dev/?theme=all&lang=ja)
+[すべて 576種](https://motionlab7.pages.dev/?theme=all&lang=ja) · [共通 90種](https://motionlab7.pages.dev/?theme=shared&lang=ja) · [2人の動き 53種](https://motionlab7.pages.dev/?theme=all&group=duo&lang=ja) · [現代戦の全160種を見る](https://motionlab7.pages.dev/?group=military&shared=1&lang=ja)
 
 [![オリーブ色と青の服を着た2人の隊員が無線機を受け渡すMotionLabのイラスト](public/motionlab-modern.webp)](https://motionlab7.pages.dev/?motion=modern-teamwork-radio&lang=ja)
 
 [無線機の受け渡し](https://motionlab7.pages.dev/?motion=modern-teamwork-radio&lang=ja)を開き、**軌跡 → 無線機**を選んでタイムラインを動かしてみてください。1台の無線機が一方の手からもう一方の手へと渡っていきます。**GLBを保存**ボタンを押すと、2人のキャラクターと無線機の動きが1つのファイルに保存されます。
 
-MotionLabは、ゲーム用の3Dモーションをカードで見比べてダウンロードできるウェブ図鑑です。TypeScriptで記述した動作と装備をThree.jsでリアルタイムに描画します。ループは1周期分、2人が登場するシーンは1つのモーションとして数えると、全モーションの再生時間は約18分5秒です。
+MotionLabは、ゲーム用の3Dモーションをカードで見比べてダウンロードできるウェブ図鑑です。TypeScriptで記述した動作と装備をThree.jsでリアルタイムに描画します。ループは1周期分、2人が登場するシーンは1つのモーションとして数えると、全モーションの再生時間は約27分55秒です。
 
-| テーマ | コード | 詳細カテゴリ | ループ | 単発 | 合計 |
+| テーマ | 元のコード範囲 | ループ | 単発 | 2人 | 合計 |
 | --- | --- | ---: | ---: | ---: | ---: |
-| ファンタジー | M001–M256 | 32 | 60 | 196 | 256 |
-| 現代戦 | W001–W160 | 20 | 40 | 120 | 160 |
-| すべて | | 52 | 100 | 316 | 416 |
+| [共通](https://motionlab7.pages.dev/?theme=shared&lang=ja) | 元の番号を維持 | 35 | 55 | 22 | 90 |
+| [ファンタジー](https://motionlab7.pages.dev/?theme=fantasy&lang=ja) | M001–M256 | 47 | 179 | 0 | 226 |
+| [現代戦](https://motionlab7.pages.dev/?theme=modern&lang=ja) | W001–W160 | 29 | 97 | 17 | 126 |
+| [アポカリプス](https://motionlab7.pages.dev/?theme=apocalypse&lang=ja) | A001–A064 | 13 | 42 | 0 | 55 |
+| [恋愛シミュレーション](https://motionlab7.pages.dev/?theme=romance&lang=ja) | R009–R040 | 7 | 16 | 6 | 23 |
+| [生活シミュレーション](https://motionlab7.pages.dev/?theme=life&lang=ja) | L001–L064 | 19 | 37 | 8 | 56 |
+| すべて | | 150 | 426 | 53 | 576 |
+
+**共通**タブでは、複数のテーマで使うモーションをグレーのマネキンで表示します。ほかのテーマで**共通モーションを含む**をオンにすると、そのテーマに合う共通モーションが一覧に加わります。合計を出すときは、各モーションを1回だけ数えます。たとえば、[恋愛モーション32種](https://motionlab7.pages.dev/?theme=all&q=romance&sort=code&lang=ja)のうち、23種は**恋愛**タブに、9種は**共通**タブにあります。**元のキャラクター**をオンにするか、詳細画面で**元のキャラクターを表示**を押すと、元のキャラクターに切り替わります。GLBには選択した姿のキャラクターが保存されます。
+
+[携帯バーナーに点火する](https://motionlab7.pages.dev/?motion=apocalypse-camp-burner&lang=ja)では火をつける手の動きに、[手をつないで歩く](https://motionlab7.pages.dev/?motion=romance-walk-hand-in-hand&lang=ja)と[二人で物干しロープを引く](https://motionlab7.pages.dev/?motion=life-visit-clothesline&lang=ja)では2人が歩幅と手の位置を合わせる様子に注目してください。
 
 ## はじめに
 
@@ -28,7 +36,7 @@ MotionLabは、ゲーム用の3Dモーションをカードで見比べてダウ
 
 [火器](https://motionlab7.pages.dev/?group=firearms&lang=ja) · [機動・格闘](https://motionlab7.pages.dev/?group=maneuver&lang=ja) · [任務・教練](https://motionlab7.pages.dev/?group=duty&lang=ja) · [現場・負傷](https://motionlab7.pages.dev/?group=response&lang=ja)
 
-[2人の連携](https://motionlab7.pages.dev/?group=duo&sort=code&lang=ja)には、現場行動から2種、仲間との連携、仲間の救助、箱の運搬、担架搬送から各8種を収録しています。[負傷者を引きずって搬送](https://motionlab7.pages.dev/?motion=modern-field-drag&lang=ja)では救助者の手と仲間の肩ひもを、[胸骨圧迫](https://motionlab7.pages.dev/?motion=modern-field-cpr&lang=ja)では両手とベストの動きを側面から見比べてみてください。
+[2人の連携](https://motionlab7.pages.dev/?group=duo&sort=code&lang=ja)には、現場行動から2種、仲間との連携、仲間の救助、箱の運搬、担架搬送から各8種を収録しています。[負傷者を引きずって搬送](https://motionlab7.pages.dev/?motion=modern-field-drag&lang=ja)では**元のキャラクターを表示**を押して救助者の手と仲間の肩ひもを、[胸骨圧迫](https://motionlab7.pages.dev/?motion=modern-field-cpr&lang=ja)では両手とベストの動きを側面から見比べてみてください。
 
 | 新しいカテゴリ | モーションを見る | 見どころ |
 | --- | --- | --- |
@@ -39,8 +47,8 @@ MotionLabは、ゲーム用の3Dモーションをカードで見比べてダウ
 
 ## モーションを比較する
 
-1. 画面上部で**ファンタジー**、**現代戦**、**すべて**のいずれかを選びます。**詳細カテゴリ**で絞り込むか、名前、コード、英語のID、タグ、区間名で検索します。**現代戦 → 2人の連携**を選ぶか、`2人`と検索すると、W031・W032、W065–W080、W129–W144をまとめて表示できます。
-2. カードの星を押すと**お気に入り**に追加できます。両方のテーマから選んだモーションを一緒に見るには、テーマを**すべて**にしてお気に入りを開きます。お気に入りは現在のブラウザに保存されます。ブラウザのストレージが制限されている場合は、ウィンドウを閉じると消えることがあります。
+1. 画面上部でテーマを選びます。**詳細カテゴリ**で絞り込むか、名前、コード、英語のID、タグ、区間名で検索します。**現代戦 → 共通モーションを含む → 2人の連携**の順に選ぶと、W031・W032、W065–W080、W129–W144をまとめて表示できます。
+2. カードの星を押すと**お気に入り**に追加できます。複数のテーマから選んだモーションを一緒に見るには、テーマを**すべて**にしてお気に入りを開きます。お気に入りは現在のブラウザに保存されます。ブラウザのストレージが制限されている場合は、ウィンドウを閉じると消えることがあります。
 3. **モーション比較**をオンにすると、表示中のカードが同じ進行率と視点で再生されます。等速では1周期が3秒です。スライダーを動かすと、その位置で再生が止まります。実際の所要時間を比べるときは、このモードをオフにします。
 4. カードを開き、区間名を押すかタイムラインをドラッグします。マウスをドラッグすると視点が回転し、ホイールでズームできます。正面・側面・背面を選んだり、視点をリセットしたりできます。
 5. **軌跡**で手、武器の先端、足、骨盤のいずれかを選びます。2人のシーンでは相手の左右の手、骨盤、胸部を選べます。W068では無線機も選べます。点の間隔は再生時間全体の5%で、青緑色の線は直近0.22秒間の軌跡を示します。スケルトンとエフェクトは個別にオン・オフを切り替えられます。
@@ -92,22 +100,22 @@ MotionLabは、ゲーム用の3Dモーションをカードで見比べてダウ
 ## ゲーム用ファイル
 
 - 1つのモーションだけを使う場合は、詳細画面で**GLBを保存**ボタンを押します。画面上の再生速度や視点は保存するファイルに影響しません。
-- `npm run animations`で作成するアニメーションZIPには、キャラクターと装備の組み合わせごとにまとめた**72個のGLB**と、`motions.csv`、`motions.json`が入っています。CSVでカード番号からファイルのパスとアニメーションIDを調べ、BlenderのglTF 2.0インポート機能で開きます。複数のモーションが入ったファイルでは、アクションエディターまたはNLAでIDを指定して選びます。
+- `npm run animations`で作成するアニメーションZIPには、キャラクターと装備の組み合わせごとにまとめた**208個のGLB**と、`motions.csv`、`motions.json`が入っています。CSVでカード番号からファイルのパスとアニメーションIDを調べ、BlenderのglTF 2.0インポート機能で開きます。複数のモーションが入ったファイルでは、アクションエディターまたはNLAでIDを指定して選びます。
 - JSONには、各モーションの長さ、ループの有無、区間の目印、視覚効果や矢を放つタイミングが記録されています。時間の単位は秒です。GLBには19関節のリグ、キャラクター、装備、モーションが含まれます。IKの結果は毎秒60回を基準に記録し、素早い打撃や正確な接触が必要な箇所には中間キーを追加します。
 - 空間の単位はメートルです。上方向は+Y、正面は+Zです。移動ループは主にその場で再生する想定で、一部の姿勢の切り替えや単発モーションには骨盤の移動が含まれます。別のゲームキャラクターやUEのマネキンで使うには、関節のマッピングとリターゲティングが必要です。
 
 ### 2人のキャラクターを一緒に読み込む
 
-2人は1つのGLBに収められた同じアニメーションを使います。隊員はオリーブ色、相手は青です。Blenderでは`RangerRig`と`PartnerRig`で同じ名前のトラックを選び、開始フレームをそろえます。各リグは19関節で、相手側の関節名には`partner_`という接頭辞が付きます。2つのルートが共有する原点を保ち、シーン全体を一緒に移動してください。
+2人は1つのGLBに収められた同じアニメーションを使います。共通ファイルでは、明るさの異なるグレーのマネキンを2体使います。現代戦の元のキャラクターは、隊員がオリーブ色、相手が青です。Blenderでは`RangerRig`と`PartnerRig`で同じ名前のトラックを選び、開始フレームをそろえます。各リグは19関節で、相手側の関節名には`partner_`という接頭辞が付きます。2つのルートが共有する原点を保ち、シーン全体を一緒に移動してください。
 
 | シーン | ZIP内のファイル | 一緒に再生する要素 |
 | --- | --- | --- |
-| W031 負傷者を引きずって搬送 · W032 胸骨圧迫 | `Modern/field-pair.glb` | 搬送時は仲間の肩ひもをつかみます。胸骨圧迫では相手のベストのシェイプキーも有効にします。 |
-| W065–W067 · W069–W072 | `Modern/teamwork-pair.glb` | 手を握り合う瞬間や、手が装備やブーツに触れるタイミングは両方のリグに記録されています。 |
+| W031 負傷者を引きずって搬送 · W032 胸骨圧迫 | `Shared/field-pair.glb` · `Modern/field-pair.glb` | 胸骨圧迫では相手のベストのシェイプキーも有効にします。 |
+| W065–W067 · W069–W072 | `Shared/teamwork-pair.glb` · `Modern/teamwork-pair.glb` | W065・W066・W072は共通ファイルに入っています。 |
 | W068 無線機の受け渡し | `Modern/teamwork-radio-pair.glb` | 2人と同じ原点で`FieldRadio`の移動トラックを再生します。 |
-| W073–W080 仲間の救助 | `Modern/rescue-pair.glb` | 負傷者と救助者の動作を同じ速度で再生します。 |
-| W129–W133 · W135–W136 箱の運搬 | `Modern/cargo-pair.glb` | 手と取っ手の位置が合うように、2つのリグと`CargoBox`を一緒に再生します。 |
-| W134 箱を持って段差をまたぐ | `Modern/cargo-step-pair.glb` | `CargoPassage`内では箱だけが動き、段差はその場に固定されています。 |
+| W073–W080 仲間の救助 | `Shared/rescue-pair.glb` · `Modern/rescue-pair.glb` | W073–W077は共通ファイルに入っています。 |
+| W129–W133 · W135–W136 箱の運搬 | `Shared/cargo-pair.glb` | 手と取っ手の位置が合うように、2つのリグと`CargoBox`を一緒に再生します。 |
+| W134 箱を持って段差をまたぐ | `Shared/cargo-step-pair.glb` | `CargoPassage`内では箱だけが動き、段差はその場に固定されています。 |
 | W137–W141 · W143–W144 担架搬送 | `Modern/stretcher-pair.glb` | 救助者と負傷者の動作に合わせて、`stretcher`、車輪、ブレーキの各トラックを再生します。 |
 | W142 担架の揺れを抑える | `Modern/stretcher-bump-pair.glb` | `StretcherPassage`には、担架の車輪が乗り越えるケーブルカバーが含まれています。 |
 
@@ -132,22 +140,25 @@ npm.cmd start
 
 | コマンド | 実行内容 |
 | --- | --- |
-| `npm.cmd test` | カタログ、姿勢の補間、IK、GLB、現代戦のテスト |
+| `npm.cmd test` | 公開カタログ、姿勢の補間、IK、GLB、テーマ別のテスト |
+| `npm.cmd run test:authoring` | 公開を保留しているモーションの接触も検証 |
 | `npm.cmd run release` | テストとビルドの後にウェブ版のZIPを作成し、圧縮前後のバイト列を比較 |
 | `npm.cmd run animations` | 全GLBを生成してKhronosの検証を行い、検索用の一覧と一緒に圧縮 |
 | `npm.cmd run check:web` | ウェブ版のZIPを展開し、インストール済みのChromeでファイルを直接開いて検証 |
 | `npm.cmd run check:web -- --http` | 一時的なローカルHTTPサーバーのサブパスで同じ検証を実行 |
 | `npm.cmd run check:web -- --edge` | Edgeでオフライン検証。`--http`も併用できます。 |
 | `npm.cmd run check:languages` | 3言語の画面表示、検索、言語設定の保存、GitHubリンクを検証 |
-| `npm.cmd run check:gallery` | 全カードをスクロールしながら、2つの視点でピクセルの変化を確認 |
+| `npm.cmd run check:shared` | 共通マネキン、元のキャラクターへの切り替え、2人のシーンのGLBダウンロードを検証 |
+| `node --import tsx scripts/check-release.mjs --production` | 公開リスト、対象外のコード、以前のリンクを検証 |
+| `npm.cmd run check:gallery` | 全カードをスクロールしながら、2つの時点でピクセルの変化を確認 |
 | `npm.cmd run check:modern` | 現代戦の160枚のカードから実際にダウンロードしたGLBを再生し、元のモーションと照合 |
 | `node --import tsx scripts/check-pairs.ts` | 2人のメッシュと地面、20通りのカメラ構図を検証 |
 | `node --import tsx scripts/check-diversity.ts` | 再生時間と左右反転を考慮して現代戦のモーションの軌跡を比較 |
 | `node scripts/check-legacy.mjs` | 初回リリースのZIPのハッシュ、ファンタジーのGLB、既存のIDとモーショントラックを照合。v1.0.0と現行版のZIPがローカルに必要です。 |
 | `node --import tsx scripts/check-delivery.mjs` | 2つのZIPをソースと照合し、GLBの規格への適合とトラックの重複を検証 |
 | `node scripts/preview.mjs` | ChromeとFFmpegで10種のモーションを再生してプレビュー用のMP4を生成 |
-| `node scripts/preview.mjs --modern` | 2人が登場する34シーンから音声なしのMP4を生成 |
-| `node scripts/contact-sheet.mjs` | Chromeで両テーマのカードを並べた一覧画像を生成 |
+| `node scripts/preview.mjs --modern` | 現代戦で2人が登場する34シーンから音声なしのMP4を生成 |
+| `node scripts/contact-sheet.mjs` | Chromeで2つのテーマのカードを並べた一覧画像を生成 |
 | `blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/check-blender.py` | アニメーションZIP内のGLBを順に読み込み、スケルトンとモーションを検証 |
 
 [モーション作成ガイド](AUTHORING.md) · [1.1.0の検証記録](VALIDATION.md) · 配布ファイルのオープンソースに関する表示（`dist/licenses.txt`）
