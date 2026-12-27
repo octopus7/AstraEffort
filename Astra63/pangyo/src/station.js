@@ -528,7 +528,6 @@ function* storefronts(){
   [25.78,94.41,7,1,-1,()=>26.5],
   // Local +X runs north on these shopfronts facing the pedestrian axis.
   [28,55.5,3,2,-1,()=>16,true],
-  [72,96,3,5,1,u=>-63.5+(u-69.5)*.5/16.5,true],
   [86,97,1,5,-1,()=>8,true],
   [100,128,3,1,-1,()=>4,true],
   [104,128,3,2,1,()=>-50,true],

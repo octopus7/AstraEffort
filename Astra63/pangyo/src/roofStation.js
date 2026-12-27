@@ -2,6 +2,13 @@
 // https://kko.to/hjLnogaJ0i and https://kko.to/uEPwo7XCTL.
 // Keep the aerial silhouettes. The internal construction, colours and heights
 // of the equipment are approximations fitted to the existing OSM shells.
+// Coordinates for both the visible furniture and its step surfaces.
+const tau=2*Math.PI
+export const skyLawn={x:55,z:285,w:25,d:21,y:.214}
+export const skySeats=[-1,1].flatMap(s=>[0,1,2].map(j=>
+ [55+s*(8.69+.49*Math.sin(4*j)),277+j*7.8+(s<0?1.2:0),j]))
+export const voostPots=[-1,1].flatMap(sign=>[0,1,4,5,6].map(i=>
+ [-122+sign*(4.14+i*2.35),148.44+.28*Math.cos(i*2)]))
 export function stationRoofs({buildings,unit,box,cylinder,deck}){
  const trim=0xc7cbca,metal=0x95a4a6,slate=0x364953,glass=0x224451
  const lawn=0x78805b,concrete=0xa6aaa5
@@ -142,7 +149,9 @@ export function stationRoofs({buildings,unit,box,cylinder,deck}){
    unit(79.5,194,h,10,22,2.89,'vent')
    for(const z of [187,196,205])unit(63,z,h,8,7.7,2.86,'fan')
   }else{
-   // Outside the walkable map. Show the dominant twin rows and lawn.
+   // South wing with two rows of equipment north of the garden.
+   deck(39.08,127.8,20.3,4.42,5.691,6.141)
+   deck(16.88,128.4,17.49,3.32,5.535,5.825)
    unit(19,244,h,15,20,.68,'solar')
    for(const z of [237.6,248.2]){
     box(metal,61,h+1.6,z,49,3.2,6.75)
@@ -150,13 +159,72 @@ export function stationRoofs({buildings,unit,box,cylinder,deck}){
     deck(61,z,49,6.75,h,h+3.2)
    }
    unit(58,258,h,45,8,3.25,'plant')
-   unit(55,285,h,25,21,.29,'garden')
+   // Sky Garden at the south end. The birches and garden court are drawn
+   // separately in terraceStation. Leave the central lawn uninterrupted.
+   box(0xc6beaf,55,h+.06,281.8,37,.12,34.5)
+   const {x,z,w,d,y}=skyLawn
+   box(0x709049,x,h+.15,z,w,.09,d)
+   deck(55,281.8,37,34.5,h,h+.12)
+   deck(x,z,w,d,h,h+y)
+   deck(55,273.42,31.5,1.57,h,h+.189)
+   for(const [u,v,j] of skySeats){
+    deck(u,v,1.39,1.39,h,h+1.037)
+    for(let k=0;k<3;k++){
+     const a=k*tau/3+j*.91
+     deck(u+1.32*Math.sin(a),v+1.32*Math.cos(a),.59,.59,h,h+.76)
+    }
+   }
+   for(const side of [-1,1]){
+    for(const v of [275,282,289,295.2])deck(55+side*15.05,v,.6,2.9,h,h+.653)
+    deck(55+side*18.49,284.5,.1,29.8,h,h+3.83)
+    deck(55+side*5.76,271.5,.19,.19,h,h+3.3)
+   }
+   deck(55,298.4,35,.12,h,h+2.3)
+   deck(55,270,12.1,3.53,h+3.2,h+3.49)
+   for(let i=0;i<21;i++){
+    const f=(i-10)/10.5,z=265.07+3.65*(1-f*f)
+    deck(55+16.8*f,z,1.6,.57,h,h+6.26,Math.atan(3.65/8.4*f))
+   }
+   for(const x of [38.25,71.75]){
+    box(0xbcb3a5,x,h+.33,284.6,2.7,.54,25.5)
+    deck(x,284.6,2.7,25.5,h,h+.6)
+   }
    unit(84,279,h,7,31,2.68,'vent')
   }
+ }
+ // The hotel calls the terrace 19F. The 18-storey shell corresponds
+ // to OSM way 1306729813 at Pangyoyeok-ro 146beon-gil 2.
+ function gravity(h){
+  deck(-122.25,142.1,12.4,2.91,4.47,4.69)
+  for(const s of [-1,1])deck(-122.25+s*5.74,141.15,.235,.235,0,4.58)
+  deck(-131.3,142.1,4.84,2.48,0,.22)
+  deck(-131.38,142.09,2.66,1.74,0,2.7)
+  box(0x584639,-122,h+.078,158,39,.156,27.7)
+  deck(-122,158,39,27.7,h,h+.156)
+  box(0x313738,-122,h+2.46,163.48,25.4,4.6,17.18)
+  box(0x62696a,-122,h+4.858,163.48,25.77,.196,17.63)
+  deck(-122,163.48,25.77,17.63,h,h+4.956)
+  unit(-124,165.4,h+4.956,12.5,7,1.4,'solar')
+  unit(-114,166,h+4.956,4.7,7.5,1.19,'vent')
+  for(const x of [-139.6,-104.4]){
+   box(0x2f4340,x,h+1.55,155,3.6,2.8,.52)
+   deck(x,155,3.6,.52,h,h+2.95)
+  }
+  deck(-122,144.31,38.77,.1,h,h+1.35)
+  deck(-122,154.6,31.8,.64,h,h+4.59)
+  for(const [x,z] of voostPots)deck(x,z,.7,.7,h,h+1.65)
+  for(const x of [-140.51,-103.49])deck(x,155,1.59,19.6,h,h+1.48)
+  // Use strips to approximate the curved footprint of the western pod.
+  for(let j=-4;j<=4;j++){
+   const span=2*Math.sqrt(2.36**2-(.525*j)**2)
+   deck(-132+.525*j,152.18,.526,span,h,h+1.68+.41*span)
+  }
+  deck(-112.65,152.18,5.94,4.64,h,h+3.49)
  }
  for(const b of buildings){
   if(b.site==='kakao'||b.site==='tech')north(b.h,b.site==='tech')
   else if(b.site==='alpha'||b.site==='kraft')south(b.h,b.site==='kraft')
+  else if(b.a===-142.5&&b.b===143.5)gravity(b.h)
   else if(b.a>=-6&&b.c<=95&&b.b>=129&&b.d<=304)store(b)
  }
 }

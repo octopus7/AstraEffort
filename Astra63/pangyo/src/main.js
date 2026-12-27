@@ -9,6 +9,7 @@ import {dispenser,tether} from './swing.js'
 import {newTour,tick,travel,drink,canDrink} from './tour.js'
 import {stops,vending} from './streets.js'
 import {artStops} from './sculptures/plan.js'
+import {roofStops,roofTilt} from './roofVisits.js'
 import {interfaceLayer,pinPosition} from './ui.js'
 import {ambience} from './audio.js'
 import {controls} from './controls.js'
@@ -107,7 +108,7 @@ export function create(canvas,prefs,climate,report){
   const fov=baseFov+9*boost
   if(Math.abs(fov-cam.fov)>.04){cam.fov=fov;cam.updateProjectionMatrix()}
   const height=T.MathUtils.clamp((s.level-4)/48,0,1)
-  const look=s.climbing?1.11:height*(-.32+Math.min(0,s.vy*.005))
+  const look=s.climbing?1.11:roofTilt(s.level)+height*Math.min(0,s.vy*.005)
   tilt+=(look-tilt)*(1-Math.exp(-dt*5))
   if(s.grounded&&s.level<5&&Math.abs(tilt)<.001)tilt=0
   cam.position.set(s.x,1.68+s.level+.016*Math.cos(s.stride*2)*k,s.z)
@@ -149,12 +150,12 @@ export function create(canvas,prefs,climate,report){
  function visit(i,collection=false){
   const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight)
   input.clear();travel(s,i,collection,aspect)
-  framing=collection?{aspect,art:s.art,x:s.x,z:s.z,yaw:s.yaw,pitch:s.pitch}:null
-  tilt=s.onRoof?-.32*T.MathUtils.clamp((s.level-4)/48,0,1):0
+  framing=s.art>=0?{aspect,art:s.art,x:s.x,z:s.z,yaw:s.yaw,pitch:s.pitch}:null
+  tilt=s.onRoof?roofTilt(s.level):0
   if(!collection&&i===0)s.yaw=stationYaw
   syncCamera();post.invalidate();ui.update(s,true)
  }
- return {resume,pause,render,prepare,settings,state:()=>s,frames,stops,artStops,
+ return {resume,pause,render,prepare,settings,state:()=>s,frames,stops,artStops,roofStops,
   consume,
   enableSound:sound.enable,block(value){blocked=value;input.clear()},
   pinPosition,paintMap:(c,collection)=>ui.paint(c,s,false,collection),travel:visit,

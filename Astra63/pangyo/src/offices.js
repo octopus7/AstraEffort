@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {batch,canvas,group,panel,lettering} from './kit.js'
 import {members} from './bridges.js'
+import {ncRoof} from './officePlan.js'
 
 // Match facade.js. The glass joins the common city draw, while relief and
 // lettering are grouped by building for independent frustum culling.
@@ -79,12 +80,14 @@ export function landmark(scene,wall,entries,id,a,b,c,d,h,footprint){
  function slab(col,l,t,r,bottom,y,dy){
   block(col,(l+r)/2,y,(t+bottom)/2,r-l,dy,bottom-t)
  }
- function glass(l,t,r,s,base,top,style=.4){
+ function glass(l,t,r,s,base,top,style=.4,court=false){
   wall(l,s,r,s,top,style,base)
   wall(r,s,r,t,top,style,base)
   wall(r,t,l,t,top,style,base)
   wall(l,t,l,s,top,style,base)
-  slab(metal,l,t,r,s,top-.14,.28)
+  if(court){
+   for(const section of ncRoof(l,t,r,s))slab(metal,...section,top-.14,.28)
+  }else slab(metal,l,t,r,s,top-.14,.28)
  }
  function portico(x,z,y,w,yaw=0){
   const point=(u,h,v)=>[x+Math.cos(yaw)*u+Math.sin(yaw)*v,h,z+Math.cos(yaw)*v-Math.sin(yaw)*u]
@@ -113,9 +116,9 @@ export function landmark(scene,wall,entries,id,a,b,c,d,h,footprint){
    if(Math.abs(i-x)>8)block(0xb2ae9f,i,3.05,edge,2.8,6.1,1.15)
   }
   portico(x,d-.18,4.76,18);portico(x,b+.18,4.76,17,N)
-  mark(g,'nc',x,7.75,b-.32,3.8,1.9,N,'#253549')
-  const wing=(l,t,r,s,base,top)=>{
-   glass(l,t,r,s,base,top,.29)
+  mark(g,'nc',x,7.83,b-.44,1.44,.75,N,'#253549')
+  const wing=(l,t,r,s,base,top,court=false)=>{
+   glass(l,t,r,s,base,top,.29,court)
    for(let y=base+.12;y<top;y+=step){
     for(const f of [t-.23,s+.23])block(0x405b65,(l+r)/2,y,f,r-l+.75,.178,.66)
     for(const f of [l-.22,r+.22])block(0x405b65,f,y,(t+s)/2,.65,.178,s-t)
@@ -127,9 +130,9 @@ export function landmark(scene,wall,entries,id,a,b,c,d,h,footprint){
   }
   wing(a,b,-260,-508,low,bridge)
   wing(-236,-527,c,d,low,bridge)
-  wing(a,b,-209,-508,bridge,high)
+  wing(a,b,-209,-508,bridge,high,true)
   wing(-287,-507.98,c,d,bridge,high)
-  slab(pale,a-.25,b-.35,-209,-508,high,.5)
+  for(const section of ncRoof(a-.25,b-.35,-209,-508))slab(pale,...section,high,.5)
   slab(pale,-287,-508,c+.23,d+.3,high,.5)
   slab(ink,-287,-527,-236,d,bridge-.23,.43)
   for(let i=-286;i< -236;i+=1.55)block(metal,i,bridge-.47,-512,.23,.18,29)
@@ -138,7 +141,7 @@ export function landmark(scene,wall,entries,id,a,b,c,d,h,footprint){
    post(0x524332,i,10.36,d-1.55,.138,1.95,.138)
    for(const j of [-1,0,1])post(0x375336,i+.41*j,11.83-.43*Math.abs(j),d-1.56,1.76,1.94,1.76)
   }
-  mark(g,'nc',c-4.69,48.84,d+.74,4.9,2.52)
+  mark(g,'nc',c-3.96,49.33,d+.94,4.08,2.16)
   break
  }
  case 'neowiz':{
@@ -250,8 +253,8 @@ export function landmark(scene,wall,entries,id,a,b,c,d,h,footprint){
    for(let j=-737;j<=-702;j+=1.52)block(silver,59.17,5.3,j,.16,10.57,.079)
    for(const y of [5.25,10.42])block(ink,59.11,y,-719,.66,.43,36.5)
    portico(59.03,-719,5.45,17,W)
-   mark(g,'WEMADE',58.87,11.39,-722.9,7.47,1.42,W)
-   mark(g,'WEMIX',58.87,11.39,-715.3,6.19,1.42,W)
+   mark(g,'WEMADE',58.87,8.52,-722.9,7.47,1.42,W)
+   mark(g,'WEMIX',58.87,8.52,-715.3,6.19,1.42,W)
   }else if(id==='wemix'){
    mark(g,'WEMIX',a-.55,40.58,north+5.93,9.9,2.38,W)
   }else if(id==='hancom'){
@@ -275,7 +278,7 @@ export function landmark(scene,wall,entries,id,a,b,c,d,h,footprint){
   glass(a+2,t+1,c-1,d-2,0,7.23,.23)
   glass(a,t,c,d,7.23,top,.36)
   for(let i=a+1;i<c;i+=6.15)for(const f of [t+1.06,d-.79])post(pale,i,3.65,f,.89,7.3,.89)
-  for(let j=t+1;j<d;j+=5.76)post(silver,a+.77,3.62,j,.84,7.23,.84)
+  for(let j=t+1;j<d;j+=5.76)if(first||Math.abs(j-t-6.42)>3.5)post(silver,a+.77,3.62,j,.84,7.23,.84)
   for(let i=0;i<=9;i++){
    const y=7.23+3.98*i
    const col=i===0||i===9?silver:0x5e737f
@@ -293,7 +296,7 @@ export function landmark(scene,wall,entries,id,a,b,c,d,h,footprint){
    mark(g,'Smilegate',a+6.37,40.87,d+.36,10.25,1.93,0,'#faf9ed',600)
   }else{
    portico(a+1.98,t+6.42,3.76,6.15,W)
-   mark(g,'Smilegate',a+1.73,4.46,t+6.42,4.32,.84,W,'#faf9ed',600)
+   mark(g,'Smilegate',a-1.08,4.56,t+6.42,4.32,.84,W,'#faf9ed',600)
    glass(60,-883.95,78,-853.56,0,40.11,.32)
    for(let i=0;i<10;i++){
     const y=3.72+i*3.98
@@ -382,21 +385,12 @@ export function landmark(scene,wall,entries,id,a,b,c,d,h,footprint){
   break
  }
  case 'hotel':{
-  wall(a,d-.39,c,d-.39,h,.21)
+  wall(a,d-.39,c-23,d-.39,h,.21)
+  wall(c-23,d-.39,c,d-.39,h,.21,0,y=>2.4*T.MathUtils.smoothstep(y,29,36))
   wall(c,d-.39,c,b+1.23,h,.21)
   wall(a,b+1.23,a,d-.39,h,.21)
   slab(metal,a,b+1.19,c,d-.39,h-.17,.35)
   slab(ink,a,b+.96,c,d,12.76,1.56)
-  for(let j=b+3;j<d;j+=1.03){
-   const edge=j< -313||j> -309
-   if(edge)block(0xc2c8c7,c+.19,39.2,j,.55,51.47,.49)
-  }
-  for(let j=0;j<14;j++){
-   const y=14.19+j*3.87
-   block(0x9fa9ac,c+.07,y,z,.43,1.31,d-b)
-   block(pale,x,y,d-.27,c-a,1.32,.61)
-  }
-  for(let i=a;i<c;i+=1.43)block(silver,i,39.27,d-.28,.53,51.44,.51)
   // On the river side the glass rolls out at the base, with a second
   // projecting volume on the high eastern corner.
   const curve=y=>2.86*(1-T.MathUtils.smoothstep(y,23,36))
@@ -417,8 +411,6 @@ export function landmark(scene,wall,entries,id,a,b,c,d,h,footprint){
   }
   slab(ink,a,b-3.6,c,b+1.21,6.21,.73)
   slab(0x61727e,c-13,b-2.13,c,b+1.23,h-.18,.36)
-  mark(g,'COURTYARD',a+10.64,h-4.21,b+.98,17,3.06,N)
-  mark(g,'MARRIOTT',a+10.64,h-6.29,b+.98,8.24,1.43,N,'#fa664b')
   slab(pale,a,b+1.11,c+.3,d,h,.43)
   break
  }
@@ -538,7 +530,6 @@ function wedding(g,kit,wall,a,b,c,d,h){
  for(let i=0;i<36;i++)block(0xa4a299,a-.203,5.37+.34*i,bay,.29,.126,7.97)
  block(ink,a-1.72,5.11,bay,3.59,.38,11.84)
  strip(0xffce95,a-3.45,4.91,bay,.082,.064,11.68)
- mark(g,'W SQUARE',-1.77,h-2.66,d+.13,9.11,1.45,0)
  for(const f of [a+1.8,c-1.8]){
   if(f<0)wall(f,b+6,f,d,5.63,.13)
   else wall(f,d,f,b+6,5.63,.13)

@@ -1,5 +1,6 @@
 import {barrier,inside,stops,coachStop,walkingLevel,vending,airLimit} from './streets.js'
 import {art,artStops} from './sculptures/plan.js'
+import {roofStops,nearbyRoof,inVisit} from './roofVisits.js'
 import {surfaceAt,hook,deckBelow,buildings} from './roofPlan.js'
 const garden=buildings.find(b=>b.site==='hanwha')
 
@@ -13,11 +14,12 @@ export function newTour(){
 }
 
 export function travel(s,stop,collection=false,aspect=1){
- const places=collection?artStops:stops
+ const rooftop=collection==='roof'
+ const places=rooftop?roofStops:collection?artStops:stops
  if(!Number.isInteger(stop)||!places[stop])return
  let [,x,z,yaw,pitch]=places[stop]
- const item=collection?art[stop]:null
- const onRoof=!!item?.roof
+ const item=collection&&!rooftop?art[stop]:null
+ const onRoof=rooftop||!!item?.roof
  // Move back along the sight line on narrow phones, especially for the horses.
  if(item&&!onRoof&&aspect<1){
   const d=Math.hypot(x-item.x,z-item.z)
@@ -29,9 +31,9 @@ export function travel(s,stop,collection=false,aspect=1){
  }
  const index=collection?stops.reduce((best,[,u,v],i)=>
   Math.hypot(x-u,z-v)<Math.hypot(x-stops[best][1],z-stops[best][2])?i:best,0):stop
- const level=onRoof?surfaceAt(x,z,garden.h).h:walkingLevel(x,z)
+ const level=rooftop?places[stop][7]:onRoof?surfaceAt(x,z,garden.h).h:walkingLevel(x,z)
  const [safeX,safeZ]=onRoof?stops[index].slice(1,3):[x,z]
- Object.assign(s,{index,art:collection?stop:-1,x,z,yaw,pitch,level,speed:0,stride:0,step:false,tip:'',tipTime:0,
+ Object.assign(s,{index,art:item?stop:-1,roof:rooftop?stop:-1,x,z,yaw,pitch,level,speed:0,stride:0,step:false,tip:'',tipTime:0,
   vx:0,vy:0,vz:0,grounded:true,onRoof,climbing:false,line:null,delay:0,jumpHeld:false,
   coyote:0,buffer:0,fireHeld:false,launch:false,boost:0,safeX,safeZ,safeLevel:walkingLevel(safeX,safeZ)})
 }
@@ -73,7 +75,7 @@ function walk(s,dt,vx,vz){
  for(const [k,v] of [['x',vx*dt],['z',vz*dt]])if(v){
   const x=s.x+(k==='x'?v:0),z=s.z+(k==='z'?v:0)
   if(s.onRoof){
-   const block=airLimit(x,z)
+   const block=airLimit(x,z,s.level)
    if(block){note(s,limits[block]);continue}
    const h=surfaceAt(x,z,s.level)?.h
    if(h>s.level+.45)continue
@@ -154,7 +156,7 @@ function fly(s,dt,fx,fz,mx,mz,jump,fire){
  for(const [k,v] of [['x',s.vx],['z',s.vz]]){
   if(!v)continue
   const x=s.x+(k==='x'?v*dt:0),z=s.z+(k==='z'?v*dt:0)
-  const block=airLimit(x,z)
+  const block=airLimit(x,z,s.level)
   if(block){
    note(s,limits[block]);s.line=null;s['v'+k]=0
    continue
@@ -228,10 +230,11 @@ export function tick(s,dt,{f=0,r=0,run=false,jump=false,fire=false}={}){
  const onCampus=s.level>=garden.h-.2&&s.x>=garden.a&&s.x<=garden.c&&s.z>=garden.b&&s.z<=garden.d&&inside(s.x,s.z,garden.p)
  if(selected&&(selected.roof?!onCampus:dist(s,selected.x,selected.z)>21))s.art=-1
  if(s.grounded){
+  s.roof=nearbyRoof(s)
   for(const [i,a] of art.entries()){
    if(a.roof?onCampus:!s.onRoof&&dist(s,a.x,a.z)<Math.max(5,a.w*.55))s.art=i
   }
- }
+ }else if(s.roof>=0&&!inVisit(s,s.roof,2))s.roof=-1
  // Hysteresis keeps the caption stable at the midpoint of two stops.
  let best=dist(s,stops[s.index][1],stops[s.index][2])-5
  stops.forEach(([,x,z],i)=>{

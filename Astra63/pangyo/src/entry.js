@@ -103,6 +103,7 @@ function settings(){
   '<label class="quality">화질<select id="quality" aria-label="화질"><option value="auto">자동</option><option value="low">성능 우선</option><option value="high">화질 우선</option><option value="ultra">시네마틱</option></select></label>'+
   range('exposure','화면 밝기',60,150,5)+range('sensitivity','시점 감도',25,200,5)+range('volume','주변 소리')+
   '<details open><summary>둘러보는 방법</summary><p>원하는 방향으로 패드를 밀거나 길게 누르세요. 바깥쪽까지 밀면 더 빠르게 이동합니다. 화면을 드래그하면 걸으면서 시선을 돌릴 수 있어요.</p>'+
+  '<p>투어 지도에서 옥상을 고르면 정원과 테라스 12곳에 바로 갈 수 있어요. 한화 옥상정원은 조형물·정원 코스의 첫 장소입니다.</p>'+
   '<p>벽을 향해 점프를 길게 누르면 옥상에 오릅니다. 판교역 1번 출구 자판기에서 거미음료를 마시면 발사 버튼이 생겨요. 꾹 누른 채 밀어 방향을 바꾸고, 놓으면 관성으로 이동합니다.</p>'+
   '<p>WASD 이동 · Shift 달리기 · 방향키 시점 · Space 점프 · F 또는 우클릭 발사 · M 지도 · V 풍경 보기</p></details>'+
   '<button class="reset" id="about">제작 정보</button>')
@@ -111,21 +112,25 @@ function settings(){
  $('quality').onchange=()=>{prefs.quality=$('quality').value;apply()}
  for(const id of ['exposure','sensitivity','volume'])bindRange(id)
 }
+const course=()=>app.state().roof>=0?'roof':app.state().art>=0
+const list=collection=>collection==='roof'?app.roofStops:collection?app.artStops:app.stops
+const current=collection=>collection==='roof'?app.state().roof:collection?app.state().art:app.state().index
 function visit(i,collection){
  hint();close()
- const n=collection?app.artStops.length:app.stops.length
+ const n=list(collection).length
  app.travel((i+n)%n,collection)
 }
 function step(delta){
- const {index,art}=app.state()
- visit((art>=0?art:index)+delta,art>=0)
+ const collection=course()
+ visit(current(collection)+delta,collection)
 }
-function map(collection=app.state().art>=0){
- const here=collection?app.state().art:app.state().index
- const places=collection?app.artStops:app.stops
+function map(collection=course()){
+ const here=current(collection)
+ const places=list(collection)
  const plan=panel.open&&content.classList.contains('planOnly')
  $('streets').setAttribute('aria-pressed',String(!collection))
- $('art').setAttribute('aria-pressed',String(collection))
+ $('art').setAttribute('aria-pressed',String(collection===true))
+ $('roofs').setAttribute('aria-pressed',String(collection==='roof'))
  const pins=[],items=[]
  places.forEach(([name,,,,,area],i)=>{
   const [x,y]=app.pinPosition(i,collection)
@@ -165,6 +170,7 @@ $('restore').onclick=()=>clean(false)
 $('radar').onclick=$('map').onclick=()=>map()
 $('streets').onclick=()=>map(false)
 $('art').onclick=()=>map(true)
+$('roofs').onclick=()=>map('roof')
 $('prev').onclick=()=>step(-1)
 $('next').onclick=()=>step(1)
 $('close').onclick=close

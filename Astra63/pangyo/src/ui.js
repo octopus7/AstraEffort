@@ -1,6 +1,7 @@
 import {art,artStops} from './sculptures/plan.js'
+import {roofStops} from './roofVisits.js'
 import {canDrink} from './tour.js'
-import {map,stops,skylight,coachStop,bounds} from './streets.js'
+import {map,stops,skylight,coachStop,bounds,southRoofs} from './streets.js'
 import {sections,walkingRoute,spans} from './waterway.js'
 import {outline,halfDeck} from './valley.js'
 import {crossings,fountain,stations,siteAt,parkWalk} from './officePlan.js'
@@ -12,7 +13,7 @@ export function heading(yaw){
 const $=id=>document.getElementById(id)
 const put=(el,t)=>{if(el.textContent!==t)el.textContent=t}
 export function interfaceLayer(){
- const bg=document.createElement('canvas');bg.width=1230;bg.height=1460
+ const bg=document.createElement('canvas');bg.width=1230;bg.height=1570
  const c=bg.getContext('2d')
  c.fillStyle='#13232e';c.fillRect(0,0,bg.width,bg.height)
  c.translate(855,1220)
@@ -56,14 +57,20 @@ export function interfaceLayer(){
   const gc=canvas.getContext('2d'),{width:w,height:h}=canvas
   gc.save();gc.fillStyle='#13232e';gc.fillRect(0,0,w,h)
   gc.translate(w/2,h/2)
-  const zoom=mini?w/222:w/1190,dx=mini?-s.x:286,dz=mini?-s.z:498
+  const [span,center]=mapFrame(collection)
+  const zoom=mini?w/222:w/span,dx=mini?-s.x:286,dz=mini?-s.z:center
   gc.scale(zoom,zoom);gc.translate(dx,dz)
   gc.drawImage(bg,-855,-1220)
   if(!mini){
    gc.lineWidth=2.5;gc.strokeStyle='#f1df98'
-   const points=collection?art:stops
+   if(collection==='roof')for(const {p} of southRoofs){
+    gc.fillStyle='#7ce6b32e';gc.beginPath()
+    for(let i=0;i<p.length;i+=2)gc.lineTo(p[i],p[i+1])
+    gc.fill()
+   }
+   const points=collection==='roof'?roofStops:collection?art:stops
    points.forEach((point,i)=>{
-    const [x,z]=collection?[point.x,point.z]:point.slice(1,3)
+    const [x,z]=collection===true?[point.x,point.z]:point.slice(1,3)
     const [u,v]=mapPoint(i,collection)
     gc.beginPath();gc.moveTo(x,z);gc.lineTo(u,v);gc.stroke()
    })
@@ -81,16 +88,15 @@ export function interfaceLayer(){
  const mini=$('mini'),tip=$('tip')
  const needle=$('needle'),dial=$('heading'),bearing=$('bearing'),direction=$('direction')
  const compact=matchMedia('(max-width:1080px), (pointer:coarse), (max-height:565px)')
- let last=-1,index=-1,previous=-1
+ let last=-1,index=-1,previous=-1,route
  function update(s,force=false){
-  const collection=s.art>=0,selected=collection?s.art:s.index
-  const next=collection?stops.length+selected:selected
-  if(force||next!==index){
-   index=next
-   const places=collection?artStops:stops
+  const places=s.roof>=0?roofStops:s.art>=0?artStops:stops
+  const selected=s.roof>=0?s.roof:s.art>=0?s.art:s.index
+  if(force||route!==places||selected!==index){
+   route=places;index=selected
    const [name,,,,,area,info]=places[selected]
    put($('total'),String(places.length))
-   put($('place'),name);put($('area'),area);put($('guide'),index===0&&s.powered?'발사를 길게 눌러 유리 회랑과 옥상 위를 날아보세요.':info)
+   put($('place'),name);put($('area'),area);put($('guide'),places===stops&&index===0&&s.powered?'발사를 길게 눌러 유리 회랑과 옥상 위를 날아보세요.':info)
    put($('count'),String(selected+1).padStart(2,'0'))
    $('placeInfo').classList.toggle('long',name.length>8)
   }
@@ -128,6 +134,12 @@ export function interfaceLayer(){
 
 // Move only the numbered pins, leaving the guide line anchored at street level.
 const offsets={
+ '현대백화점 하늘정원':[52,-18],'그래비티 조선 부스트':[-42,-32],
+ '카카오 판교아지트':[65,15],'모모카페 테라스':[-58,-30],
+ '엔씨 하늘정원':[-52,15],'NHN 플레이뮤지엄':[-55,40],
+ '넥슨 옥상 트랙':[-59,-47],'SK케미칼 에코가든':[-44,-44],
+ '스마일팜':[48,-49],'위믹스타워 풋살장':[82,-58],
+ '한컴타워 한샘':[120,48],'W스퀘어 채플 정원':[-68,-35],
  '사이버 호스':[-108,47],'노래하는 꽃들':[-3,-87],'그곳':[89,34],
  '거대한 평온':[6,47],'여행을 꿈꾸는 자':[32,-40],'시작':[32,24],
  '판교역':[58,60],'중앙광장':[-51,-3],'판교역 북편':[3,-8],
@@ -137,12 +149,16 @@ const offsets={
  '위메이드':[78,13],'한컴타워':[147,36],'DTC타워':[204,85],
  'W스퀘어':[-64,88],'광동주유소':[-93,57],'한화비전':[0,-47],'서일주유소':[-53,10]
 }
+function mapFrame(collection){
+ return collection==='roof'?[1270,436]:[1190,498]
+}
 function mapPoint(i,collection){
- const [name,x,z]=collection?[art[i].name,art[i].x,art[i].z]:stops[i]
+ const [name,x,z]=collection==='roof'?roofStops[i]:collection?[art[i].name,art[i].x,art[i].z]:stops[i]
  const [dx,dz]=offsets[name]||[0,-39]
  return [x+dx,z+dz]
 }
 export function pinPosition(i,collection=false){
  const [x,z]=mapPoint(i,collection)
- return [50+100*(x+286)/1190,50+100*(z+498)/1460]
+ const [span,center]=mapFrame(collection)
+ return [50+100*(x+286)/span,50+100*(z+center)/span*1190/1460]
 }

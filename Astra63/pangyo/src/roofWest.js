@@ -1,3 +1,5 @@
+import {ncRoof} from './officePlan.js'
+
 // The roof plans below use metres from the north-west corner of each
 // footprint. Heights and the function of small fixtures are visual estimates.
 const cream=0xd0cbbd,silver=0xbfc8ca,wood=0x976747,ink=0x35464f
@@ -24,17 +26,20 @@ function local({unit,box,cylinder,deck},{a,b,c,d},y){
   solid(wood,x,z,w,.64,.12,.35)
   bar(0xc5a07b,x,z,w,.04,.02,.47)
  }
- return {part,bar,post,solid,beam,edge,bench}
+ const fence=(x,z,w,yaw)=>deck(a+x,b+z,w,.06,y+.16,y+3.56,yaw)
+ return {part,bar,post,solid,beam,edge,bench,fence}
 }
 
 // https://kko.to/zQlVq22Aoz — The white diagonal frame spans the western
 // portion. Parallel dark arrays flank the larger pale structure to the east.
-function nc({part,bar,solid,beam,edge,bench}){
+function nc({part,bar,solid,beam,edge,bench},{a,b,c,d}){
  // Close only the two uncovered corners above the offset glazed wings.
  solid(cream,102.75,14.75,16.5,29.5,.5,-.5)
  solid(cream,8.25,35,16.5,11,.5,-.5)
  edge(.18,40.5)
- bar(0x918d7c,55.5,20.25,109.7,39.3,.055)
+ for(const [l,t,r,s] of ncRoof(a+.65,b+.6,c-.65,d-.6)){
+  bar(0x918d7c,(l+r)*.5-a,(t+s)*.5-b,r-l,s-t,.055)
+ }
  part('plant',9.2,8.3,17.4,15.6,4.85,0,0,cream)
  part('plant',12.1,21.8,11.6,11.1,4.85,0,0,cream)
  part('vent',10.5,13.6,3.3,1.8,1.05,4.85)
@@ -56,15 +61,19 @@ function nc({part,bar,solid,beam,edge,bench}){
  }
  // Central planted court, warm paving and the south-facing terrace.
  bar(0xb4a78a,54.3,7.9,25.3,11,.065,.055)
- bar(ink,48.8,20.2,19.9,12.9,.14,.055)
- // Distinct low hedges and an inner patch break up the dark courtyard.
- for(const k of [-1,1])part('garden',48.8,20.2+k*3.9,14,1.47,.85,.18)
- part('garden',48.8,20.2,12.6,5.57,.57,.18,0,0x677d4e)
- for(const [x,z,h] of [[45.7,19.6,1.12],[49.8,20.5,.83],[53.2,19.2,1.18]]){
-  part('garden',x,z,2.92,2.18,h,.75,.23,0x506a3d)
+ // The sky garden is an open, sunken court inside the top-floor library.
+ // The surrounding roof edges already stop the walker at the glass.
+ solid(0x847566,48.8,20.2,27.9,20.9,.32,-5.32)
+ for(const [x,z,w,l] of ncBeds){
+  solid(0xb6afa2,x,z,w,l,.37,-5)
+  bar(0x423e31,x,z,w-.18,l-.18,.041,-4.63)
+ }
+ for(const x of [41.85,55.75]){
+  for(const z of [16.13,24.27])solid(wood,x,z,2.56,.54,.17,-4.71)
  }
  for(const side of [-1,1]){
-  part('sky',48.8+side*8.43,20.2,2.48,6.3,1.22,.18)
+  bar(silver,48.8+side*10.04,20.2,.18,13.26,.19,.055)
+  bar(silver,48.8,20.2+side*6.54,19.9,.18,.19,.055)
   part('garden',54.3+side*13.6,8.2,1.67,11.1,.68)
  }
  for(let i=0;i<5;i++)bar(0x958d76,43.3+i*5.26,7.9,.05,10.9,.014,.12)
@@ -81,6 +90,10 @@ function nc({part,bar,solid,beam,edge,bench}){
  }
  for(const z of [15.9,23.7])part('fan',107.2,z,3.3,3.3,1.9,.13)
 }
+export const ncBeds=[
+ [48.8,15.14,16.45,1.24],[48.8,25.26,16.45,1.24],
+ [42.9,20.2,2.64,5.17],[54.7,20.2,2.64,5.17]
+]
 
 // https://kko.to/bhP2HIMWut — open, paved centre and a narrower equipment
 // strip on the east edge, with three groups of three circular fans.
@@ -119,9 +132,13 @@ function neowiz({part,bar,edge,bench,solid}){
 
 // Half court on the north-west side of the Nexon garden. The lines follow
 // the court rotation and the hoop is a small segmented ring above the paint.
-function court({bar,solid,beam,post}){
- const a=.105,s=Math.sin(a),c=Math.cos(a)
- const at=(u,v)=>[11.71+c*u+s*v,11.41+c*v-s*u]
+export const courtAngle=.105
+export function courtPoint(u,v){
+ const s=Math.sin(courtAngle),c=Math.cos(courtAngle)
+ return [11.71+c*u+s*v,11.41+c*v-s*u]
+}
+function court({bar,solid,beam,post,fence}){
+ const a=courtAngle,at=courtPoint
  function line(x,z,u,v){
   beam(0xe1e6d4,...at(x,z),...at(u,v),.094,.024,.184)
  }
@@ -147,9 +164,16 @@ function court({bar,solid,beam,post}){
   const t=pi*i/6
   bar(0xdd6d39,...at(-5.195+.243*Math.cos(t),.243*Math.sin(t)),.043,.139,.052,3.23,a-t)
  }
- for(let i=0;i<5;i++)post(ink,...at(-7+i*3.55,-7.05),.082,3.4,.18)
- for(const h of [1.68,3.53])bar(silver,...at(0,-7.05),14.9,.058,.061,h,a)
+ // The east sideline stays open. The top rails of the other three sides
+ // carry collision all the way to the court so a runner can vault them.
+ for(const [u,v,w,yaw] of courtSides){
+  bar(silver,...at(u,v),w,.062,.065,3.495,yaw)
+  fence(...at(u,v),w,yaw)
+  bar(silver,...at(u,v),w,.058,.061,1.68,yaw)
+  for(let i=-2;i<=2;i++)post(ink,...at(u+(v?i*w/4:0),v+(v?0:i*w/4)),.082,3.4,.18)
+ }
 }
+export const courtSides=[[0,-7.05,14.83,courtAngle],[-7.41,0,14.1,courtAngle+pi/2],[0,7.05,14.83,courtAngle]]
 
 // https://kko.to/AwxNFoK5S_ and Nexon's 2022 report, p.41. The pale
 // cores and three paired coolers sit between two differently used terraces.
@@ -157,14 +181,8 @@ function nexon(roof){
  const {part,bar,edge,bench,beam,solid}=roof
  edge(.23,41.87)
  // A continuous perimeter track around both terraces.
- bar(0x465b5e,53.5,20.94,106.2,41,.06)
+ bar(0x484f53,53.5,20.94,106.2,41,.06)
  bar(0x74775c,53.5,20.94,101.64,36.48,.035,.06)
- for(const z of [1.5,40.37])bar(0xbdbfaf,53.5,z,104,.073,.022,.06)
- for(const x of [1.5,105.5])bar(0xbdbfaf,x,20.94,.073,39,.022,.06)
- for(const x of [2.07,104.93])for(const z of [2.07,39.8]){
-  const k=x>53?-1:1,j=z>20?-1:1
-  beam(0xbdbfaf,x-.57*k,z+1.08*j,x+1.08*k,z-.57*j,.08,.026,.06)
- }
  court(roof)
  bar(0x916548,15.5,25.71,18.42,12.34,.028,.095,.131)
  for(let i=0;i<10;i++)bar(0xaa805e,14.84+i*.143,20.72+1.086*i,18.3,.059,.02,.123,.131)
@@ -187,13 +205,17 @@ function nexon(roof){
   for(const k of [-1,1])part('fan',x+k*2.05,9.57,4,4.49,3.99,.51)
  }
  part('sky',44.6,32.4,10.51,10.77,3,0,0,0x8d9fa2)
- for(let i=0;i<9;i++)part('garden',53.85+i*2.13,35.81,1.26,4.7,.71,.1,.325,i%2?0x53674a:0x728653)
+ for(let i=0;i<9;i++){
+  const x=53.85+i*2.13
+  solid(wood,x,35.81,1.26,4.7,.4,.095,.325)
+  bar(0x46372c,x,35.81,1.13,4.57,.015,.495,.325)
+ }
 }
 
 export function westRoofs(kit){
  for(const building of kit.buildings){
   switch(building.site){
-  case 'nc':nc(local(kit,building,51.15));break
+  case 'nc':nc(local(kit,building,51.15),building);break
   case 'neowiz':neowiz(local(kit,building,42));break
   case 'nexon':nexon(local(kit,building,42.6));break
   }

@@ -1,6 +1,15 @@
 // Kakao Skyview, north up. The broad patterns and groups of equipment are
 // visible from above. Heights and the individual units are approximations.
 // https://kko.to/jOGL-xw6LK   https://kko.to/K9qOmQKaFw   https://kko.to/RgiSG0o1qt
+// Published 21 beds and a 10 m mural, inferred layout on the north wing's grid.
+export const farm=Array.from({length:21},(_,i)=>[49.14+3.39*(i%7),44.974,-902.25+3.54*Math.floor(i/7)])
+export const mural=[59.3,45.84,-908.91]
+export const spring=[46.75,43.292,-657.42]
+// Leave walk-through gaps on both sidelines. The roof pitch spans 25 x 17 m.
+export const screens=[
+ [40.18,-690,17.8,Math.PI/2],[65.82,-690,17.8,Math.PI/2],
+ ...[-698.9,-681.1].flatMap(z=>[[45.93,z,11.5,0],[60.07,z,11.5,0]])
+]
 export function eastRoofs({buildings,box,cylinder,unit,deck}){
  const edge=0xb9bdbb,stone=0xb3a585,clay=0xc58a66,slate=0x65675f
  const silver=0x9aabad,paint=0xe9ecdc
@@ -21,7 +30,7 @@ export function eastRoofs({buildings,box,cylinder,unit,deck}){
  }
  // The west half of WEMIX has a marked green court, with goals running east-west.
  function pitch(x,z,y){
-  const w=24.7,d=17.7
+  const w=25,d=17
   for(let i=0;i<10;i++)box(i%2?0x346b4d:0x2d6048,x+(i-4.5)*w/10,y+.044,z,w/10,.088,d)
   const line=y+.116
   box(paint,x,line,z,.093,.024,d-.76)
@@ -35,16 +44,22 @@ export function eastRoofs({buildings,box,cylinder,unit,deck}){
    cylinder(paint,end-s*4.18,line,z,.23,.024,.23)
    for(const j of [-1,1]){
     cylinder(paint,end,y+1.02,z+j*1.51,.112,1.88,.112)
-    strip(0x9cadad,end,z+j*1.51,end+.58*s,z+j*1.51,y+.163,.084,.09)
+    strip(0x9cadad,end,z+j*1.51,end+.52*s,z+j*1.51,y+.163,.084,.09)
    }
    box(paint,end,y+1.94,z,.105,.105,3.11)
-   // Taper each net back to its lower support, keeping the landing outside
-   // the painted touchline. A single low-cost deck bounds the whole frame.
-   for(let k=-5;k<=5;k++){
-    box(edge,end+s*.29,y+1.05,z+k*.3,k%5===0?.052:.019,1.875,.02,0,0,s*.315)
+   box(edge,end+s*.52,y+.16,z,.06,.09,3.06)
+   deck(end+s*.26,z,.61,3.11,y,y+2)
+  }
+  for(const [u,v,len,yaw] of screens){
+   const n=Math.round(len/3.8)
+   for(let k=0;k<=n;k++){
+    if(yaw&&(k===0||k===n))continue
+    const offset=len*(k/n-.5)
+    cylinder(0x3b5154,u+Math.cos(yaw)*offset,y+1.87,v-Math.sin(yaw)*offset,.092,3.74,.092)
    }
-   for(let k=0;k<6;k++)box(edge,end+s*(.58-.097*k),y+.16+.297*k,z,.024,k?.019:.09,3.06)
-   deck(end+s*.29,z,.65,3.11,y,y+2)
+   for(const high of [.41,3.6])box(0x495e62,u,y+high,v,len,.073,.076,yaw)
+   box(0x245859,u,y+.24,v,len,.47,.126,yaw)
+   deck(u,v,len,.13,y,y+3.64,yaw)
   }
  }
  function tower({site,a,b,c,d}){
@@ -75,8 +90,16 @@ export function eastRoofs({buildings,box,cylinder,unit,deck}){
    box(han?clay:stone,52.9,front+.046,mid,25.68,.092,length-1.13)
    if(han){
     for(let i=0;i<4;i++)strip(0xd6ad81,40.93+5*i,at(2),50.3+5*i,at(16),front+.113,.135,.034)
-    for(const x of [42.3,62.45])unit(x,mid,front+.092,2.61,13,.78,'garden',0,0x62764c)
-    unit(59.45,mid,front+.092,1.82,2.37,.96,'garden')
+    // The outdoor spring and wildflowers were documented in 2012.
+    // Their exact present-day footprint is not independently confirmed.
+    for(const x of [42.3,62.45]){
+     box(0xaba590,x,front+.27,mid,2.61,.36,13)
+     box(0x443622,x,front+.457,mid,2.31,.036,12.7)
+     deck(x,mid,2.61,13,front,front+.47)
+    }
+    const [x,y,z]=spring
+    cylinder(0x68675f,x,y+.145,z,4.76,.29,3.52)
+    for(let i=-1;i<=1;i++)deck(x,z+i*1.14,i?3.62:4.76,1.14,front,y+.38)
     unit(70.65,at(6.07),rear+.092,3.21,10.8,.24,'solar')
     unit(83.72,at(4.19),rear+.092,7.57,5.7,.79,'garden')
    }else{
@@ -110,8 +133,15 @@ export function eastRoofs({buildings,box,cylinder,unit,deck}){
    for(let i=0;i<7;i++)for(let j=0;j<6;j++){
     const x=49.14+3.39*i,z=-905.79+j*3.54
     box(0xc3bca8,x,y+.147,z,2.58,.074,2.94)
-    if(j<4&&i>0&&i<5&&(j<2||i+j<6))unit(x,z,y+.184,1.41,1.37,.69,'garden',0,0x526849)
    }
+   for(const [x,h,z] of farm){
+    box(0x83969c,x,h+.234,z,2.06,.468,1.56)
+    box(0x382c22,x,h+.463,z,1.98,.03,1.48)
+    deck(x,z,2.06,1.56,h,h+.5)
+   }
+   const [mx,my,mz]=mural
+   box(0x536369,mx,my,mz,10.09,1.68,.159)
+   deck(mx,mz,10.09,.18,y,my+.84)
    unit(77.93,-901.59,y,10.07,12.47,.39,'sky',0,0x826c4d)
    unit(69.31,-890.15,y,7.24,6.31,1.12,'vent')
    for(const x of [75.66,80.22])unit(x,-890.15,y,3.95,5.31,1.14,'fan')

@@ -36,9 +36,24 @@ await openTour(async(p,ready,shot)=>{
   await p.click('#next')
  }
  assert.equal((await state()).art,0)
+ const elevated=await p.evaluate(()=>pangyo.roofStops)
+ await p.click('#map');await p.click('#roofs')
+ assert.equal(await p.locator('.plan button').count(),12)
+ await p.click('.plan [data-stop="0"]')
+ for(const [i,[name]] of elevated.entries()){
+  const s=await state()
+  assert.equal(s.roof,i,name)
+  assert(s.onRoof&&s.grounded&&s.art<0,name)
+  assert.equal(await p.textContent('#place'),name)
+  await p.click('#next')
+ }
+ assert.equal((await state()).roof,0)
+ await p.click('#prev')
+ assert.equal((await state()).roof,11)
  await p.click('#map');await p.click('#streets')
  await p.click('.places [data-stop="0"]')
  assert.equal((await state()).art,-1)
+ assert.equal((await state()).roof,-1)
  const places=await p.evaluate(()=>pangyo.stops)
  for(const [i,[name,x,z]] of places.entries()){
   await p.keyboard.press('m')
@@ -92,5 +107,5 @@ await openTour(async(p,ready,shot)=>{
  await p.click('#drink');await p.locator('#fire').waitFor()
  await p.click('#credits')
  assert(await p.locator('.channel img').evaluate(el=>el.naturalWidth>0))
- console.log(places.length,'street stops,',collection.length,'garden and artwork stops, controls, web travel, credits, weather and offline tour passed')
+ console.log(places.length,'street stops,',collection.length,'garden and artwork stops,',elevated.length,'rooftop stops, controls, web travel, credits, weather and offline tour passed')
 })

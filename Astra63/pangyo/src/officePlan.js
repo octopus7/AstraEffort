@@ -9,6 +9,13 @@ const sites=new Map([
  ['-245,-1015','terraceTop'],['-82,-662','westGlass']
 ])
 export function siteAt(id,a,b){return id||sites.get(a+','+b)}
+// The library wraps an open court. The roof finish, soffit and collision
+// share the same opening, including the offset of the outer fascia.
+export const ncCourt=[-264.65,-523.75,-244.75,-510.85]
+export function ncRoof(l,t,r,s){
+ const [a,b,c,d]=ncCourt
+ return [[l,t,a,s],[c,t,r,s],[a,t,c,b],[a,d,c,s]]
+}
 export const fountain=[-28,-773]
 export const parkWalk=[-32.5,-692.5,-32.5,-725,-35,-746,-37,-769,-37,-792,-39,-820,-35,-849]
 export const crossings=[
@@ -65,5 +72,6 @@ export const fixtures=[
  [-23,-821,4.5,6],[-24,-806,8,2.9],[-30,-819,4,4],[-26,-820,4.1,3.51],
  [-23,-825,1.58,5.35],[-23,-817,1.69,4.19],
  [42,-732,3.3,2.7],[42,-707,3.3,2.7],[59,-719,2.3,23],
+ [49,-875,6.45,5.7],[47,-862,5.3,5.05],
  [57.5,-719,1,17],[-20,-303,.73,.82],[-15.4,-331,.73,.82]
 ]

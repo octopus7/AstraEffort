@@ -1,5 +1,5 @@
 import {map,bounds,inside,shelters,vending,airLimit} from './streets.js'
-import {siteAt,stations,crossings,deckHeight,rail} from './officePlan.js'
+import {siteAt,stations,crossings,deckHeight,rail,ncRoof} from './officePlan.js'
 import {halfDeck,walk} from './valley.js'
 import {rand} from './citySeed.js'
 import {roofKit} from './roofKit.js'
@@ -8,6 +8,8 @@ import {eastRoofs} from './roofEast.js'
 import {entrance,circlePlan} from './gardenPlan.js'
 import {riverRoofs} from './roofRiver.js'
 import {westRoofs} from './roofWest.js'
+import {campusRoofs} from './roofCampus.js'
+import {kakaoShell,kakaoRoofs} from './roofKakao.js'
 
 export const buildings=[],roofs=[]
 const grid=new Map(),anchors=[]
@@ -44,11 +46,12 @@ for(const [id,levels,apt,p] of map.buildings){
  const site=siteAt(id,a,b)
  buildings.push({id,apt,p,a,b,c,d,x,z,h,style,site})
  switch(site){
+ case 'kakao':kakaoShell({p,h},surface);break
  case 'nc':
   rect(a,b,c,d,9.5)
   rect(a,b,-260,-508,40.55)
   rect(-236,-527,c,d,40.55)
-  rect(a,b,-209,-508,51.15,40.55,true)
+  for(const section of ncRoof(a,b,-209,-508))rect(...section,51.15,40.55,true)
   rect(-287,-508,c,d,51.15,40.55,true)
   break
  case 'wemade':case 'wemix':case 'hancom':case 'dtc':{
@@ -85,8 +88,10 @@ for(const [id,levels,apt,p] of map.buildings){
 surface(circlePlan(entrance.x,entrance.z,entrance.r),entrance.h,entrance.h-.64)
 const fixtures=roofKit(buildings,surface)
 stationRoofs(fixtures)
+kakaoRoofs(fixtures)
 eastRoofs(fixtures)
 westRoofs(fixtures)
+campusRoofs(fixtures)
 riverRoofs(fixtures)
 export const equipment=fixtures.pieces
 

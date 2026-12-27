@@ -10,11 +10,22 @@ import {facadeMaterial} from './facade.js'
 import {buildings,roofs,equipment} from './roofPlan.js'
 import {landmark,officeStyles} from './offices.js'
 import {rooftopGarden} from './roofGarden.js'
+import {terraceCampus} from './terraceCampus.js'
+import {terraceEast} from './terraceEast.js'
+import {terraceRiver} from './terraceRiver.js'
+import {terraceStation} from './terraceStation.js'
+import {terraceWest} from './terraceWest.js'
+import {kakaoShell} from './roofKakao.js'
+import {terraceKakao} from './terraceKakao.js'
+import {campusSite} from './roofCampus.js'
+import {campusFronts} from './campusFronts.js'
+import {frontWest} from './frontWest.js'
+import {frontEast} from './frontEast.js'
 import {sculptures} from './sculptures/index.js'
 import {publicSpaces} from './publicSpaces.js'
 
 const profiles={tech:1,kraft:2,kakao:3,alpha:4,hanwha:8,store:10}
-const names={hanwha:'Hanwha Vision',tech:'PANGYO   TECH ONE',kakao:'kakao',alpha:'ALPHADOM',kraft:'KRAFTON',store:'HYUNDAI'}
+const names={hanwha:'Hanwha Vision',tech:'PANGYO   TECH ONE',alpha:'ALPHADOM',kraft:'KRAFTON'}
 
 // Local horizontal axis along a wall, local depth out towards the street.
 // Relief is instanced with the other city pieces, not a draw per bay.
@@ -73,10 +84,10 @@ function structure(kit,id,a,b,x,z,h,entry){
 // The lit lettering is aligned to the actual south/north wall. Inset wings
 // and recessed entries must not leave a placard floating over the plaza.
 function nameplate(scene,kit,id,x,z,h,p){
- const south=['tech','kakao','hanwha'].includes(id)
- const signX=({hanwha:-175,store:39})[id]??x
- const width=({kakao:14,store:17,tech:27,hanwha:10})[id]??17
- const mid=id==='store'?11:14.3
+ const south=['tech','hanwha'].includes(id)
+ const signX=id==='hanwha'?-175:x
+ const width=({tech:27,hanwha:10})[id]??17
+ const mid=14.3
  let wx=signX,wz=z+15.75,dx=1,dz=0,best=Infinity
  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
   const sx=p[j],ex=p[i],sz=p[j+1],ez=p[i+1],vx=ex-sx,vz=ez-sz
@@ -92,7 +103,7 @@ function nameplate(scene,kit,id,x,z,h,p){
  }
  const yaw=Math.atan2(-dz,dx)
  const set=(out,y,w,hh,depth,col)=>kit.block(col,wx-out*dz,y,wz+out*dx,w,hh,depth,yaw)
- const lobby=!['tech','kakao','kraft','alpha'].includes(id)
+ const lobby=id==='hanwha'
  if(lobby){
   set(.99,4.14,14.5,.25,2.39,0x182833)
   set(2.15,4.16,14.6,.095,.12,0x96a8aa)
@@ -237,13 +248,18 @@ export function blocks(scene,lights){
 
  capRoofs(scene,kit)
  for(const {id,apt,p,a,b,c,d,x,z,h,style,site} of buildings){
-  profile=officeStyles[site]??profiles[id]??(apt?11:0)
+  const campus=campusSite({a,b,h})
+  profile=officeStyles[site]??profiles[id]??(campus?campus.nhn?12:13:apt?11:0)
   entry=null
+  if(site==='kakao'){
+   kakaoShell({p,h,style},null,wall,(...face)=>structure(kit,id,...face,h,entry))
+   continue
+  }
   if(officeStyles[site]){
    landmark(details,wall,entries,site,a,b,c,d,h,p)
    continue
   }
-  if(id)entry=nameplate(scene,kit,id,x,z,h,p)
+  if(names[id])entry=nameplate(scene,kit,id,x,z,h,p)
   if(entry)entries.push([entry.x,entry.z])
   // OSM polygon winding is mixed. Orient the outside towards the street.
   let area=0
@@ -308,8 +324,18 @@ export function blocks(scene,lights){
  const water=publicSpaces(details,avenue,entries)
  sculptures(details,shade)
  const gardenLights=rooftopGarden(details,buildings.find(b=>b.site==='hanwha'))
+ gardenLights.push(...terraceStation(details,buildings))
+ terraceCampus(details,buildings)
+ campusFronts(details,buildings)
+ frontWest(details,buildings)
+ frontEast(details,buildings)
+ gardenLights.push(...terraceRiver(details,buildings))
+ terraceWest(details,buildings)
+ terraceKakao(details,buildings)
+ entries.push([-59.97,-79.4],[-122.25,141.9],[39.08,127.3])
+ const animateEast=terraceEast(details,buildings)
  const ranges=detailRanges(details,scene.fog)
- function update(t,eye){ranges(eye);water(t)}
+ function update(t,eye){ranges(eye);water(t);animateEast(t)}
  const {lamps,trees}=avenue.finish()
  promenade(scene,kit,lamps)
  kit.finish()

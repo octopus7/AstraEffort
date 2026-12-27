@@ -125,12 +125,15 @@ export function cityLights(renderer,scene,camera,hdr){
  }
  function update(cam,s){
   const {x,z,time}=s
-  const moved=(x-anchor.x)**2+(z-anchor.z)**2
+  // Bring the local shadow frustum up with the visitor. The 19F terrace
+  // otherwise lies entirely above its upper edge at sunset.
+  const y=Math.max(9,cam.position.y)
+  const moved=(x-anchor.x)**2+(y-anchor.y)**2+(z-anchor.z)**2
   const low=quality==='low'
   if(lastShadow<0||time<lastShadow||time-lastShadow>(low?.14:.024)||moved>(low?3:.16)){
-   anchor.set(x,0,z);lastShadow=time
+   anchor.set(x,y,z);lastShadow=time
    const texel=radius*2*uniforms.shadowStep.value
-   center.set(x,9,z)
+   center.set(x,y,z)
    for(const axis of [east,up]){
     const offset=center.dot(axis)
     center.addScaledVector(axis,Math.round(offset/texel)*texel-offset)

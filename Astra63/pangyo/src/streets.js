@@ -93,6 +93,11 @@ function box(x,z,w,d,type='prop'){
 }
 for(const p of map.closed)add(p,'closed',.85)
 for(const [id,,,p] of map.buildings)add(p,'building')
+// Kakao Agit's four-storey projection under the eastern terrace.
+box(-56.52,-93.35,12.98,8.3,'building')
+box(-62.2,-79.4,2.34,15.96,'building')
+for(const s of [-1,1])box(-122.25+s*5.74,141.15,.235,.235)
+box(-131.38,142.09,2.66,1.74)
 for(const p of map.water)add(p,'water',.15)
 box(vending.x,vending.z,.96,1.54)
 for(const [x,z] of shelters)box(x,z,9,4.2)
@@ -120,9 +125,17 @@ export function walkingLevel(x,z,previous=0){
  return previous> -1.8&&crossing(x,z)?0:bank.level
 }
 function edge(x,z){return x<=-800||x>=200||z<=-1150||z>=150}
+// The hotel and department store straddle the south limit. Only their
+// elevated slabs extend the route. Keep the streets underneath closed.
+export const southRoofs=[]
+for(const [id,levels,,p] of map.buildings){
+ const [a,b,c,d]=bounds(p)
+ if(a===-142.5&&b===143.5||a>=-6&&c<=95&&b>=129&&d<=304)
+  southRoofs.push({p,h:2+levels*3.92})
+}
 // The housing boundary and the closed end of the east walk extend above street level.
-export function airLimit(x,z){
- if(edge(x,z))return 'edge'
+export function airLimit(x,z,level=0){
+ if(edge(x,z)&&!(z>=150&&southRoofs.some(({p,h})=>level>=h-.22&&inside(x,z,p))))return 'edge'
  if(x>=148.5&&x<=160&&Math.abs(z+767)<3.1)return 'closed'
  for(const item of grid.get(Math.floor(x/32)*4096+Math.floor(z/32))||[]){
   const {a,b,c,d,p,type,rad}=item

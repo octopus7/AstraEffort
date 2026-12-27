@@ -115,7 +115,7 @@ dialog:not(.map){width:366px;margin:0;inset:calc(var(--top) + 59px) var(--right)
  .map .collections{margin-left:10px}
  .collections button{font-size:13px;padding:0 10px}
 }
-@media(max-width:355px){
+@media(max-width:425px){
  .map h2{position:absolute;clip-path:inset(100%)}
  .map .collections{margin-left:0}
 }
@@ -258,7 +258,10 @@ details p{font-size:13px;color:#c8d5df;margin-top:8px;line-height:1.65}
  #actions #fire{width:74px;height:74px}
  #placeInfo{bottom:calc(var(--bottom) + 126px)}
  #flight{bottom:calc(var(--bottom) + 128px)}
- #placeInfo:has(~ #flight:not([hidden])) #place{font-size:25px}
+ #placeInfo:has(~ #flight:not([hidden])) #place{font-size:25px;word-break:keep-all;overflow-wrap:anywhere}
+ #placeInfo:has(~ #flight:not([hidden])) .context{gap:4px;font-size:12px}
+ #placeInfo:has(~ #flight:not([hidden])) .rule{width:12px;margin:0}
+ #placeInfo:has(~ #flight:not([hidden])) #area{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  #map{padding:0 13px}
  #drink{top:30%}
  #credits{font-size:11px}
