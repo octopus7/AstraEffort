@@ -2,7 +2,7 @@
 
 A collection of 3D games and modeling studies made with **Astra 6.2** and **Astra 6.3**.
 
-**Interactive** · [Creek village](#creek-village) · [RustCraft](#rustcraft) · [Mercy Creek](#mercy-creek) · [Azureleaf](#azureleaf) · [Astra Arcade](#astra-arcade) · [Ameagari](#ameagari) · [Orange Grove](#orange-grove) · [Princess](#princess)
+**Interactive** · [Creek village](#creek-village) · [MotionLab](#motionlab) · [RustCraft](#rustcraft) · [Mercy Creek](#mercy-creek) · [Azureleaf](#azureleaf) · [Astra Arcade](#astra-arcade) · [Ameagari](#ameagari) · [Orange Grove](#orange-grove) · [Princess](#princess)
 
 **Modeling studies** · [Character modeling](#character-modeling) · [Character busts](#character-busts) · [Port Azure](#port-azure) · [Rust Nature](#rust-nature) · [Green Payphone](#green-payphone)
 
@@ -16,6 +16,14 @@ Both Rust builds use the same camera angle. In the 6.3 scene, a timber house ris
 | [Watch the creek take shape · 22 s](Astra62/rustgame/docs/max/xhigh-to-final.mp4) | [Follow three villagers in Morning Rounds · 45 s](Astra63/rustgame/docs/media/morning-rounds.mp4) |
 
 ## More from Astra 6.3
+
+### MotionLab
+
+Compare **416 3D game motions** in [MotionLab](https://motionlab7.pages.dev/), including 256 fantasy and 160 modern warfare animations. For two-character scenes like [Radio Handoff](https://motionlab7.pages.dev/?motion=modern-teamwork-radio&lang=en), you can save the movements of both characters and their shared gear in a single GLB file.
+
+[![MotionLab cover illustration of two soldiers in olive and blue uniforms passing a radio](Astra63/MotionLab/public/motionlab-modern.webp)](https://motionlab7.pages.dev/?theme=modern)
+
+[Open in browser](https://motionlab7.pages.dev/) · [34 Duo Moves](https://motionlab7.pages.dev/?group=duo&lang=en) · [Usage and local setup](Astra63/MotionLab/README.en.md) · [한국어](Astra63/MotionLab/README.md) · [日本語](Astra63/MotionLab/README.ja.md)
 
 ### RustCraft
 

@@ -1,28 +1,45 @@
-# MotionLab 1.1.0
+# MotionLab
 
-게임용 3D 모션 **384종**을 비교하고 GLB로 저장하는 로컬 웹 도감입니다. 한 번씩 재생하면 약 16분 40초 분량입니다. TypeScript로 만든 동작과 장비를 Three.js가 브라우저에서 실시간으로 렌더링합니다. 두 명이 나오는 장면도 한 카드로 셉니다.
+**한국어** · [English](README.en.md) · [日本語](README.ja.md)
+
+[웹에서 열기](https://motionlab7.pages.dev/) · [현대전 160종](https://motionlab7.pages.dev/?theme=modern&lang=ko) · [2인 협동 34종](https://motionlab7.pages.dev/?group=duo&lang=ko) · [판타지 256종](https://motionlab7.pages.dev/?theme=fantasy&lang=ko) · [전체 416종](https://motionlab7.pages.dev/?theme=all&lang=ko)
+
+[![올리브색과 푸른색 복장의 두 대원이 무전기를 건네는 MotionLab 대표 일러스트](public/motionlab-modern.webp)](https://motionlab7.pages.dev/?motion=modern-teamwork-radio&lang=ko)
+
+[무전기 인계](https://motionlab7.pages.dev/?motion=modern-teamwork-radio&lang=ko)를 열고 **궤적 → 무전기**를 선택한 뒤 타임라인을 움직여 보세요. 무전기 한 대가 두 사람의 손 사이를 지나갑니다. **GLB 저장**을 누르면 두 인물과 무전기의 움직임이 같은 파일에 담깁니다.
+
+MotionLab은 게임용 3D 모션을 카드로 비교하고 내려받는 웹 도감입니다. TypeScript로 작성한 동작과 장비를 Three.js로 실시간 렌더링합니다. 반복 동작은 한 주기, 두 사람이 나오는 장면은 한 동작으로 계산하면 전체 재생 시간은 약 18분 5초입니다.
 
 | 테마 | 코드 | 세부 분류 | 반복 | 단발 | 합계 |
 | --- | --- | ---: | ---: | ---: | ---: |
 | 판타지 | M001–M256 | 32 | 60 | 196 | 256 |
-| 현대전 | W001–W128 | 16 | 37 | 91 | 128 |
-| 전체 | | 48 | 97 | 287 | 384 |
-
-저장소에는 소스와 검증 도구가 들어 있습니다. 빌드 결과, ZIP, 스크린샷과 영상은 로컬에서 생성하며 Git에서 제외합니다.
+| 현대전 | W001–W160 | 20 | 40 | 120 | 160 |
+| 전체 | | 52 | 100 | 316 | 416 |
 
 ## 시작하기
 
-- 처음 내려받았다면 이 폴더에서 `npm.cmd ci` 후 `npm.cmd start`로 실행하세요. [개발 및 재빌드](#개발-및-재빌드)에서 ZIP과 미리보기를 만드는 명령도 확인할 수 있습니다.
-- 로컬에서 만든 `Screenshots/modern-duo.mp4`와 `Screenshots/modern-duo.png`로 2인 상호작용 18종을 확인할 수 있습니다.
-- `Screenshots/fantasy-schools-v1.1.png`에 판타지 32개 분류가, `Screenshots/modern-W*.png`에 현대전 카드가 번호순으로 담깁니다.
-- `npm.cmd run build` 후에는 `dist/index.html`을 Chrome이나 Edge로 직접 열 수 있습니다.
-- 다른 컴퓨터에서는 웹 ZIP(`MotionLab-v1.1.0-web.zip`)을 **모두 압축 해제**한 뒤 최상위 `index.html`을 엽니다. `assets` 폴더를 같은 위치에 두세요.
-- 웹 ZIP은 정적 호스팅의 루트나 하위 경로에도 사용할 수 있습니다. 별도 서버 코드, 인증 키, 외부 폰트 요청이 없습니다. 이 패키지를 만드는 과정에서 외부 사이트에 배포하지 않았습니다.
-- WebGL 2와 그래픽 가속이 필요합니다. 운영체제에서 동작 줄이기가 켜져 있으면 멈춘 상태로 시작합니다. 상단의 **전체 재생**으로 시작하세요.
+[공개 도감](https://motionlab7.pages.dev/)은 설치 없이 열 수 있습니다. WebGL 2와 그래픽 가속을 지원하는 브라우저가 필요합니다. 운영체제에서 동작 줄이기를 사용한다면 **전체 재생**을 누르세요.
+
+브라우저의 선호 언어 중 한국어·영어·일본어에 처음 일치하는 언어로 표시하고, 일치하는 언어가 없으면 영어를 사용합니다. 상단의 언어 선택에서 직접 고르면 이 브라우저에 저장됩니다. **자동**으로 되돌리거나 [한국어](https://motionlab7.pages.dev/?lang=ko) · [English](https://motionlab7.pages.dev/?lang=en) · [日本語](https://motionlab7.pages.dev/?lang=ja) 링크로 언어를 지정할 수도 있습니다. 어떤 언어로 보든 모션 코드, 즐겨찾기와 GLB 애니메이션 ID는 같습니다.
+
+세 언어의 이름과 분류, 태그, 동작 구간을 검색할 수 있습니다. [소총](https://motionlab7.pages.dev/?group=rifle&lang=ko) · [어깨 부축 걷기](https://motionlab7.pages.dev/?motion=modern-rescue-escort&lang=ko) · [청월 가르기](https://motionlab7.pages.dev/?motion=azure-crescent&lang=ko) · [황혼의 문](https://motionlab7.pages.dev/?motion=vesper-gate&lang=ko)
+
+## 현대전
+
+[화기](https://motionlab7.pages.dev/?group=firearms&lang=ko) · [기동·격투](https://motionlab7.pages.dev/?group=maneuver&lang=ko) · [임무·제식](https://motionlab7.pages.dev/?group=duty&lang=ko) · [현장·부상](https://motionlab7.pages.dev/?group=response&lang=ko)
+
+[2인 협동](https://motionlab7.pages.dev/?group=duo&sort=code&lang=ko)에는 현장 행동 2종, 전우 협동과 동료 구조 각 8종, 상자 운반과 들것 이송 각 8종이 들어 있습니다. [부상자 후송](https://motionlab7.pages.dev/?motion=modern-field-drag&lang=ko)에서는 구조자의 손과 동료의 어깨끈을, [흉부 압박](https://motionlab7.pages.dev/?motion=modern-field-cpr&lang=ko)에서는 두 손과 조끼의 움직임을 측면에서 비교해 보세요.
+
+| 새 분류 | 바로 보기 | 살펴볼 부분 |
+| --- | --- | --- |
+| [상자 운반](https://motionlab7.pages.dev/?group=cargo&lang=ko) | [상자 함께 들기](https://motionlab7.pages.dev/?motion=modern-cargo-lift&lang=ko) | 두 대원이 각자 손잡이를 잡고 함께 일어섭니다. |
+| [들것 이송](https://motionlab7.pages.dev/?group=stretcher&lang=ko) | [들것 좁은 선회](https://motionlab7.pages.dev/?motion=modern-stretcher-corner&lang=ko) | 방향을 바꿀 때의 바퀴 움직임과 부상자의 자세를 비교합니다. |
+| [차량 승하차](https://motionlab7.pages.dev/?group=vehicle&lang=ko) | [운전석 오르기](https://motionlab7.pages.dev/?motion=modern-vehicle-enter&lang=ko) | 차문을 열고 발판과 운전석으로 체중을 옮깁니다. |
+| [문·해치](https://motionlab7.pages.dev/?group=hatch&lang=ko) | [문 밀고 통과](https://motionlab7.pages.dev/?motion=modern-hatch-push&lang=ko) | 손이 레버를 누르고 몸이 문을 지나가는 시점을 살펴봅니다. |
 
 ## 비교해 보기
 
-1. 상단에서 **판타지**, **현대전**, **전체** 중 하나를 고릅니다. **세부 분류**에서 개별 분야를 선택하거나 이름, 코드, 영문 ID, 태그, 동작 구간을 검색하세요. **현대전 → 2인 협동**이나 `2인` 검색으로 W031·W032와 W065–W080을 모아 볼 수 있습니다.
+1. 상단에서 **판타지**, **현대전**, **전체** 중 하나를 고릅니다. **세부 분류**에서 개별 분야를 선택하거나 이름, 코드, 영문 ID, 태그, 동작 구간을 검색하세요. **현대전 → 2인 협동**이나 `2인` 검색으로 W031·W032, W065–W080, W129–W144를 모아 볼 수 있습니다.
 2. 카드의 별을 눌러 **즐겨찾기**에 담습니다. 두 테마를 섞을 때는 **전체** 테마에서 즐겨찾기를 여세요. 선택은 현재 브라우저에 저장되고, 저장소 사용이 제한된 환경에서는 창을 닫으면 사라질 수 있습니다.
 3. **모션 비교**를 켜면 표시된 카드가 같은 진행률과 시점으로 재생됩니다. 1배속일 때 한 주기는 3초입니다. 슬라이더를 움직이면 해당 지점에서 멈춥니다. 실제 소요 시간 비교는 이 모드를 끄고 진행하세요.
 4. 카드를 열어 구간 이름을 누르거나 타임라인을 드래그합니다. 마우스로 회전하고 휠로 확대합니다. 정면·측면·후면을 고르거나 시점을 초기화할 수 있습니다.
@@ -39,7 +56,7 @@
 
 두 역할의 접촉을 확인하려면 W032 흉부 압박이나 W068 무전기 인계에서 타임라인을 천천히 움직여 보세요.
 
-## 추천 동작
+## 모션 목록
 
 | 코드 | 볼거리 |
 | --- | --- |
@@ -67,11 +84,15 @@
 | W105–W112 관측 | 쌍안경을 들고 수색, 추적, 관측점 이동을 합니다. |
 | W113–W120 공병 | 삽의 날을 지면에 대고 작업하거나 어깨에 메고 이동합니다. |
 | W121–W128 부상·반응 | 절뚝이기, 폭발과 섬광 반응, 항복, 쓰러짐과 탈진을 봅니다. |
+| W129–W136 상자 운반 | 함께 상자를 들어 옮기고, 기울어진 상자를 잡아 수평을 맞춥니다. |
+| W137–W144 들것 이송 | 부상자가 탄 들것을 밀고 달리거나, 방향을 틀고 멈춥니다. |
+| W145–W152 차량 승하차 | 운전석과 적재함에 오르내릴 때의 손과 발 위치를 비교합니다. |
+| W153–W160 문·해치 | 여닫이문과 미닫이문, 잠금 휠, 바닥과 천장의 해치를 조작합니다. |
 
 ## 게임용 파일
 
 - 한 동작만 쓰려면 상세 화면의 **GLB 저장**을 누르세요. 현재 화면의 재생 속도나 시점은 파일에 영향을 주지 않습니다.
-- 전체 애니메이션 ZIP(`MotionLab-v1.1.0-animations.zip`)은 캐릭터·장비 조합별로 묶은 **GLB 62개**와 `motions.csv`, `motions.json`을 포함합니다. CSV에서 카드 번호로 파일 경로와 애니메이션 ID를 찾고 Blender의 glTF 2.0 가져오기로 열 수 있습니다. 여러 동작이 들어 있는 파일은 Action Editor 또는 NLA에서 ID로 선택합니다.
+- `npm run animations`로 만드는 애니메이션 ZIP은 캐릭터·장비 조합별로 묶은 **GLB 72개**와 `motions.csv`, `motions.json`을 포함합니다. CSV에서 카드 번호로 파일 경로와 애니메이션 ID를 찾고 Blender의 glTF 2.0 가져오기로 열 수 있습니다. 여러 동작이 들어 있는 파일은 Action Editor 또는 NLA에서 ID로 선택합니다.
 - JSON에는 각 동작의 길이, 반복 여부, 구간 표시, 시각 효과와 활 발사 시점이 초 단위로 기록됩니다. GLB는 19관절 리그, 캐릭터, 장비 및 동작을 포함합니다. IK 결과는 초당 60회 기준으로 기록하고 빠른 타격과 정밀한 접촉에는 중간 키를 추가합니다.
 - 공간 단위는 미터이며 위쪽은 +Y, 정면은 +Z입니다. 이동 루프는 주로 제자리 재생용이며 일부 전환과 단발 동작에는 골반 이동이 있습니다. 다른 게임 캐릭터나 UE 마네킹에 쓰려면 관절 매핑과 리타기팅이 필요합니다.
 
@@ -85,6 +106,10 @@
 | W065–W067 · W069–W072 | `Modern/teamwork-pair.glb` | 맞잡은 손, 군장, 부츠와 손의 접촉 시점이 두 리그에 들어 있습니다. |
 | W068 무전기 인계 | `Modern/teamwork-radio-pair.glb` | 두 인물과 같은 원점에서 `FieldRadio`의 이동 트랙을 재생합니다. |
 | W073–W080 동료 구조 | `Modern/rescue-pair.glb` | 부상자의 동작과 구조자의 동작을 같은 속도로 재생합니다. |
+| W129–W133 · W135–W136 상자 운반 | `Modern/cargo-pair.glb` | 두 리그와 `CargoBox`를 함께 재생해야 손과 손잡이가 맞습니다. |
+| W134 짐 들고 턱 넘기 | `Modern/cargo-step-pair.glb` | `CargoPassage` 안에서 상자만 움직이고 턱은 제자리에 남습니다. |
+| W137–W141 · W143–W144 들것 이송 | `Modern/stretcher-pair.glb` | 구조자와 부상자에 맞춰 `stretcher`와 바퀴, 브레이크 트랙을 재생합니다. |
+| W142 들것 충격 완화 | `Modern/stretcher-bump-pair.glb` | `StretcherPassage` 안에 바퀴가 넘어가는 케이블 덮개가 들어 있습니다. |
 
 ### 표현 범위
 
@@ -99,7 +124,11 @@ npm.cmd ci
 npm.cmd start
 ```
 
-기본 개발 주소는 `http://127.0.0.1:4186/`입니다. HTTP로 실행하면 검색·분류·상세 선택이 URL에 남습니다. `?theme=modern`, `?group=duo&sort=code`, `?motion=modern-field-cpr` 같은 링크로 원하는 목록이나 장면을 엽니다.
+[로컬 도감](http://127.0.0.1:4186/)에서 브라우저 실행과 언어 전환을 확인할 수 있습니다. HTTP로 실행하면 검색·분류·상세 선택이 URL에 남습니다. `?theme=modern`, `?group=duo&sort=code`, `?motion=modern-field-cpr` 같은 링크로 원하는 목록이나 장면을 엽니다.
+
+### 로컬 빌드와 검사
+
+`npm run build` 후 `dist/index.html`을 직접 열 수 있습니다. 웹 ZIP을 옮길 때는 모두 압축 해제하고 `assets` 폴더를 같은 위치에 두세요. 빌드 결과, ZIP, 스크린샷과 영상은 로컬에 보관합니다. 웹 ZIP은 `npm run release`로 만들며 공개 사이트 배포는 별도 단계입니다.
 
 | 명령 | 결과 |
 | --- | --- |
@@ -109,15 +138,16 @@ npm.cmd start
 | `npm.cmd run check:web` | 웹 ZIP을 푼 뒤 설치된 Chrome으로 파일 직접 열기 검사 |
 | `npm.cmd run check:web -- --http` | 같은 검사를 임시 로컬 HTTP 하위 경로에서 수행 |
 | `npm.cmd run check:web -- --edge` | Edge 오프라인 검사. `--http`도 함께 지정할 수 있습니다. |
+| `npm.cmd run check:languages` | 세 언어의 화면, 검색, 언어 저장과 GitHub 링크 검사 |
 | `npm.cmd run check:gallery` | 모든 카드를 스크롤하며 두 시점의 픽셀 변화를 확인 |
-| `npm.cmd run check:modern` | 실제 현대전 128개 카드에서 다운로드한 GLB를 재생하고 원본과 대조 |
+| `npm.cmd run check:modern` | 실제 현대전 160개 카드에서 다운로드한 GLB를 재생하고 원본과 대조 |
 | `node --import tsx scripts/check-pairs.ts` | 두 사람의 메시와 지면, 20개 카메라 구도를 검사 |
 | `node --import tsx scripts/check-diversity.ts` | 재생 길이와 좌우 반전을 고려해 현대전 동작 궤적 비교 |
 | `node scripts/check-legacy.mjs` | 첫 배포 ZIP 해시, 판타지 GLB, 기존 ID 및 동작 트랙 대조. v1.0.0과 현재 버전의 ZIP이 로컬에 필요합니다. |
 | `node --import tsx scripts/check-delivery.mjs` | 두 ZIP 파일을 소스와 대조하고 GLB 규격 및 중복 트랙 검사 |
 | `node scripts/preview.mjs` | Chrome과 FFmpeg로 10개 동작을 재생해 미리보기 MP4 생성 |
-| `node scripts/preview.mjs --modern` | 두 인물이 등장하는 18개 장면으로 무음 MP4 생성 |
+| `node scripts/preview.mjs --modern` | 두 인물이 등장하는 34개 장면으로 무음 MP4 생성 |
 | `node scripts/contact-sheet.mjs` | Chrome에서 두 테마의 카드 모음 이미지 생성 |
 | `blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/check-blender.py` | 애니메이션 ZIP의 GLB를 차례로 가져와 뼈대와 동작을 검사 |
 
-[모션 작성 가이드](AUTHORING.md) · [검증 기록](VALIDATION.md) · 배포 파일의 오픈소스 고지(`dist/licenses.txt`)
+[모션 작성 가이드](AUTHORING.md) · [1.1.0 검증 기록](VALIDATION.md) · 배포 파일의 오픈소스 고지(`dist/licenses.txt`)

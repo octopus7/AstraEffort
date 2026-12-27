@@ -1,5 +1,13 @@
 # MotionLab 모션 작성 가이드
 
+## 생성 모델 기록
+
+모델의 표시 이름은 `src/generators.ts`의 `generatorModels` 한 곳에서 관리합니다. 현재 `ast63`은 `Astra 6.3`을 가리킵니다. 표시 이름을 바꿔도 이미 사용한 키는 다른 모델에 재사용하지 마세요.
+
+[src/sets.ts](src/sets.ts)에서 원본 묶음을 등록할 때 `fromModel(모델키, 동작목록)`으로 각 모션에 `modelKey`를 붙입니다. 외부 모델은 먼저 표에 새 키를 추가하고, 모델별로 등록한 배열을 합쳐 같은 분류에 넣습니다. 출처를 알 수 없는 원본에는 키를 임의로 지정하지 않습니다. 정식 도감에 추가할 때는 출처를 확인해야 합니다.
+
+도감의 이름, 코드, 검색어는 그대로 유지됩니다. 내보낸 `motions.csv`의 마지막 열과 `motions.json`의 `clips[].modelKey`에 같은 키가 들어가며, JSON의 `generatorModels`가 표시 이름을 제공합니다. 개별 GLB와 묶음 GLB는 `animations[].extras.modelKey`와 `scenes[scene].extras.generatorModels`에 이를 기록합니다.
+
 ## 새 동작 만들기
 
 기존 분류에 동작을 추가하려면 `src/motions` 또는 `src/modern` 아래에서 적절한 모듈을 선택하고 기본 내보내기 배열에 `Motion`을 추가합니다. `src/types.ts`가 공통 규격입니다. `src/sets.ts`는 표시 이름·색·검색어·대분류를, `src/icons.ts`는 아이콘을 지정합니다.
