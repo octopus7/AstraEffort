@@ -1,0 +1,92 @@
+// Cross-check the two archives without changing them or starting a server.
+import { readFileSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { unzipSync, strFromU8 } from 'fflate'
+import validator from 'gltf-validator'
+import assert from 'node:assert/strict'
+import { entries, totals } from '../src/catalog.ts'
+
+const {version}=JSON.parse(readFileSync('package.json','utf8'))
+function bundle(kind) {
+  const name='MotionLab-v'+version+'-'+kind+'.zip'
+  const bytes=readFileSync(name)
+  console.log(name,bytes.length,createHash('sha256').update(bytes).digest('hex'))
+  return unzipSync(bytes)
+}
+const web=bundle('web'),animations=bundle('animations')
+const names=readdirSync('dist',{recursive:true,withFileTypes:true})
+  .filter(entry=>entry.isFile())
+assert.equal(names.length,Object.keys(web).length)
+for (const [name,bytes] of Object.entries(web)) {
+  assert.match(name,/^(index\.html|licenses\.txt|crest\.svg|assets\/[\w.-]+)$/)
+  assert.ok(readFileSync('dist/'+name).equals(bytes),name)
+}
+const manifest=JSON.parse(strFromU8(animations['motions.json']))
+assert.equal(manifest.version,version)
+assert.deepEqual(manifest.totals,totals)
+const {clips}=manifest
+assert.equal(clips.length,entries.length)
+assert.deepEqual(totals,{fantasy:256,modern:128,all:384})
+const csv=strFromU8(animations['motions.csv']).split(/\r?\n/)
+assert.equal(csv.length,clips.length+1)
+const paths=new Map()
+for(const [i,clip] of clips.entries()){
+  for (const key of ['code','title','en','id','weapon','duration','loop','group','theme'])
+    assert.equal(clip[key],entries[i][key],clip.id+' '+key)
+  assert.match(clip.path,/^(Fantasy|Modern)\/[a-z0-9-]+\.glb$/)
+  assert.equal(clip.path.split('/')[0].toLowerCase(),clip.theme)
+  assert.equal(clip.actors,entries[i].partner?2:1)
+  assert.equal(clip.partner,entries[i].partner?.role)
+  assert.equal(clip.sharedProp,entries[i].partner?.radio?'FieldRadio':undefined)
+  for (const key of ['code','id','path']) assert.ok(csv[i+1].includes('"'+clip[key]+'"'))
+  if(!paths.has(clip.path))paths.set(clip.path,[])
+  paths.get(clip.path).push(clip)
+}
+assert.deepEqual(Object.keys(animations).sort(),[...paths.keys(),'motions.csv','motions.json','README.txt'].sort())
+let keys=0,infos=0
+const motionData=new Set()
+for (const [name,expected] of paths) {
+  const bytes=animations[name]
+  const {issues}=await validator.validateBytes(bytes)
+  assert.equal(issues.numErrors+issues.numWarnings,0,name)
+  infos+=issues.numInfos
+  const length=new DataView(bytes.buffer,bytes.byteOffset).getUint32(12,true)
+  const glb=JSON.parse(strFromU8(bytes.subarray(20,20+length)))
+  const binary=bytes.subarray(28+length)
+  assert.equal(glb.skins.length,expected[0].actors)
+  for(const skin of glb.skins) assert.equal(skin.joints.length,19)
+  if(expected[0].actors===2){
+    for(const [index,name] of ['RangerRig','PartnerRig'].entries()){
+      const parent=glb.nodes.find(n=>n.name===name)
+      assert.ok(parent?.children.includes(glb.skins[index].joints[0]),name)
+    }
+  }
+  assert.deepEqual(glb.animations.map(a=>a.name),expected.map(c=>c.id))
+  for(const [i,animation] of glb.animations.entries()){
+    const clip=expected[i]
+    if(clip.sharedProp) assert.ok(animation.channels.some(c=>glb.nodes[c.target.node].name===clip.sharedProp))
+    if(clip.code==='W032')assert.ok(animation.channels.some(c=>c.target.path==='weights'))
+    const input=glb.accessors[animation.samplers[0].input]
+    assert.ok(Math.abs(input.max[0]-clip.duration)<1e-5)
+    keys+=input.count
+    const hash=createHash('sha256')
+    for(const channel of animation.channels){
+      const sampler=animation.samplers[channel.sampler]
+      const accessor=glb.accessors[sampler.output]
+      const view=glb.bufferViews[accessor.bufferView]
+      const start=(view.byteOffset??0)+(accessor.byteOffset??0)
+      const size={SCALAR:4,VEC3:12,VEC4:16}[accessor.type]
+      assert.ok(size&&accessor.componentType===5126&&!view.byteStride)
+      hash.update(binary.subarray(start,start+accessor.count*size))
+    }
+    const key=hash.digest('hex')
+    assert.ok(!motionData.has(key),'Duplicate sampled transforms '+clip.code)
+    motionData.add(key)
+  }
+}
+console.log({webFiles:names.length,glbs:paths.size,keys,infos,uniqueTracks:motionData.size})
+for(const theme of ['fantasy','modern','all']){
+  const list=clips.filter(m=>theme==='all'||m.theme===theme)
+  console.log(theme,{groups:new Set(list.map(m=>m.group)).size,total:list.length,
+    loops:list.filter(m=>m.loop).length,seconds:+list.reduce((sum,c)=>sum+c.duration,0).toFixed(3)})
+}
