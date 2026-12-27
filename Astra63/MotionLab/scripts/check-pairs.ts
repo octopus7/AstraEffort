@@ -23,7 +23,7 @@ function indices(g:BufferGeometry){
 
 const samples=30
 const results=[]
-for(const m of entries.filter(m=>m.partner)){
+for(const m of entries.filter(m=>m.partner||m.prop)){
   const w=new World(m)
   const cameras=[.58,.86,1.09,1.25,1.9].flatMap(aspect=>
     (['default','front','side','back'] as const).map(angle=>{
@@ -32,7 +32,9 @@ for(const m of entries.filter(m=>m.partner)){
       camera.updateMatrixWorld(true)
       return {aspect,angle,projection:new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)}
     }))
-  const meshes:Mesh[]=[w.rig.group.children.find(n=>n instanceof SkinnedMesh)!,w.partner!.skin]
+  const meshes:Mesh[]=[w.rig.group.children.find(n=>n instanceof SkinnedMesh)!]
+  if(w.partner)meshes.push(w.partner.skin)
+  if(w.prop)meshes.push(...w.prop.meshes)
   if(w.radio)meshes.push(w.radio)
   const n=Math.ceil(m.duration*samples)
   let min=Infinity,worst='',projection=0,view='',count=0
@@ -65,7 +67,8 @@ for(const m of entries.filter(m=>m.partner)){
 }
 mkdirSync('.qa/modern',{recursive:true})
 writeFileSync('.qa/modern/pair-geometry.json',JSON.stringify(results,null,2))
-assert.equal(results.length,18)
+assert.equal(entries.filter(m=>m.partner).length,34)
+assert.equal(results.length,50)
 for(const x of results){
   assert.ok(x.ndc<.975,x.code+' outside framing margin')
   assert.ok(x.minMM>=-2,x.code+' below ground '+x.worst)

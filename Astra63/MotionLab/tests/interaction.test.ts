@@ -15,13 +15,16 @@ const pose=(rig:Rig,bone:Joint,x=0,y=0,z=0)=>new Vector3(x,y,z).applyMatrix4(rig
 test('paired scenes use one code each and are discoverable by role, group and search',()=>{
   const query:Query={theme:'modern',mode:'all',group:'all',sort:'code',query:''}
   const find=(patch:Partial<Query>)=>filterEntries({...query,...patch},[]).list.map(m=>m.code)
-  const codes=['W031','W032',...Array.from({length:16},(_,i)=>'W0'+(65+i))]
+  const codes=['W031','W032',...Array.from({length:16},(_,i)=>'W0'+(65+i)),
+    ...Array.from({length:16},(_,i)=>'W'+(129+i))]
   assert.deepEqual(pairs.map(m=>m.code),codes)
   assert.deepEqual(find({group:'duo'}),codes)
   for(const text of ['2인','두 명','duo','상호작용']) assert.deepEqual(find({query:text}),codes,text)
   assert.deepEqual(find({query:'2인 흉부'}),['W032'])
   assert.deepEqual(find({group:'duo',query:'인계'}),['W068'])
-  assert.deepEqual(find({group:'rescue'}),codes.slice(10))
+  assert.deepEqual(find({group:'rescue'}),codes.slice(10,18))
+  assert.deepEqual(find({group:'cargo'}),codes.slice(18,26))
+  assert.deepEqual(find({group:'stretcher'}),codes.slice(26))
   assert.deepEqual(quickFilters.flatMap(k=>modernFilters[k].groups).sort(),[...new Set(modern.map(m=>m.group))].sort())
   for(const key of quickFilters.filter(k=>k!=='duo'))
     assert.equal(find({group:key}).length,modernFilters[key].groups.length*8,key)
@@ -56,7 +59,7 @@ test('team interactions maintain the intended hand, strap, boot and radio contac
   const lead=createRig(),other=createRig()
   for(const m of pairs){
     const id=Number(m.code.slice(1))
-    if(id<65)continue
+    if(id<65||id>80)continue
     for(let i=0;i<=250;i++){
       const t=i/250,p=m.sample(t)
       lead.apply(p)

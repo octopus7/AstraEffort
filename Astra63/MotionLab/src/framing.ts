@@ -3,6 +3,7 @@ import type { Joint, Motion, V } from './types'
 import { createRig } from './rig'
 import { rad } from './pose'
 import { isModern, muzzleHeight, reach } from './loadout'
+import { createProp, propBounds } from './modern/props'
 
 export const fov = 27
 const slope = Math.tan(rad(fov/2))
@@ -22,6 +23,8 @@ export function fit(m:Motion,aspect:number,angle:Angle='default'):Frame {
   const cached=frames.get(key)
   if(cached) return cached
   const rig=createRig()
+  const prop=m.prop?createProp(m.prop):undefined
+  const bounds=prop?propBounds(prop.meshes):[]
   const yaw=rad(angle==='default'?(m.yaw??-28):offsets[angle])
   const pitch=rad(angle==='default'?(m.pitch??10):10)
   const z=new Vector3().setFromSphericalCoords(1,Math.PI/2-pitch,yaw)
@@ -44,6 +47,13 @@ export function fit(m:Motion,aspect:number,angle:Angle='default'):Frame {
   const runes=m.cues?.filter(c=>c.anchor==='floor'&&c.kind==='rune')??[]
   for(let i=0;i<=48;i++){
     const lead=m.sample(i/48)
+    if(prop){
+      prop.apply(i/48)
+      for(const {node,points} of bounds)for(const local of points){
+        point.copy(local).applyMatrix4(node.matrixWorld).sub(target)
+        include(.014)
+      }
+    }
     if(m.partner) {
       rig.apply(m.partner.sample(i/48,lead))
       sphere('head',.18,0,.07)
@@ -80,7 +90,7 @@ export function fit(m:Motion,aspect:number,angle:Angle='default'):Frame {
     }
     sphere('root',.19)
     sphere('chest',.23,0,.08)
-    if(isModern(m.group)&&m.group!=='rescue'){
+    if(isModern(m.group)&&m.group!=='rescue'&&!m.prop){
       // The carrier and flexible aerial project behind the torso when
       // viewed side-on. They are not bounded by the shoulder joints.
       sphere('chest',.162,0,.105,-.168)

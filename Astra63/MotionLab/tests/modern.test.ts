@@ -12,7 +12,7 @@ import { Guide } from '../src/guides'
 import { joints } from '../src/types'
 
 test('modern groups have independent labels, consecutive codes and Korean markers', () => {
-  assert.equal(motions.length,128)
+  assert.equal(motions.length,160)
   const list=entries.filter(e=>e.theme==='modern')
   assert.equal(totals.fantasy,256)
   assert.equal(totals.all,256+motions.length)
@@ -23,7 +23,8 @@ test('modern groups have independent labels, consecutive codes and Korean marker
   const weapons = { rifle:'rifle', sidearm:'pistol', tactical:'rifle', field:'none',
     handling:'rifle', mobile:'pistol', obstacle:'none', combatives:'none',
     teamwork:'none', rescue:'none', prone:'rifle', drill:'none',
-    signals:'none', scout:'none', engineer:'none', casualty:'none' }
+    signals:'none', scout:'none', engineer:'none', casualty:'none',
+    cargo:'none', stretcher:'none', vehicle:'none', hatch:'none' }
   assert.equal(Object.keys(weapons).length*8,motions.length)
   for (const [group,weapon] of Object.entries(weapons)) {
     const items = motions.filter(m=>m.group===group)
@@ -122,7 +123,7 @@ test('modern clips keep ankle targets, planted soles, hand sockets and seamless 
 test('all modern animations pass GLB validation with their complete casts and equipment',async t=>{
   enableNodeExport(t)
   const validator=createRequire(import.meta.url)('gltf-validator')
-  const key=(m:typeof motions[number])=>[m.group,!!m.partner,!!m.partner?.radio].join('/')
+  const key=(m:typeof motions[number])=>[m.group,!!m.partner,!!m.partner?.radio,m.prop?.id].join('/')
   for (const first of motions.filter((m,i)=>motions.findIndex(c=>key(c)===key(m))===i)) {
     const {weapon}=first
     const clips=motions.filter(m=>key(m)===key(first))
@@ -143,7 +144,14 @@ test('all modern animations pass GLB validation with their complete casts and eq
     for(const [i,animation] of data.animations.entries()) {
       const m=clips[i]
       const extra=Number(!!m.part)+Number(!!m.partner?.compression)+Number(!!m.partner?.radio)
+        +(m.prop?.tracks.reduce((n,t)=>n+Number(!!t.position)+Number(!!t.rotation),0)??0)
       assert.equal(animation.channels.length,(joints.length+1)*data.skins.length+extra,m.id)
+      for(const track of m.prop?.tracks??[]){
+        const targets=animation.channels.map((c:{target:{node:number,path:string}})=>c.target)
+          .filter((c:{node:number})=>data.nodes[c.node].name===track.name)
+          .map((c:{path:string})=>c.path).sort()
+        assert.deepEqual(targets,[...(track.rotation?['rotation']:[]),...(track.position?['translation']:[])],m.id+' '+track.name)
+      }
     }
   }
 })

@@ -45,5 +45,5 @@ for(const [i,a] of traces.entries()){
   }
 }
 console.log({motions:traces.length,samples,joints:points.length,comparisons,nearest,minimumRMSmm:best*1000})
-assert.equal(traces.length,128)
+assert.equal(traces.length,160)
 assert.ok(best>.001,nearest+' has a duplicate or nearly identical path')

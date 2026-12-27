@@ -3,8 +3,10 @@ import json
 import math
 import pathlib
 import re
+import sys
 import zipfile
 from collections import defaultdict
+from contextlib import nullcontext
 
 import bpy
 
@@ -16,6 +18,10 @@ version = json.loads((base / "package.json").read_text(encoding="utf-8-sig"))["v
 archive = base / f"MotionLab-v{version}-animations.zip"
 version_id = ".".join(str(n) for n in bpy.app.version)
 out = base / ".qa" / "blender" / version / version_id
+qa = "--qa" in sys.argv
+if qa:
+    archive = base / ".qa" / "modern" / "animation-check"
+    out = base / ".qa" / "modern" / "blender-check" / version / version_id
 out.mkdir(exist_ok=True, parents=True)
 report = []
 
@@ -37,15 +43,16 @@ def select_take(owner, name, duration):
     return strip.frame_start, span
 
 
-with zipfile.ZipFile(archive) as bundle:
-    data = json.loads(bundle.read("motions.json"))
+with (nullcontext() if qa else zipfile.ZipFile(archive)) as bundle:
+    read = (lambda name: (archive / name).read_bytes()) if qa else bundle.read
+    data = json.loads(read("motions.json"))
     by_file = defaultdict(list)
     for clip in data["clips"]:
         by_file[clip["path"]].append(clip)
     for filename, clips in by_file.items():
         assert re.fullmatch(r"(Fantasy|Modern)/[a-z0-9-]+\.glb", filename), filename
         target = out / pathlib.Path(filename).name
-        target.write_bytes(bundle.read(filename))
+        target.write_bytes(read(filename))
         bpy.ops.wm.read_factory_settings(use_empty=True)
         scene = bpy.context.scene
         scene.render.fps = data["baseSampleRate"]
@@ -77,6 +84,11 @@ with zipfile.ZipFile(archive) as bundle:
             ranges = [select_take(r, name, clip["duration"]) for r in rigs]
             assert ranges[0] and all(pair == ranges[0] for pair in ranges), (filename, name, ranges)
             origin, span = ranges[0]
+            if clip.get("propRoot"):
+                assert scene.objects.get(clip["propRoot"]), (name, clip["propRoot"])
+            for node in clip.get("propNodes", []):
+                obj = scene.objects.get(node)
+                assert obj in extras and obj.animation_data.nla_tracks.get(name), (name, node)
             for slot in extras + shapes:
                 extent = select_take(slot, name, clip["duration"])
                 if extent:
@@ -87,6 +99,9 @@ with zipfile.ZipFile(archive) as bundle:
                 frame = origin + span * pct
                 scene.frame_set(math.floor(frame), subframe=frame % 1)
                 deps = bpy.context.evaluated_depsgraph_get()
+                for node in clip.get("propNodes", []):
+                    pose = scene.objects[node].evaluated_get(deps).matrix_world
+                    assert all(math.isfinite(x) for row in pose for x in row), (name, node)
                 for rig, skin, keysets in zip(rigs, meshes, poses):
                     evaluated = rig.evaluated_get(deps)
                     values = [x for bone in evaluated.pose.bones for row in bone.matrix for x in row]

@@ -8,6 +8,7 @@ import { dress, equip, reach } from './loadout'
 import { createRig, type Rig } from './rig'
 import { createPartner, partnerPrefix } from './partner'
 import { createRadio, radioNode } from './modern/handset'
+import { createProp } from './modern/props'
 import { joints, type Joint, type Motion } from './types'
 
 function sampleTimes(motion: Motion, fps: number): number[] {
@@ -25,6 +26,13 @@ function sampleTimes(motion: Motion, fps: number): number[] {
   }
   if (last > 1 && Math.fround((last - 1) / fps) === Math.fround(duration)) last--
   const samples = Array.from({ length: last + 1 }, (_, i) => i === last ? 1 : i / fps / duration)
+  if(motion.prop){
+    // Keep the exact onset of named contacts and short changes in direction.
+    // The same clock drives paired rigs, moving platforms and their children.
+    const ticks=new Map(samples.map(t=>[Math.fround(t*duration),t]))
+    for(const {at} of motion.markers)ticks.set(Math.fround(at*duration),at)
+    return [...ticks.values()].sort((a,b)=>a-b)
+  }
   if (motion.weapon !== 'bow' || !motion.shots?.length) return samples
 
   // Keep every regular tick, plus exact bow events and a short run of denser
@@ -130,10 +138,16 @@ export function bakeMotion(motion: Motion, fps = 60): AnimationClip {
   const arrow = moving.find(node => node.name === 'bowArrow')
   const vector = (node: Object3D) => ({ node, values: new Float32Array(times.length * 3) })
   const positions = [rig.bones.root, ...moving].map(vector)
+  const prop=motion.prop?createProp(motion.prop):undefined
+  const turning:Object3D[]=[]
+  if(prop)for(const {node,track} of prop.pivots){
+    if(track.position)positions.push(vector(node))
+    if(track.rotation)turning.push(node)
+  }
   const part = motion.part
   const partPositions = part ? new Float32Array(times.length*3) : undefined
   const scales = moving.map(vector)
-  const rotations = [...joints.map(name => rig.bones[name]), ...moving].map(node => ({
+  const rotations = [...joints.map(name => rig.bones[name]), ...moving, ...turning].map(node => ({
     node, values: new Float32Array(times.length * 4),
   }))
   const previous = new Quaternion()
@@ -143,6 +157,7 @@ export function bakeMotion(motion: Motion, fps = 60): AnimationClip {
     if (i && times[i] <= times[i - 1]) throw new RangeError(`Overlapping key times for ${id}`)
     const t = samples[i]
     rig.apply(motion.sample(t))
+    prop?.apply(t)
     if(part && partPositions) partPositions.set(part.position(t),i*3)
     if (arrow) updateBow(rig, motion, t)
 
@@ -185,7 +200,7 @@ export function bakeMotion(motion: Motion, fps = 60): AnimationClip {
   if(partner) {
     // Refine the second actor's contact points independently, but keep a
     // single glTF animation and time origin for both performers.
-    const second=bakeMotion({...motion,weapon:'none',partner:undefined,part:undefined,
+    const second=bakeMotion({...motion,weapon:'none',partner:undefined,part:undefined,prop:undefined,
       shots:undefined,sample:t=>partner.sample(t,motion.sample(t))},fps)
     for(const track of second.tracks){
       track.name=partnerPrefix+track.name
@@ -207,6 +222,7 @@ export function bakeMotion(motion: Motion, fps = 60): AnimationClip {
     }))
   }
   if(partner) clip.userData.partner={role:partner.role,prefix:partnerPrefix}
+  if(motion.prop)clip.userData.prop={id:motion.prop.id,nodes:motion.prop.tracks.map(t=>t.name)}
   return clip
 }
 
@@ -220,6 +236,7 @@ export async function exportGlb(motions: Motion[], fps = 60): Promise<ArrayBuffe
     if (motion.weapon !== weapon) throw new Error('All motions must use the same weapon')
     if (!!motion.partner!==!!motions[0].partner) throw new Error('All motions must use the same actor count')
     if (!!motion.partner?.radio!==!!motions[0].partner?.radio) throw new Error('Incompatible shared prop')
+    if (motion.prop?.id!==motions[0].prop?.id) throw new Error('Incompatible scene props')
     if (!motion.id || ids.has(motion.id)) throw new Error('Motion IDs must be unique and nonempty')
     ids.add(motion.id)
   }
@@ -243,6 +260,7 @@ export async function exportGlb(motions: Motion[], fps = 60): Promise<ArrayBuffe
       scene.add(rig.group,skin,partner.group,partner.skin)
     }else scene.add(...rig.group.children)
     if(motions[0].partner?.radio) scene.add(createRadio())
+    if(motions[0].prop)scene.add(createProp(motions[0].prop).root)
     scene.updateMatrixWorld(true)
     const data = await new GLTFExporter().parseAsync(scene, { binary: true, trs: true, animations })
     if (!(data instanceof ArrayBuffer)) throw new Error('Expected a binary glTF file')

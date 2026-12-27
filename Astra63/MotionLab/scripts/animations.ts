@@ -2,7 +2,8 @@ import { enableNodeExport } from './node-export'
 import { entries, schools, themes, totals, type Entry } from '../src/catalog'
 import { exportGlb } from '../src/export'
 import { createRequire } from 'node:module'
-import { readFileSync,writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { zipSync, unzipSync, strToU8 } from 'fflate'
@@ -16,7 +17,9 @@ enableNodeExport()
 const byFile=new Map<string,Entry[]>()
 const records=entries.map(clip=>{
   const {code,id,title,en,theme,group,weapon,duration,loop,markers,tags,cues,shots}=clip
-  const path=(theme==='modern'?'Modern':'Fantasy')+'/'+group+
+  const fixture=clip.prop?.id
+  const family=!fixture || fixture===group ? group : fixture.startsWith(group+'-') ? fixture : group+'-'+fixture
+  const path=(theme==='modern'?'Modern':'Fantasy')+'/'+family+
     (weapon==='none'||weapon===group?'':'-'+weapon)+(clip.partner?.radio?'-radio':'')+(clip.partner?'-pair':'')+'.glb'
   const list=byFile.get(path)??[]
   list.push(clip)
@@ -24,6 +27,7 @@ const records=entries.map(clip=>{
   const seconds=(t:number)=>+(duration*t).toFixed(6)
   return {code,id,title,en,theme,group,label:schools[group].label,weapon,duration,loop,path,tags,
     actors:clip.partner?2:1,partner:clip.partner?.role,sharedProp:clip.partner?.radio?'FieldRadio':undefined,
+    prop:fixture,propRoot:clip.prop?.create().name,propNodes:clip.prop?.tracks.map(t=>t.name),
     markers:markers.map(m=>({time:seconds(m.at),label:m.label})),
     effects:cues?.map(({at,end,...cue})=>({...cue,time:seconds(at),end:seconds(end)})),
     shots:shots?.map(s=>({start:seconds(s.start),release:seconds(s.release),end:seconds(s.end)}))}
@@ -55,7 +59,7 @@ const csv=(values:(string|number)[])=>values.map(s=>'"'+String(s).replaceAll('"'
 files['motions.csv']=strToU8('\uFEFF'+[
   csv(['코드','테마','분류','한글 이름','영문 이름','애니메이션 ID','길이(초)','유형','장비','파일','인원','상대 역할','공유 소품']),
   ...records.map(m=>csv([m.code,themes[m.theme],m.label,m.title,m.en,m.id,m.duration,
-    m.loop?'반복':'단발',m.weapon,m.path,m.actors,m.partner??'',m.sharedProp??''])),
+    m.loop?'반복':'단발',m.weapon,m.path,m.actors,m.partner??'',m.sharedProp??m.prop??''])),
 ].join('\r\n'))
 files['motions.json']=strToU8(JSON.stringify({version,units:'meters',up:'+Y',forward:'+Z',
   timeUnit:'seconds',baseSampleRate:60,totals,clips:records},null,2))
@@ -74,18 +78,30 @@ files['README.txt']=strToU8([
   'Blender에서는 RangerRig와 PartnerRig에 같은 이름의 동작을 선택하고 시작 프레임을 맞추세요.',
   'W032의 압박은 부상자 조끼의 셰이프 키에, W068의 무전기 위치는 FieldRadio에 함께 기록됩니다.',
   '두 역할과 연동되는 소품이나 셰이프 키도 같은 시간축에서 재생하세요.',
+  'W129~W160에는 상자, 바퀴 들것, 차량 또는 문과 해치가 포함됩니다.',
+  'motions.json에서 propRoot는 소품의 기준 노드이며 propNodes는 함께 재생할 노드 목록입니다.',
   '빠른 타격, 활시위, 지면 접촉에는 일부 중간 키가 추가됩니다.',
   '이동 루프는 제자리 재생용입니다. 단발 동작에는 골반 이동이 포함될 수 있습니다.',
   '다른 캐릭터에 적용하려면 리타기팅이 필요합니다.',
   'motions.json은 구간 표시, 시각 효과 발생 시점, 활 발사 시점을 초 단위로 제공합니다.',
   '무대, 조명, 파티클과 브라우저 셰이더는 GLB에 포함되지 않습니다.',
 ].join('\r\n'))
-const members=Object.fromEntries(Object.entries(files).map(([name,data])=>
-  [name,[data,{mtime:new Date(2026,0,1)}] as [Uint8Array,{mtime:Date}]]))
-const zip=zipSync(members,{level:6})
-const filename='MotionLab-v'+version+'-animations.zip'
-writeFileSync(filename,zip)
-const check=unzipSync(readFileSync(filename))
-for(const [name,data] of Object.entries(files)) assert.ok(Buffer.from(data).equals(check[name]),name)
-console.log({filename,...totals,glbs:byFile.size,keys,bytes,packed:zip.length,
-  sha256:createHash('sha256').update(zip).digest('hex')})
+if(process.argv.includes('--qa')){
+  const root='.qa/modern/animation-check/'
+  for(const [name,data] of Object.entries(files)){
+    assert.match(name,/^((Fantasy|Modern)\/[a-z0-9-]+\.glb|motions\.(csv|json)|README\.txt)$/)
+    mkdirSync(dirname(root+name),{recursive:true})
+    writeFileSync(root+name,data)
+  }
+  console.log({root,...totals,glbs:byFile.size,keys,bytes})
+} else {
+  const members=Object.fromEntries(Object.entries(files).map(([name,data])=>
+    [name,[data,{mtime:new Date(2026,0,1)}] as [Uint8Array,{mtime:Date}]]))
+  const zip=zipSync(members,{level:6})
+  const filename='MotionLab-v'+version+'-animations.zip'
+  writeFileSync(filename,zip)
+  const check=unzipSync(readFileSync(filename))
+  for(const [name,data] of Object.entries(files)) assert.ok(Buffer.from(data).equals(check[name]),name)
+  console.log({filename,...totals,glbs:byFile.size,keys,bytes,packed:zip.length,
+    sha256:createHash('sha256').update(zip).digest('hex')})
+}

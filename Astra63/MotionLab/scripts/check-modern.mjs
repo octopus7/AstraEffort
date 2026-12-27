@@ -10,11 +10,15 @@ import validator from 'gltf-validator'
 import { entries } from '../src/catalog.ts'
 import { joints } from '../src/types.ts'
 import { createRig } from '../src/rig.ts'
+import { createProp } from '../src/modern/props.ts'
 
 const items=entries.filter(m=>m.theme==='modern')
-assert.equal(items.length,128)
-assert.equal(entries.length,384)
-const output=resolve('.qa/modern/web-'+items.length)
+assert.equal(items.length,160)
+assert.equal(entries.length,416)
+assert.equal(items.filter(m=>m.partner).length,34)
+const qa=process.argv.includes('--qa')
+const propsOnly=process.argv.includes('--props')
+const output=resolve('.qa/modern/web-'+items.length+(propsOnly?'-props':''))
 mkdirSync(output,{recursive:true})
 const script=await build({stdin:{contents:`
 import {AnimationMixer,LoopOnce,LoopRepeat,Vector3,Quaternion} from 'three'
@@ -26,6 +30,7 @@ window.readBack=async({data,reference,id,names,part,loop})=>{
   const clip=animations[0]
   if(animations.length!==1||clip.name!==id) throw Error('Unexpected take '+id)
   const nodes=names.map(name=>scene.getObjectByName(name))
+  if(nodes.some(n=>!n))throw Error('Missing GLB objects '+names.filter((_,i)=>!nodes[i]).join(','))
   const mixer=new AnimationMixer(scene)
   const action=mixer.clipAction(clip).setLoop(LoopOnce,1)
   action.clampWhenFinished=true
@@ -77,12 +82,12 @@ const xyz=r=>joints.map(j=>r.bones[j].matrixWorld.elements.slice(12,15))
 const rot=r=>joints.map(j=>r.bones[j].quaternion.toArray())
 const status=[],errors=[]
 try{
-  const p=await chrome.newPage({viewport:{width:1300,height:900},reducedMotion:'reduce',acceptDownloads:true})
+  const p=await chrome.newPage({locale:'ko-KR',viewport:{width:1300,height:900},reducedMotion:'reduce',acceptDownloads:true})
   p.setDefaultTimeout(15000)
   p.on('pageerror',e=>errors.push(e.message))
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,250))})
   p.on('request',req=>{if(/^https?:/.test(req.url()))errors.push(req.url())})
-  const url=pathToFileURL(resolve('dist/index.html')).href
+  const url=pathToFileURL(resolve(qa?'.qa/modern/build-160':'dist','index.html')).href
   await p.goto(url+'?theme=modern&sort=code')
   await p.locator('.card canvas[data-drawn]').first().waitFor()
   await p.evaluate(()=>document.fonts.ready)
@@ -90,6 +95,7 @@ try{
   await p.addScriptTag({content:script.outputFiles[0].text})
   const idle=()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
   for(const [i,m] of items.entries()){
+    if(propsOnly&&!m.prop)continue
     const card=p.locator('.card').nth(i)
     await card.scrollIntoViewIfNeeded()
     await card.locator('canvas[data-drawn]').waitFor()
@@ -108,7 +114,7 @@ try{
     }
     const t=m.id==='modern-field-cpr'?.25:m.markers[1].at
     const a=await seek(t)
-    if(m.partner||m.part) await p.screenshot({path:resolve(output,m.code+'.png')})
+    if(m.partner||m.part||m.prop) await p.screenshot({path:resolve(output,m.code+'.png')})
     const b=await seek(t>.4?.153:.618)
     assert.ok(a!==b,m.code+' unchanged after seeking')
     assert.ok(a===await seek(t),m.code+' nondeterministic seek')
@@ -120,24 +126,30 @@ try{
     const json=JSON.parse(data.subarray(20,20+data.readUInt32LE(12)))
     assert.equal(json.skins.length,m.partner?2:1)
     const names=m.partner?[...joints,...joints.map(j=>'partner_'+j)]:[...joints]
+    const prop=m.prop?createProp(m.prop):undefined
+    const nodes=prop?[...new Set([prop.root,...prop.pivots.map(p=>p.node)])]:[]
+    names.push(...nodes.map(n=>n.name))
     const times=[0,.5,.25,.75,.113,.911,.369,.681,.013,...m.markers.map(x=>x.at),1]
     const reference=times.map(t=>{
       const pose=m.sample(t)
       lead.apply(pose)
       if(m.partner)second.apply(m.partner.sample(t,pose))
-      return {t,xyz:m.partner?[...xyz(lead),...xyz(second)]:xyz(lead),rot:m.partner?[...rot(lead),...rot(second)]:rot(lead),
+      prop?.apply(t)
+      return {t,xyz:[...xyz(lead),...m.partner?xyz(second):[],...nodes.map(n=>n.matrixWorld.elements.slice(12,15))],
+        rot:[...rot(lead),...m.partner?rot(second):[],...nodes.map(n=>n.quaternion.toArray())],
         pressure:m.partner?.compression?.(t),offset:m.part?.position(t),radio:m.partner?.radio?.(t)}
     })
     const diff=await p.evaluate(r=>window.readBack(r),{data:data.toString('base64'),reference,id:m.id,names,part:m.part?.name,loop:m.loop})
     assert.ok(diff.max<.005&&diff.angle<.08&&diff.seam<.005&&diff.weightError<.004&&diff.partError<.004,m.code+JSON.stringify(diff))
     status.push({code:m.code,id:m.id,actors:json.skins.length,checks:times.length*names.length,bytes:data.length,...diff})
-    if(m.partner||m.part)writeFileSync(resolve(output,download.suggestedFilename()),data)
+    if(m.partner||m.part||m.prop)writeFileSync(resolve(output,download.suggestedFilename()),data)
     if((i+1)%8===0) console.log(m.code,'OK')
     await download.delete()
     await p.keyboard.press('Escape')
     await p.locator('dialog').waitFor({state:'detached'})
   }
   await p.locator('.search input').fill('2인')
+  assert.equal(status.length,propsOnly?32:160)
   assert.deepEqual(await p.locator('.card .code').allTextContents(),items.filter(m=>m.partner).map(m=>m.code))
   assert.deepEqual(errors,[])
   console.log({clips:status.length,checks:status.reduce((s,r)=>s+r.checks,0),max:Math.max(...status.map(r=>r.max)),errors})

@@ -4,8 +4,12 @@ import type { Rig } from './rig'
 // A single transparent draw for the whole dial, including its moving shadows.
 // Stage instances share the geometry and compiled shader, never the pose data.
 const floorGeometry = new THREE.CircleGeometry(2.9, 48).rotateX(-Math.PI / 2)
+const wideFloor = new THREE.CircleGeometry(6,64).rotateX(-Math.PI/2)
 const sampleCount = 16
-const stages = new WeakMap<THREE.Group, { samples: THREE.Vector4[][], material: THREE.ShaderMaterial }>()
+interface Spot {node:THREE.Object3D;offset:THREE.Vector3;radius:number;strength:number}
+const stages = new WeakMap<THREE.Group, {
+  samples: THREE.Vector4[][], material: THREE.ShaderMaterial, spots: Spot[], contacts:THREE.Vector4[]
+}>()
 const sides = ['L', 'R'] as const
 
 const vertexShader = /* glsl */ `
@@ -20,6 +24,7 @@ const fragmentShader = /* glsl */ `
   varying vec2 floorPosition;
   uniform vec3 innerStone, outerStone, gold, silver;
   uniform bool modern;
+  uniform vec2 fade;
   uniform vec4 shadow[SHADOW_COUNT];
 
   // Filter in the direction across each mark. At the grazing camera angle
@@ -88,23 +93,27 @@ const fragmentShader = /* glsl */ `
       density += shadow[i].w * exp2(-dot(d,d) * shadow[i].z);
     }
     color *= mix(vec3(0.028, 0.042, 0.070), vec3(1.0), exp2(-density));
-    float alpha = 0.98 * (1.0 - smoothstep(1.08, 2.85, r));
+    float alpha = 0.98 * (1.0 - smoothstep(fade.x, fade.y, r));
     gl_FragColor = vec4(color, alpha);
     #include <colorspace_fragment>
   }
 `
 
-export function createStage(modern=false,paired=false): THREE.Group {
+export function createStage(modern=false,paired=false,footprint?:{spots:Spot[],extent:number}): THREE.Group {
   const stage = new THREE.Group()
   stage.name = 'Celestial floor'
   const samples = Array.from({ length: paired?2:1 }, () =>
     Array.from({ length: sampleCount }, () => new THREE.Vector4(0, 0, 1, 0)))
-  const floor = new THREE.Mesh(floorGeometry, new THREE.ShaderMaterial({
+  const {spots,extent}=footprint??{spots:[],extent:2.85}
+  // Reuse a single additional shader variant for each cast size.
+  const contacts=Array.from({length:spots.length?8:0},()=>new THREE.Vector4(0,0,1,0))
+  const floor = new THREE.Mesh(extent>2.85?wideFloor:floorGeometry, new THREE.ShaderMaterial({
     name: 'Engraved brass on slate',
-    defines: { SHADOW_COUNT: sampleCount*samples.length },
+    defines: { SHADOW_COUNT: sampleCount*samples.length+contacts.length },
     uniforms: {
       modern: { value: modern },
-      shadow: { value: samples.flat() },
+      shadow: { value: [...samples.flat(),...contacts] },
+      fade: { value: new THREE.Vector2(extent>2.85?extent*.55:1.08,extent) },
       innerStone: { value: new THREE.Color(modern?0x3d4948:0x2d444f) },
       outerStone: { value: new THREE.Color(0x132431) },
       gold: { value: new THREE.Color(0xc3a06b) },
@@ -116,7 +125,7 @@ export function createStage(modern=false,paired=false): THREE.Group {
   floor.name = 'Astral dial'
   floor.renderOrder = -10
   stage.add(floor)
-  stages.set(stage, { samples, material: floor.material })
+  stages.set(stage, { samples, material: floor.material, spots, contacts })
 
   // Slightly warm key, softer fill on the shield side, icy backlight.
   const key = new THREE.DirectionalLight(0xffe8cd, modern?2.84:2.30)
@@ -154,6 +163,13 @@ export function updateStage(stage: THREE.Group, rig: Rig, partner?: Rig): void {
   inverseStage.copy(stage.matrixWorld).invert()
   projectActor(samples[0],rig)
   if(partner) projectActor(samples[1],partner)
+  for(let i=0;i<state.spots.length;i++){
+    const {node,offset,radius,strength}=state.spots[i]
+    point.copy(offset).applyMatrix4(node.matrixWorld).applyMatrix4(inverseStage)
+    const h=Math.max(0,point.y)
+    const spread=radius+.25*h
+    state.contacts[i].set(point.x,point.z,1/(spread*spread),strength/(1+5*h))
+  }
 }
 
 function projectActor(samples: THREE.Vector4[], rig:Rig) {

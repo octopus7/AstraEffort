@@ -17,6 +17,18 @@ export type Effect = 'slash'|'spark'|'rune'|'burst'|'heal'|'dust'|'frost'|'fire'
 export type Anchor = 'gripL'|'gripR'|'tipR'|'tipL'|'floor'|'chest'|'head'|'footL'|'footR'
 export interface Cue { at:number; end:number; kind:Effect; anchor:Anchor; scale?:number; color?:string }
 export type RiflePart = 'rifleMagazine' | 'rifleHandle' | 'rifleStock'
+/** Local coordinates relative to the named node's parent. Rotation uses
+ * the rig's YXZ order in degrees. The prop root is in the actors' world. */
+export type PropTrack = {
+ name:string
+ position?:(t:number)=>V
+ rotation?:(t:number)=>V
+}
+export interface SceneProp {
+ id:string // identical for takes sharing the same geometry and bind pose
+ create:()=>import('three').Object3D
+ tracks:PropTrack[]
+}
 export interface Motion {
  id:string // lower-case English kebab
  title:string // Korean, short distinctive name
@@ -29,6 +41,7 @@ export interface Motion {
  markers:{at:number;label:string}[] // normalized 0..1 Korean e.g. 준비, 타격, 회수
  cues?:Cue[] // normalized
  part?:{name:RiflePart;position:(t:number)=>V} // local offset relative to gripR, metres
+ prop?:SceneProp
  partner?:{
    role:string
    sample:(t:number,lead:Pose)=>Pose // shared clock and world coordinates

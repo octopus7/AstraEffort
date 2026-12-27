@@ -6,6 +6,7 @@ import type { Motion } from './types'
 import { createRig } from './rig'
 import { createPartner } from './partner'
 import { createRadio } from './modern/handset'
+import { createProp, propFootprint } from './modern/props'
 import { dress,equip,isModern } from './loadout'
 import { updateBow } from './bow'
 import { createStage, disposeStage, updateStage } from './stage'
@@ -22,15 +23,19 @@ export class World {
   private readonly fx: ReturnType<typeof createFx>
   readonly partner?: ReturnType<typeof createPartner>
   readonly radio?: ReturnType<typeof createRadio>
+  readonly prop?: ReturnType<typeof createProp>
   private helpers: SkeletonHelper[]=[]
   private guide?:Guide
 
   constructor(readonly motion:Motion) {
-    this.stage=createStage(isModern(motion.group),!!motion.partner)
+    this.prop=motion.prop?createProp(motion.prop):undefined
+    const footprint=motion.prop&&this.prop?propFootprint(motion.prop.id,this.prop.root):undefined
+    this.stage=createStage(isModern(motion.group),!!motion.partner,footprint)
     dress(this.rig,motion.group)
     equip(this.rig,motion.weapon,motion.part?[motion.part.name]:[])
     this.fx=createFx(this.rig,motion)
     this.scene.add(this.stage,this.rig.group,this.fx.group)
+    if(this.prop)this.scene.add(this.prop.root)
     if(motion.partner) {
       this.partner=createPartner(!!motion.partner.compression)
       this.scene.add(this.partner.group)
@@ -48,6 +53,7 @@ export class World {
   pose(t:number,effects:boolean,bones=false,path:Path='off') {
     const lead=this.motion.sample(t)
     this.rig.apply(lead)
+    this.prop?.apply(t)
     if(this.motion.partner && this.partner){
       const {sample,compression}=this.motion.partner
       this.partner.apply(sample(t,lead))

@@ -1,5 +1,6 @@
 // Cross-check the two archives without changing them or starting a server.
 import { readFileSync, readdirSync } from 'node:fs'
+import { join,relative } from 'node:path'
 import { createHash } from 'node:crypto'
 import { unzipSync, strFromU8 } from 'fflate'
 import validator from 'gltf-validator'
@@ -7,26 +8,38 @@ import assert from 'node:assert/strict'
 import { entries, totals } from '../src/catalog.ts'
 
 const {version}=JSON.parse(readFileSync('package.json','utf8'))
+const qa=process.argv.includes('--qa')
+const webDir=qa?'.qa/modern/build-160':'dist'
 function bundle(kind) {
+  if(qa){
+    const dir=kind==='web'?webDir:'.qa/modern/animation-check'
+    return Object.fromEntries(readdirSync(dir,{recursive:true,withFileTypes:true})
+      .filter(e=>e.isFile()).map(e=>{
+        const p=join(e.parentPath,e.name)
+        return [relative(dir,p).replaceAll('\\','/'),readFileSync(p)]
+      }))
+  }
   const name='MotionLab-v'+version+'-'+kind+'.zip'
   const bytes=readFileSync(name)
   console.log(name,bytes.length,createHash('sha256').update(bytes).digest('hex'))
   return unzipSync(bytes)
 }
 const web=bundle('web'),animations=bundle('animations')
-const names=readdirSync('dist',{recursive:true,withFileTypes:true})
+const names=readdirSync(webDir,{recursive:true,withFileTypes:true})
   .filter(entry=>entry.isFile())
 assert.equal(names.length,Object.keys(web).length)
 for (const [name,bytes] of Object.entries(web)) {
-  assert.match(name,/^(index\.html|licenses\.txt|crest\.svg|assets\/[\w.-]+)$/)
-  assert.ok(readFileSync('dist/'+name).equals(bytes),name)
+  assert.match(name,/^(index\.html|licenses\.txt|crest\.svg|motionlab-modern\.webp|assets\/[\w.-]+)$/)
+  assert.ok(readFileSync(webDir+'/'+name).equals(bytes),name)
 }
 const manifest=JSON.parse(strFromU8(animations['motions.json']))
 assert.equal(manifest.version,version)
 assert.deepEqual(manifest.totals,totals)
 const {clips}=manifest
 assert.equal(clips.length,entries.length)
-assert.deepEqual(totals,{fantasy:256,modern:128,all:384})
+assert.deepEqual(totals,{fantasy:256,modern:160,all:416})
+assert.equal(clips.filter(c=>c.actors===2).length,34)
+assert.equal(clips.filter(c=>c.prop).length,32)
 const csv=strFromU8(animations['motions.csv']).split(/\r?\n/)
 assert.equal(csv.length,clips.length+1)
 const paths=new Map()
@@ -38,6 +51,9 @@ for(const [i,clip] of clips.entries()){
   assert.equal(clip.actors,entries[i].partner?2:1)
   assert.equal(clip.partner,entries[i].partner?.role)
   assert.equal(clip.sharedProp,entries[i].partner?.radio?'FieldRadio':undefined)
+  assert.equal(clip.prop,entries[i].prop?.id)
+  assert.equal(clip.propRoot,entries[i].prop?.create().name)
+  assert.deepEqual(clip.propNodes,entries[i].prop?.tracks.map(t=>t.name))
   for (const key of ['code','id','path']) assert.ok(csv[i+1].includes('"'+clip[key]+'"'))
   if(!paths.has(clip.path))paths.set(clip.path,[])
   paths.get(clip.path).push(clip)
@@ -65,6 +81,9 @@ for (const [name,expected] of paths) {
   for(const [i,animation] of glb.animations.entries()){
     const clip=expected[i]
     if(clip.sharedProp) assert.ok(animation.channels.some(c=>glb.nodes[c.target.node].name===clip.sharedProp))
+    if(clip.propRoot)assert.ok(glb.nodes.some(n=>n.name===clip.propRoot),clip.code)
+    for(const node of clip.propNodes??[])assert.ok(
+      animation.channels.some(c=>glb.nodes[c.target.node].name===node),clip.code+' '+node)
     if(clip.code==='W032')assert.ok(animation.channels.some(c=>c.target.path==='weights'))
     const input=glb.accessors[animation.samplers[0].input]
     assert.ok(Math.abs(input.max[0]-clip.duration)<1e-5)

@@ -129,4 +129,12 @@ export const schools = {
     aliases:'공병 야전삽 삽 작업 engineer shovel',items:modern.filter(m=>m.group==='engineer')},
   casualty: {label:'부상·반응',color:'#f69ea7',sky:'#462e3d',family:'military',
     aliases:'부상 반응 피격 충격 피해 casualty injury',items:modern.filter(m=>m.group==='casualty')},
+  cargo: {label:'상자 운반',color:'#f0cc8d',sky:'#44392c',family:'military',
+    aliases:'보급품 상자 운반 짐 화물 이인 협동 crate cargo carry',items:modern.filter(m=>m.group==='cargo')},
+  stretcher: {label:'들것 이송',color:'#83ddce',sky:'#244043',family:'military',
+    aliases:'바퀴 들것 이송 후송 부상자 구호 구조 stretcher gurney casualty',items:modern.filter(m=>m.group==='stretcher')},
+  vehicle: {label:'차량 승하차',color:'#a8d0f5',sky:'#263e53',family:'military',
+    aliases:'차체 승하차 차량 탑승 하차 자동차 트럭 truck vehicle boarding',items:modern.filter(m=>m.group==='vehicle')},
+  hatch: {label:'문·해치',color:'#f6ae84',sky:'#453532',family:'military',
+    aliases:'출입문 열기 닫기 해치 출입구 잠금 door hatch access',items:modern.filter(m=>m.group==='hatch')},
 } as const

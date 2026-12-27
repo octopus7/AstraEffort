@@ -18,10 +18,11 @@ export function isModern(group?:string) {
     ||group==='handling'||group==='mobile'||group==='obstacle'||group==='combatives'
     ||group==='teamwork'||group==='rescue'||group==='prone'||group==='drill'
     ||group==='signals'||group==='scout'||group==='engineer'||group==='casualty'
+    ||group==='cargo'||group==='stretcher'||group==='vehicle'||group==='hatch'
 }
 
 export function dress(rig:Rig,group?:string) {
-  if(isModern(group)) dressModern(rig,group==='rescue')
+  if(isModern(group)) dressModern(rig,group==='rescue'||group==='cargo'||group==='stretcher'||group==='vehicle'||group==='hatch')
   else dressWarden(rig,group)
   if(group==='grimoire') equipBook(rig)
   if(group==='alchemy') equipPotion(rig)
